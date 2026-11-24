@@ -1,6 +1,6 @@
-# CLAUDE.md — todo
+# CLAUDE.md — WOPR
 
-Pascal's personal todo app, built to replace Things for one user. `todo` is a working name.
+Pascal's personal todo app, built to replace Things for one user. The app is WOPR; the CLI is `wopr`.
 
 ## Status
 

@@ -1,6 +1,8 @@
-# todo
+# WOPR
 
 A personal todo app for one user, meant to replace Things. Fast and calm, keyboard first, with an Ivy Lee daily plan and full CLI access for AI.
+
+Named after the War Operation Plan Response computer in *WarGames*, the film with the IMSAI 8080.
 
 Status: spec phase. Start with `SPEC.md`, then `docs/decisions.md`.
 
