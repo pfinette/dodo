@@ -171,6 +171,7 @@ final class PopMenu: NSObject {
 
     /// Items are `(title, action)`. A `nil` entry is a separator.
     func show(_ items: [(String, () -> Void)?], at point: NSPoint? = nil, in view: NSView? = nil) {
+        actions = []
         let menu = NSMenu()
         for item in items {
             guard let (title, action) = item else { menu.addItem(.separator()); continue }

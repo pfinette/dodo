@@ -167,7 +167,7 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
         let flags = e.modifierFlags.intersection(.deviceIndependentFlagsMask)
         switch e.keyCode {
         case 53: hide()
-        case 36, 76 where flags.contains(.command): save(waitForFetch: true)
+        case 36 where flags.contains(.command), 76 where flags.contains(.command): save(waitForFetch: true)
         case 48 where flags == .shift:
             panel.makeFirstResponder(titleView)
             updateHint()

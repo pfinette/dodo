@@ -138,6 +138,9 @@ final class Store: ObservableObject {
     private var loading = false
     private var dirty = false
 
+    // NSMenuItem holds its target weakly, so the menu's owner must outlive it.
+    private let popMenu = PopMenu()
+
     private init() {
         NotificationCenter.default.addObserver(forName: .woprChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reload() }
@@ -459,7 +462,7 @@ final class Store: ObservableObject {
 
     /// ⌘S menu, shown at `point` in `view`.
     func showReschedule(at point: NSPoint, in view: NSView) {
-        PopMenu().show([
+        popMenu.show([
             ("Tomorrow", { self.setDate("tomorrow") }),
             ("Next week", { self.setDate("next week") }),
             ("Next month", { self.setDate("next month") }),
@@ -472,7 +475,7 @@ final class Store: ObservableObject {
     func showFocusMenu() {
         var items: [(String, () -> Void)?] = tags.map { t in (t.name, { self.setFocus(t.name) }) }
         if items.isEmpty { items = [("No tags", {})] }
-        PopMenu().show(items)
+        popMenu.show(items)
     }
 
     private func pickDate() {

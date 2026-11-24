@@ -233,7 +233,10 @@ final class Palette: NSObject, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
         model.focusTick += 1
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
-            MainActor.assumeIsolated { self?.handle(e) ?? e }
+
+            // NSEvent isn't Sendable, so only a Bool leaves the main actor. handle(_:) returns e or nil.
+            guard let self else { return e }
+            return MainActor.assumeIsolated { self.handle(e) == nil } ? nil : e
         }
         resizing = model.objectWillChange.sink { [weak self] in DispatchQueue.main.async { self?.fit() } }
     }

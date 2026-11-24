@@ -293,7 +293,10 @@ final class PlanSession: NSObject, NSWindowDelegate {
         window = w
         model = m
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
-            MainActor.assumeIsolated { self?.handle(e) ?? e }
+
+            // NSEvent isn't Sendable, so only a Bool leaves the main actor. handle(_:) returns e or nil.
+            guard let self else { return e }
+            return MainActor.assumeIsolated { self.handle(e) == nil } ? nil : e
         }
     }
 
