@@ -23,17 +23,16 @@
 | D17 | 2026-11-24 | Rows show each tag's shortcut letter in a small grey box, Things-style (Q12) | Quiet marker; the letter doubles as the tag's shortcut |
 | D18 | 2026-11-24 | Phone capture goes through a Storage Box sub-account over WebDAV (Q13) | No iCloud; Shortcuts has no FTP action, and plain FTP sends the password in the clear |
 | D19 | 2026-11-24 | The app is WOPR, the CLI `wopr` (Q15) | The *WarGames* computer, same film as the IMSAI; its name already says "plan" |
+| D20 | 2026-11-24 | Swift app on a Rust core. The app runs `wopr serve` and sends it the CLI's own commands (Q16) | `NSTextView` and `NSPanel` beat egui on text and quick entry. Logic stays in Rust, erg-style, and CLI parity is structural |
+| D21 | 2026-11-24 | Core depends on `rusqlite`, `serde` and `serde_json`. Network and Keychain go through `curl` and `security` subprocesses (Q17) | `serve` must parse JSON. No TLS stack compiled in |
+| D22 | 2026-11-24 | Database at `~/.config/wopr/wopr.db`, with a daily `VACUUM INTO` snapshot, 14 kept (Q18) | `~/.config` links into `~/dotfiles`, which restic backs up daily. Snapshots stay consistent when restic catches the live file mid-write |
+| D23 | 2026-11-24 | One day of throwaway spikes before the build: quick-entry panel, notes editor, `serve` round trip (Q21) | Retires the three biggest risks first |
+| D24 | 2026-11-24 | No launchd agent for phone pulls. A batch records only `undoes`, not `undone_by` | Nobody asked for the agent. One link direction is enough |
+| D25 | 2026-11-24 | hardware-ui, with Paper in light mode: a near-white screen (`#F8F8F5`) one step lighter than its face (`#DCD9D1`). Dark mode keeps the backlit screen (Q19) | A dark screen in a light window tires the eye in an app read all day. Paper beat a tinted daylight LCD |
+| D26 | 2026-11-24 | LED green for the plan, red for overdue. Darker values on Paper: green text `#2A7434`, red `#B5342B` (Q20) | One hue each across themes. Text stays above 4.5:1 on either screen |
 
 ## Open
 
 None.
 
-## Stack (not started)
-
-Starting position from Pascal's notes:
-
-- Rust and egui, the default
-- Tauri only with a very good reason
-- Swift / native macOS worth exploring, no commitment
-
-D3 and D12 make the Mac app stack independent of the phone. With a Shortcut for capture, nothing on the phone needs code.
+Proposals and their reasoning are in `docs/plan.md`.

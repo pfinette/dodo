@@ -1,6 +1,6 @@
 # WOPR — Spec v0.3
 
-Draft for iteration. Design, stack and implementation come after this settles. Decisions and their dates are in `docs/decisions.md`.
+Settled spec. The stack and look are decided (§7). Decisions and their dates are in `docs/decisions.md`.
 
 ---
 
@@ -143,7 +143,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 - 3.111 The CLI covers everything the GUI does: add, list by view, show, edit, complete, reopen, delete, reschedule, tag, repeat, notes, Ivy Lee plan, search, Logbook queries, export.
 - 3.112 Every command supports `--json` and uses stable ids.
 - 3.113 CLI and GUI run at the same time safely. The GUI updates live when the CLI writes.
-- 3.114 Every change records its actor. Views can filter "added by AI".
+- 3.114 Every change records its actor. Views can filter "added by AI". The CLI writes as `claude` when `CLAUDECODE=1` is set, as `cli` otherwise, and `--actor` overrides.
 - 3.115 AI changes can be undone from the change log. Writes support `--dry-run`.
 - 3.116 A thin MCP server can wrap the CLI later.
 - 3.117 Target uses: morning brief, weekly review, todo from an email, "what did I finish last week".
@@ -156,7 +156,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 
 ### 3.13 Data
 
-- 3.131 One local SQLite file in a folder restic already backs up.
+- 3.131 One local SQLite file at `~/.config/wopr/wopr.db`, which restic backs up through `~/dotfiles`. The first write each day saves a `VACUUM INTO` snapshot, and 14 are kept.
 - 3.132 Export to JSON and Markdown.
 - 3.133 One-time import from Things:
   - open todos with notes, dates and areas → tags
@@ -188,7 +188,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 
 ## 5. Open questions
 
-None. Next up are design and stack.
+None. Next up are the spikes (D23).
 
 ---
 
@@ -204,3 +204,17 @@ None. Next up are design and stack.
 | Ivy Lee mode | Calendar events in Today (V2) |
 | CLI with full parity | |
 | Things import | |
+
+---
+
+## 7. Stack
+
+| Part | Choice |
+|---|---|
+| Core | Rust crate `wopr` in `cli/`: library and CLI, all logic (D20) |
+| App | Swift, in `mac/`. Draws only, and talks to `wopr serve` over stdin/stdout (D20) |
+| Core dependencies | `rusqlite`, `serde`, `serde_json`. `curl` and `security` as subprocesses (D21) |
+| Look | hardware-ui. Paper screen in light mode, backlit screen in dark mode. Green for the plan, red for overdue (D25, D26) |
+| First step | One day of throwaway spikes: quick-entry panel, notes editor, `serve` round trip (D23) |
+
+Layout, schema, change log, repeat engine and importer are in `docs/plan.md` §2.
