@@ -9,6 +9,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "light": NSApp.appearance = NSAppearance(named: .aqua)
         default: break
         }
+        // `swift run` has no bundle, so the Dock would show the generic icon. The installed app uses WOPR.icns.
+        if Bundle.main.bundleIdentifier == nil {
+            let png = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../assets/icon.png")
+            NSApp.applicationIconImage = NSImage(contentsOf: png.standardized)
+        }
         QuickEntry.shared.install()
         Store.shared.onNewTodo = { QuickEntry.shared.show() }
         PlanSession.shared.install()

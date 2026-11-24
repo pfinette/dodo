@@ -21,6 +21,17 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$(swift build -c release --package-path mac --show-bin-path)/WOPR" "$APP/Contents/MacOS/WOPR"
 cp target/release/wopr "$APP/Contents/Resources/wopr"
 
+# Icon: 1024 px PNG -> .icns. scripts/icon.py draws the PNG.
+ICONSET="target/WOPR.iconset"
+rm -rf "$ICONSET"
+mkdir -p "$ICONSET"
+for size in 16 32 128 256 512; do
+  sips -z $size $size mac/assets/icon.png --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
+  sips -z $((size * 2)) $((size * 2)) mac/assets/icon.png --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
+done
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/WOPR.icns"
+rm -rf "$ICONSET"
+
 VERSION=$(grep -m1 '^version' cli/Cargo.toml | cut -d'"' -f2)
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -31,6 +42,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleDisplayName</key><string>WOPR</string>
   <key>CFBundleIdentifier</key><string>local.wopr</string>
   <key>CFBundleExecutable</key><string>WOPR</string>
+  <key>CFBundleIconFile</key><string>WOPR</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${VERSION}</string>
