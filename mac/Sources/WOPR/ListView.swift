@@ -28,6 +28,10 @@ final class KeyTable: NSTableView {
 
     override var acceptsFirstResponder: Bool { true }
 
+    // NSTableView only lets a click focus a text field in a selectable row. The detail and note
+    // cards sit in rows that can't be selected, so without this their fields never take a click.
+    override func validateProposedFirstResponder(_ responder: NSResponder, for event: NSEvent?) -> Bool { true }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         DispatchQueue.main.async { [weak self] in

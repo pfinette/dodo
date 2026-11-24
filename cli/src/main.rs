@@ -336,7 +336,7 @@ fn todo_line(t: &Value) -> String {
         let tags: Vec<String> = tags.iter().filter_map(Value::as_str).map(|t| format!("#{t}")).collect();
         s.push_str(&format!("  {}", tags.join(" ")));
     }
-    if let Some(text) = t["series"]["text"].as_str() {
+    if let Some(text) = t["series"]["text"].as_str().filter(|_| t["series"]["active"] == true) {
         s.push_str(&format!("  ↻ {text}"));
     }
     let overdue = t["overdue_days"].as_i64().unwrap_or(0);
