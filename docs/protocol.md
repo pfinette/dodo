@@ -1,0 +1,179 @@
+# WOPR core protocol
+
+The contract between the Rust core (`cli/`) and its two clients, the `wopr` CLI and WOPR.app. The app speaks it through `wopr serve`. The CLI builds the same requests from argv.
+
+## Transport
+
+- `wopr serve` reads one JSON request per line on stdin and writes one JSON line per response on stdout.
+- Request: `{"id":7,"cmd":"todo.complete","args":{"id":"k3f9qa"}}`
+- Success: `{"id":7,"ok":<result>}`
+- Failure: `{"id":7,"err":"no todo k3f9qa"}`
+- Event: `{"event":"changed"}`, sent within about 250 ms of any commit to the database, including `serve`'s own. The app refetches what it shows.
+- `serve` writes as actor `pascal` unless started with `--actor`.
+- Any write command accepts `"dry_run":true` in `args`. It runs, returns its result with `"batch":null`, and rolls back.
+
+## Conventions
+
+- Ids are 6 lowercase Crockford base32 characters (`k3f9qa`).
+- Dates are civil `YYYY-MM-DD` strings. Timestamps are Unix milliseconds.
+- "Today" is the local date. `$WOPR_TODAY=YYYY-MM-DD` overrides it for tests and screenshots.
+- `$WOPR_DB` overrides the database path.
+- A date argument takes either `YYYY-MM-DD` or a phrase the parser knows (`tomorrow`, `fri`, `next week`, `in 3w`, `dec 3`). `null` clears it.
+- Commands that act on todos take `"ids":[...]`. A single `"id"` also works.
+- Every write returns `"batch"`, the change-log batch number, so a client can undo it.
+
+## Shapes
+
+### Todo
+
+```json
+{
+  "id": "k3f9qa",
+  "title": "Call Becky about the lease",
+  "notes": "",
+  "date": "2026-11-28",
+  "state": "open",
+  "tags": ["call", "personal"],
+  "series": {"id": "p2m8xz", "rule": "FREQ=WEEKLY;BYDAY=FR", "mode": "fixed", "text": "every Fri", "active": true},
+  "source": "pascal",
+  "created_at": 1764000000000,
+  "modified_at": 1764000000000,
+  "completed_at": null,
+  "deleted_at": null,
+  "age_days": 3,
+  "overdue_days": 0,
+  "carried": 0
+}
+```
+
+- `state` is `open`, `done` or `deleted`.
+- `series` is `null` for a todo that doesn't repeat.
+- `source` is the actor that created it: `pascal`, `claude`, `cli`, `phone` or `things`.
+- `overdue_days` is today minus `date` when positive, else 0.
+- `carried` counts the day plans before its latest one that held this todo.
+- `tags` are names, sorted by the tags' `sort` order.
+
+### Tag
+
+```json
+{"name": "call", "letter": "c", "pinned": false, "sort": 3, "count": 4}
+```
+
+`count` is the number of open todos carrying the tag.
+
+### Note
+
+```json
+{"id": "r7d2ka", "title": "", "body": "…", "tags": [], "pinned": false, "archived": false, "created_at": 0, "modified_at": 0}
+```
+
+### Parse result
+
+```json
+{
+  "title": "Call Becky",
+  "date": "2026-11-28",
+  "tags": ["call"],
+  "repeat": {"rule": "FREQ=WEEKLY;BYDAY=FR", "mode": "fixed", "text": "every Fri"},
+  "url": null,
+  "spans": [{"start": 11, "end": 14, "kind": "date"}, {"start": 5, "end": 10, "kind": "tag"}]
+}
+```
+
+- `spans` mark what the parser recognized, in UTF-16 code units, so `NSString` ranges line up.
+- `kind` is `date`, `tag`, `repeat` or `url`.
+
+## Commands
+
+### Todos
+
+| cmd | args | ok |
+|---|---|---|
+| `todo.add` | `text`, `notes?`, `date?`, `tags?`, `repeat?`, `parse?` (default true) | Todo |
+| `todo.show` | `id` | Todo |
+| `todo.edit` | `id`, `title?`, `notes?`, `date?`, `scope?` (`this` or `all`) | Todo |
+| `todo.complete` | `ids` | `{"todos":[Todo], "next":[Todo]}`, where `next` holds new repeat instances |
+| `todo.reopen` | `ids` | `{"todos":[Todo]}`. Works on done and deleted todos |
+| `todo.delete` | `ids` | `{"todos":[Todo], "next":[Todo]}`. Deleting a repeat instance skips to the next one |
+| `todo.date` | `ids`, `date` | `{"todos":[Todo]}` |
+| `todo.tag` | `ids`, `add?`, `remove?`, `toggle?` (tag names), `scope?` | `{"todos":[Todo]}`. Unknown names create the tag. Toggle removes the tag when every todo has it, else adds it to all |
+| `todo.repeat` | `id`, `repeat` (rule text such as `every 2 weeks`, or `null` to end the series) | Todo |
+| `todo.to_note` | `id` | Note |
+
+`todo.add` with `parse` on runs the quick-entry parser over `text`. Parsed tokens are removed from the title. An explicit `date` or `repeat` arg wins over a parsed one, and explicit `tags` are added to parsed ones. A title that is only a URL becomes a `#read` todo, with the page title as its title and the URL as its notes. An empty title takes the first line of the notes. An empty title with empty notes is an error and saves nothing.
+
+`todo.edit` with `scope` `all` on a repeat instance also edits the series template. `date` is never applied to the template.
+
+### Views
+
+| cmd | args | ok |
+|---|---|---|
+| `view` | `name`, `tags?` (focus filter, any of), `source?`, `q?`, `limit?` | `{"name":…, "todos":[Todo], "plan":[PlanItem]?}` |
+| `counts` | `tags?` | `{"inbox":2, "today":7, "overdue":3, "scheduled":31, "anytime":14, "buy":4, "read":9, "notes":12, "plan_done":2, "plan_total":6, "tags":{"work":5}}` |
+| `search` | `q` | `{"todos":[Todo], "notes":[Note]}` across every state |
+
+View names:
+
+| name | todos |
+|---|---|
+| `today` | open, dated today or earlier and not in today's plan, oldest date first. `plan` holds today's plan |
+| `inbox` | open, no date, no tags |
+| `scheduled` | open with any date, by date |
+| `anytime` | open, no date, at least one tag, not `buy` or `read` |
+| `buy`, `read` | open with that tag |
+| `tag:<name>` | open with that tag |
+| `logbook` | done, newest first, `limit` default 200 |
+| `trash` | deleted, newest first |
+| `overdue` | open, dated before today |
+
+### Plans (Ivy Lee)
+
+PlanItem is `{"rank":1, "todo":Todo}`.
+
+| cmd | args | ok |
+|---|---|---|
+| `plan.show` | `date?` (default today) | `{"date":…, "session":…, "items":[PlanItem]}` |
+| `plan.candidates` | `session` (`evening` plans tomorrow, `morning` plans today) | `{"date":…, "groups":[{"key":"carried","todos":[Todo]}, …]}` |
+| `plan.set` | `date`, `ids` (ranked), `session` | the plan, as `plan.show` returns it |
+
+- Candidate groups come in the order of SPEC 3.83: `carried`, `dated`, `overdue`, `inbox`. A todo appears in the first group that holds it.
+- `carried` holds the open items of the latest earlier plan. `dated` holds todos dated on the plan's date. `overdue` holds todos dated before the plan's date.
+- An AI proposes a plan by calling `plan.set` as `claude`. The planning session opens pre-filled with it, and Pascal's commit replaces it.
+
+### Tags
+
+| cmd | args | ok |
+|---|---|---|
+| `tag.list` | | `[Tag]` |
+| `tag.add` | `name`, `letter?`, `pinned?` | Tag |
+| `tag.edit` | `name`, `rename?`, `letter?` (`null` clears), `pinned?`, `sort?` | Tag |
+| `tag.delete` | `name` | `{}` |
+
+### Notes
+
+| cmd | args | ok |
+|---|---|---|
+| `note.list` | `archived?` (default false), `q?` | `[Note]`, pinned first, then newest |
+| `note.add` | `title?`, `body`, `tags?` | Note |
+| `note.edit` | `id`, `title?`, `body?`, `tags?`, `pinned?`, `archived?` | Note |
+| `note.delete` | `id` | `{}` |
+| `note.to_todo` | `id` | Todo |
+
+### Change log
+
+| cmd | args | ok |
+|---|---|---|
+| `log` | `limit?` (default 50), `actor?` | `[{"id":12, "at":…, "actor":"claude", "cmd":"todo.add", "summary":"add Call Becky", "undoes":null}]` |
+| `undo` | `batch?` (default the actor's own last batch that isn't undone), `force?` | the new batch |
+
+Undo refuses when a row in the batch has changed since. `force` overrides.
+
+### Other
+
+| cmd | args | ok |
+|---|---|---|
+| `parse` | `text` | Parse result. Reads nothing, writes nothing |
+| `capture.pull` | | `{"imported":2, "todos":[Todo], "delete_failed":0}`. A file that fails to download waits for the next pull |
+| `capture.config` | `url` (https), `user` | `{}`. The password lives in the Keychain item `wopr-capture` |
+| `export` | `format` (`json` or `md`) | `{"text":…}` |
+| `import.things` | `path` | `{"todos":n, "notes":n, "skipped":n}` |

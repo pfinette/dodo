@@ -1,0 +1,451 @@
+// wopr: the CLI. Each subcommand builds a protocol request (docs/protocol.md) and calls `cmd::dispatch`,
+// the same function `wopr serve` calls for the app.
+
+use serde_json::{json, Map, Value};
+use std::process::exit;
+use wopr::cmd::{dispatch, Ctx};
+use wopr::db;
+
+const HELP: &str = "wopr — Pascal's todos
+
+  wopr [VIEW]                      list a view: today (default), inbox, scheduled, anytime,
+                                   buy, read, logbook, trash, tag:NAME
+       --tag T --by ACTOR --q TEXT --limit N
+  wopr add TEXT [--notes N] [--date D] [--tag T]... [--repeat R] [--raw]
+  wopr show ID
+  wopr edit ID [--title T] [--notes N] [--date D|none] [--all]
+  wopr done|reopen|rm ID...
+  wopr date ID... WHEN            WHEN: tomorrow, fri, next week, in 3w, dec 3, none
+  wopr tag ID... +NAME -NAME ~NAME [--all]   add, remove, toggle
+  wopr repeat ID RULE|none         RULE: \"every 2 weeks\", \"every mon after done\"
+  wopr to-note ID
+  wopr search TEXT
+  wopr counts
+  wopr plan [--date D]             show a day's plan
+  wopr plan set ID... [--date D] [--morning]
+  wopr plan candidates [--morning]
+  wopr tags                        list tags
+  wopr tags add|edit|rm NAME [--letter L|none] [--pin|--unpin] [--rename N] [--sort N]
+  wopr note [list] [--archived] [--q TEXT]
+  wopr note add BODY [--title T] [--tag T]...
+  wopr note edit ID [--title T] [--body B] [--pin|--unpin] [--archive|--unarchive]
+  wopr note rm|todo ID
+  wopr log [--limit N] [--by ACTOR]
+  wopr undo [BATCH] [--force]
+  wopr capture pull | capture config URL USER
+  wopr export [--md]
+  wopr import things FILE
+  wopr parse TEXT
+  wopr raw CMD [JSON]              send any protocol command
+  wopr serve                       JSON lines on stdin/stdout, for WOPR.app
+
+Global: --json  --dry-run  --actor A   ($WOPR_DB, $WOPR_ACTOR, $WOPR_TODAY)";
+
+const BOOL_FLAGS: &[&str] = &[
+    "--json", "--dry-run", "--all", "--raw", "--archived", "--pin", "--unpin", "--morning", "--force", "--md",
+    "--archive", "--unarchive", "--help",
+];
+
+struct Cli {
+    pos: Vec<String>,
+    flags: Map<String, Value>,
+    tags: Vec<String>,
+}
+
+impl Cli {
+    fn parse(argv: Vec<String>) -> Result<Cli, String> {
+        let mut cli = Cli { pos: vec![], flags: Map::new(), tags: vec![] };
+        let mut it = argv.into_iter();
+        while let Some(a) = it.next() {
+            if a == "--" {
+                cli.pos.extend(it.by_ref());
+            } else if BOOL_FLAGS.contains(&a.as_str()) {
+                cli.flags.insert(a, json!(true));
+            } else if a.starts_with("--") {
+                let v = it.next().ok_or(format!("{a} needs a value"))?;
+                if a == "--tag" {
+                    cli.tags.push(v);
+                } else {
+                    cli.flags.insert(a, json!(v));
+                }
+            } else {
+                cli.pos.push(a);
+            }
+        }
+        Ok(cli)
+    }
+
+    fn has(&self, f: &str) -> bool {
+        self.flags.contains_key(f)
+    }
+
+    fn get(&self, f: &str) -> Option<&str> {
+        self.flags.get(f).and_then(Value::as_str)
+    }
+
+    fn arg(&self, i: usize, what: &str) -> Result<&str, String> {
+        self.pos.get(i).map(String::as_str).ok_or(format!("missing {what}"))
+    }
+
+    fn rest(&self, from: usize) -> String {
+        self.pos.get(from..).unwrap_or(&[]).join(" ")
+    }
+
+    /// Copies `--flag value` pairs into request args under new names.
+    fn copy(&self, args: &mut Value, pairs: &[(&str, &str)]) {
+        for (flag, key) in pairs {
+            if let Some(v) = self.flags.get(*flag) {
+                args[*key] = v.clone();
+            }
+        }
+    }
+}
+
+fn main() {
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    match run(argv) {
+        Ok(()) => {}
+        Err(e) => {
+            eprintln!("wopr: {e}");
+            exit(1);
+        }
+    }
+}
+
+fn run(argv: Vec<String>) -> Result<(), String> {
+    let cli = Cli::parse(argv)?;
+    if cli.has("--help") || cli.pos.first().map(String::as_str) == Some("help") {
+        println!("{HELP}");
+        return Ok(());
+    }
+    let actor = cli
+        .get("--actor")
+        .map(String::from)
+        .or_else(|| std::env::var("WOPR_ACTOR").ok())
+        .unwrap_or_else(|| {
+            if std::env::var("CLAUDECODE").as_deref() == Ok("1") { "claude".into() } else { "cli".into() }
+        });
+    let path = db::default_path();
+    if cli.pos.first().map(String::as_str) == Some("serve") {
+        let actor = cli.get("--actor").unwrap_or("pascal");
+        return wopr::serve::run(&path, actor).map_err(|e| e.0);
+    }
+    let (cmd, mut args) = request(&cli)?;
+    if cli.has("--dry-run") {
+        args["dry_run"] = json!(true);
+    }
+    let mut conn = db::open(&path).map_err(|e| e.0)?;
+    let out = dispatch(&mut conn, &Ctx { actor }, &cmd, &args).map_err(|e| e.0)?;
+    if cli.has("--json") || cli.pos.first().map(String::as_str) == Some("raw") {
+        println!("{}", serde_json::to_string_pretty(&out).unwrap_or_default());
+    } else {
+        print_human(&cmd, &out, cli.has("--dry-run"));
+    }
+    Ok(())
+}
+
+/// Maps argv to a protocol command and its args.
+fn request(cli: &Cli) -> Result<(String, Value), String> {
+    let first = cli.pos.first().map(String::as_str).unwrap_or("today");
+    let ids = |from: usize| -> Result<Value, String> {
+        let ids: Vec<&String> = cli.pos.get(from..).unwrap_or(&[]).iter().collect();
+        if ids.is_empty() {
+            return Err("missing todo id".into());
+        }
+        Ok(json!(ids))
+    };
+    let mut args = json!({});
+    let cmd = match first {
+        "add" => {
+            args["text"] = json!(cli.rest(1));
+            args["tags"] = json!(cli.tags);
+            args["parse"] = json!(!cli.has("--raw"));
+            cli.copy(&mut args, &[("--notes", "notes"), ("--date", "date"), ("--repeat", "repeat")]);
+            "todo.add"
+        }
+        "show" => {
+            args["id"] = json!(cli.arg(1, "todo id")?);
+            "todo.show"
+        }
+        "edit" => {
+            args["id"] = json!(cli.arg(1, "todo id")?);
+            cli.copy(&mut args, &[("--title", "title"), ("--notes", "notes"), ("--date", "date")]);
+            if cli.has("--all") {
+                args["scope"] = json!("all");
+            }
+            "todo.edit"
+        }
+        "done" => { args["ids"] = ids(1)?; "todo.complete" }
+        "reopen" => { args["ids"] = ids(1)?; "todo.reopen" }
+        "rm" => { args["ids"] = ids(1)?; "todo.delete" }
+        "date" => {
+            if cli.pos.len() < 3 {
+                return Err("usage: wopr date ID... WHEN".into());
+            }
+            let when = cli.pos.last().unwrap();
+            args["ids"] = json!(cli.pos[1..cli.pos.len() - 1]);
+            args["date"] = if when == "none" { Value::Null } else { json!(when) };
+            "todo.date"
+        }
+        "tag" => {
+            let (mut ids, mut add, mut remove, mut toggle) = (vec![], vec![], vec![], vec![]);
+            for p in &cli.pos[1..] {
+                match p.chars().next() {
+                    Some('+') => add.push(&p[1..]),
+                    Some('-') => remove.push(&p[1..]),
+                    Some('~') => toggle.push(&p[1..]),
+                    _ => ids.push(p.as_str()),
+                }
+            }
+            args = json!({ "ids": ids, "add": add, "remove": remove, "toggle": toggle });
+            if cli.has("--all") {
+                args["scope"] = json!("all");
+            }
+            "todo.tag"
+        }
+        "repeat" => {
+            args["id"] = json!(cli.arg(1, "todo id")?);
+            let rule = cli.rest(2);
+            args["repeat"] = if rule == "none" || rule.is_empty() { Value::Null } else { json!(rule) };
+            "todo.repeat"
+        }
+        "to-note" => { args["id"] = json!(cli.arg(1, "todo id")?); "todo.to_note" }
+        "search" => { args["q"] = json!(cli.rest(1)); "search" }
+        "counts" => { args["tags"] = json!(cli.tags); "counts" }
+        "parse" => { args["text"] = json!(cli.rest(1)); "parse" }
+        "log" => {
+            cli.copy(&mut args, &[("--limit", "limit"), ("--by", "actor")]);
+            "log"
+        }
+        "undo" => {
+            if let Some(b) = cli.pos.get(1) {
+                args["batch"] = json!(b.parse::<i64>().map_err(|_| format!("bad batch '{b}'"))?);
+            }
+            args["force"] = json!(cli.has("--force"));
+            "undo"
+        }
+        "export" => { args["format"] = json!(if cli.has("--md") { "md" } else { "json" }); "export" }
+        "import" => {
+            if cli.arg(1, "source")? != "things" {
+                return Err("usage: wopr import things FILE".into());
+            }
+            args["path"] = json!(cli.arg(2, "file")?);
+            "import.things"
+        }
+        "capture" => match cli.arg(1, "pull or config")? {
+            "pull" => "capture.pull",
+            "config" => {
+                args = json!({ "url": cli.arg(2, "url")?, "user": cli.arg(3, "user")? });
+                "capture.config"
+            }
+            other => return Err(format!("unknown capture command '{other}'")),
+        },
+        "plan" => match cli.pos.get(1).map(String::as_str) {
+            None | Some("show") => {
+                cli.copy(&mut args, &[("--date", "date")]);
+                "plan.show"
+            }
+            Some("set") => {
+                args["ids"] = json!(cli.pos.get(2..).unwrap_or(&[]));
+                args["session"] = json!(if cli.has("--morning") { "morning" } else { "evening" });
+                cli.copy(&mut args, &[("--date", "date")]);
+                "plan.set"
+            }
+            Some("candidates") => {
+                args["session"] = json!(if cli.has("--morning") { "morning" } else { "evening" });
+                "plan.candidates"
+            }
+            Some(other) => return Err(format!("unknown plan command '{other}'")),
+        },
+        "tags" => {
+            let pin = |args: &mut Value| {
+                if cli.has("--pin") { args["pinned"] = json!(true) }
+                if cli.has("--unpin") { args["pinned"] = json!(false) }
+            };
+            match cli.pos.get(1).map(String::as_str) {
+                None | Some("list") => "tag.list",
+                Some(sub @ ("add" | "edit")) => {
+                    args["name"] = json!(cli.arg(2, "tag name")?);
+                    if let Some(l) = cli.get("--letter") {
+                        args["letter"] = if l == "none" { Value::Null } else { json!(l) };
+                    }
+                    cli.copy(&mut args, &[("--rename", "rename"), ("--sort", "sort")]);
+                    pin(&mut args);
+                    if sub == "add" { "tag.add" } else { "tag.edit" }
+                }
+                Some("rm") => { args["name"] = json!(cli.arg(2, "tag name")?); "tag.delete" }
+                Some(other) => return Err(format!("unknown tags command '{other}'")),
+            }
+        }
+        "note" => match cli.pos.get(1).map(String::as_str) {
+            None | Some("list") => {
+                args["archived"] = json!(cli.has("--archived"));
+                cli.copy(&mut args, &[("--q", "q")]);
+                "note.list"
+            }
+            Some("add") => {
+                args["body"] = json!(cli.rest(2));
+                args["tags"] = json!(cli.tags);
+                cli.copy(&mut args, &[("--title", "title")]);
+                "note.add"
+            }
+            Some("edit") => {
+                args["id"] = json!(cli.arg(2, "note id")?);
+                cli.copy(&mut args, &[("--title", "title"), ("--body", "body")]);
+                if cli.has("--pin") { args["pinned"] = json!(true) }
+                if cli.has("--unpin") { args["pinned"] = json!(false) }
+                if cli.has("--archive") { args["archived"] = json!(true) }
+                if cli.has("--unarchive") { args["archived"] = json!(false) }
+                if !cli.tags.is_empty() { args["tags"] = json!(cli.tags) }
+                "note.edit"
+            }
+            Some("rm") => { args["id"] = json!(cli.arg(2, "note id")?); "note.delete" }
+            Some("todo") => { args["id"] = json!(cli.arg(2, "note id")?); "note.to_todo" }
+            Some(other) => return Err(format!("unknown note command '{other}'")),
+        },
+        "raw" => {
+            let cmd = cli.arg(1, "command")?.to_string();
+            let a = match cli.pos.get(2) {
+                Some(s) => serde_json::from_str(s).map_err(|e| format!("bad JSON args: {e}"))?,
+                None => json!({}),
+            };
+            return Ok((cmd, a));
+        }
+        view => {
+            args["name"] = json!(if view == "list" { cli.pos.get(1).map(String::as_str).unwrap_or("today") } else { view });
+            args["tags"] = json!(cli.tags);
+            cli.copy(&mut args, &[("--by", "source"), ("--q", "q"), ("--limit", "limit")]);
+            "view"
+        }
+    };
+    Ok((cmd.to_string(), args))
+}
+
+// Human output
+
+fn todo_line(t: &Value) -> String {
+    let mut s = format!("{}  ", t["id"].as_str().unwrap_or(""));
+    s.push_str(match t["state"].as_str() {
+        Some("done") => "✓ ",
+        Some("deleted") => "✗ ",
+        _ => "  ",
+    });
+    s.push_str(&format!("{:<10}  ", t["date"].as_str().unwrap_or("")));
+    s.push_str(t["title"].as_str().unwrap_or(""));
+    if let Some(tags) = t["tags"].as_array().filter(|a| !a.is_empty()) {
+        let tags: Vec<String> = tags.iter().filter_map(Value::as_str).map(|t| format!("#{t}")).collect();
+        s.push_str(&format!("  {}", tags.join(" ")));
+    }
+    if let Some(text) = t["series"]["text"].as_str() {
+        s.push_str(&format!("  ↻ {text}"));
+    }
+    let overdue = t["overdue_days"].as_i64().unwrap_or(0);
+    if overdue > 0 && t["state"] == "open" {
+        s.push_str(&format!("  ({overdue}d overdue)"));
+    }
+    let carried = t["carried"].as_i64().unwrap_or(0);
+    if carried > 0 {
+        s.push_str(&format!("  carried {carried}×"));
+    }
+    s
+}
+
+fn print_todos(v: &Value) {
+    for t in v.as_array().into_iter().flatten() {
+        println!("{}", todo_line(t));
+    }
+}
+
+fn print_plan(items: &Value) {
+    for i in items.as_array().into_iter().flatten() {
+        println!("{}. {}", i["rank"], todo_line(&i["todo"]));
+    }
+}
+
+fn print_human(cmd: &str, out: &Value, dry_run: bool) {
+    match cmd {
+        "view" => {
+            if let Some(plan) = out.get("plan").filter(|p| p.as_array().is_some_and(|a| !a.is_empty())) {
+                println!("PLAN");
+                print_plan(plan);
+                println!();
+            }
+            print_todos(&out["todos"]);
+        }
+        "todo.show" | "todo.add" | "todo.edit" | "todo.repeat" | "note.to_todo" => {
+            println!("{}", todo_line(out));
+            if let Some(n) = out["notes"].as_str().filter(|n| !n.is_empty()) {
+                println!("\n{n}");
+            }
+        }
+        "todo.complete" | "todo.delete" | "todo.reopen" | "todo.date" | "todo.tag" => {
+            print_todos(&out["todos"]);
+            if let Some(next) = out["next"].as_array().filter(|a| !a.is_empty()) {
+                println!("next:");
+                print_todos(&Value::Array(next.clone()));
+            }
+        }
+        "plan.show" | "plan.set" => {
+            println!("plan {}", out["date"].as_str().unwrap_or(""));
+            print_plan(&out["items"]);
+        }
+        "plan.candidates" => {
+            println!("candidates for {}", out["date"].as_str().unwrap_or(""));
+            for g in out["groups"].as_array().into_iter().flatten() {
+                if g["todos"].as_array().is_some_and(|a| !a.is_empty()) {
+                    println!("\n{}", g["key"].as_str().unwrap_or("").to_uppercase());
+                    print_todos(&g["todos"]);
+                }
+            }
+        }
+        "search" => {
+            print_todos(&out["todos"]);
+            for n in out["notes"].as_array().into_iter().flatten() {
+                println!("{}  note  {}", n["id"].as_str().unwrap_or(""), note_label(n));
+            }
+        }
+        "note.list" => {
+            for n in out.as_array().into_iter().flatten() {
+                let pin = if n["pinned"] == true { "📌 " } else { "" };
+                println!("{}  {pin}{}", n["id"].as_str().unwrap_or(""), note_label(n));
+            }
+        }
+        "note.add" | "note.edit" | "todo.to_note" => {
+            println!("{}  {}", out["id"].as_str().unwrap_or(""), note_label(out));
+        }
+        "tag.list" => out.as_array().into_iter().flatten().for_each(|t| println!("{}", tag_line(t))),
+        "tag.add" | "tag.edit" => println!("{}", tag_line(out)),
+        "tag.delete" | "note.delete" | "capture.config" => {}
+        "log" => {
+            for b in out.as_array().into_iter().flatten() {
+                println!(
+                    "{:>5}  {:<7}  {}",
+                    b["id"],
+                    b["actor"].as_str().unwrap_or(""),
+                    b["summary"].as_str().unwrap_or("")
+                );
+            }
+        }
+        "export" => print!("{}", out["text"].as_str().unwrap_or("")),
+        "undo" => println!("{}", out["summary"].as_str().unwrap_or("")),
+        _ => println!("{}", serde_json::to_string_pretty(out).unwrap_or_default()),
+    }
+    if dry_run {
+        println!("(dry run: nothing saved)");
+    }
+}
+
+fn tag_line(t: &Value) -> String {
+    let letter = t["letter"].as_str().map(|l| format!("[{l}]")).unwrap_or("   ".into());
+    let pin = if t["pinned"] == true { "  pinned" } else { "" };
+    format!("{letter} {:<12} {:>3}{pin}", t["name"].as_str().unwrap_or(""), t["count"])
+}
+
+fn note_label(n: &Value) -> String {
+    let title = n["title"].as_str().unwrap_or("");
+    if title.is_empty() {
+        n["body"].as_str().unwrap_or("").lines().next().unwrap_or("").to_string()
+    } else {
+        title.to_string()
+    }
+}

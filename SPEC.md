@@ -1,6 +1,6 @@
 # WOPR — Spec v0.3
 
-Settled spec. The stack and look are decided (§7). Decisions and their dates are in `docs/decisions.md`.
+Settled spec. The stack and look are decided (§7), and the V1 build is under way. Decisions and their dates are in `docs/decisions.md`.
 
 ---
 
@@ -113,7 +113,7 @@ There is no Someday. Parked ideas go to Notes. Parked todos stay in Anytime.
 The method: at the end of each day, pick up to six todos for tomorrow, rank them, work them in order, carry the unfinished ones forward.
 
 - 3.81 Planning happens in the evening for tomorrow by default. A morning session for today is also available.
-- 3.82 The evening session opens at a set time, or on demand.
+- 3.82 The evening session opens at a set time, or on demand. The time is the `planTime` default ("HH:mm", default 20:00). WOPR opens it once a day if it is running and tomorrow has no plan, and does not reopen it after Pascal cancels.
 - 3.83 Candidates are listed in this order: unfinished plan items from today, todos dated tomorrow, overdue todos, Inbox, then search across everything.
 - 3.84 Pascal picks and drags to rank. The cap is a soft 6. A seventh pick works but shows a warning.
 - 3.85 Picking a todo for the plan leaves its date unchanged.
@@ -130,6 +130,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 - 3.93 Pin, archive, search.
 - 3.94 Convert note → todo and todo → note in one action.
 - 3.95 Initial content comes from the Ideas area and the idea-like Someday items.
+- 3.96 In the Notes view, ⌘N creates a note, saved on its first non-empty commit. Return opens a note as a card with title, body, tags, and PIN, ARCHIVE, TO TODO and DELETE. An ARCHIVED toggle in the header shows archived notes.
 
 ### 3.10 Completion and Logbook
 
@@ -188,7 +189,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 
 ## 5. Open questions
 
-None. Next up are the spikes (D23).
+None.
 
 ---
 
@@ -215,6 +216,6 @@ None. Next up are the spikes (D23).
 | App | Swift, in `mac/`. Draws only, and talks to `wopr serve` over stdin/stdout (D20) |
 | Core dependencies | `rusqlite`, `serde`, `serde_json`. `curl` and `security` as subprocesses (D21) |
 | Look | hardware-ui. Paper screen in light mode, backlit screen in dark mode. Green for the plan, red for overdue (D25, D26) |
-| First step | One day of throwaway spikes: quick-entry panel, notes editor, `serve` round trip (D23) |
+| Protocol | `docs/protocol.md` |
 
 Layout, schema, change log, repeat engine and importer are in `docs/plan.md` §2.

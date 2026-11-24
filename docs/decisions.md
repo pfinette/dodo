@@ -33,6 +33,13 @@
 
 ## Open
 
-None.
+Calls made during the build. Each is implemented as stated, and confirming it moves it to Decided.
+
+| # | Question | Built as |
+|---|---|---|
+| Q22 | What puts a todo in the Inbox? | Open, no date and no tags (3.12 read literally). Giving it a tag or a date files it. There is no inbox flag |
+| Q23 | How does an AI propose a plan (3.810)? | Claude writes the plan with `plan.set`. The planning session opens pre-filled with it, and Pascal's commit replaces it. There is no "proposed" state |
+| Q24 | Should D23's spikes be throwaway code? | No. Each spike became the production component, and all three risks are retired (plan §1.5) |
+| Q25 | What does closing quick entry by clicking away do? | Saves non-empty text, as Things does. Esc discards |
 
 Proposals and their reasoning are in `docs/plan.md`.

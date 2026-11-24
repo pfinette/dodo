@@ -1,0 +1,136 @@
+import Foundation
+
+// Runs `wopr serve` as a child process and speaks docs/protocol.md over its stdin and stdout.
+
+extension Notification.Name {
+    /// Another process wrote to the database, or this app's own write finished.
+    static let woprChanged = Notification.Name("woprChanged")
+}
+
+struct CoreError: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
+
+@MainActor
+final class Bus: ObservableObject {
+    static let shared = Bus()
+
+    @Published private(set) var online = false
+
+    private var process: Process?
+    private var stdin: FileHandle?
+    private var buffer = Data()
+    private var nextID = 1
+    private var pending: [Int: CheckedContinuation<Any, Error>] = [:]
+
+    private init() { start() }
+
+    /// Sends one command and returns its decoded `ok` value.
+    func call<T: Decodable>(_ cmd: String, _ args: [String: Any] = [:], as type: T.Type) async throws -> T {
+        let value = try await raw(cmd, args)
+        let data = try JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed])
+        return try Self.decoder.decode(T.self, from: data)
+    }
+
+    /// Sends one command and returns the `ok` value as parsed JSON.
+    @discardableResult
+    func raw(_ cmd: String, _ args: [String: Any] = [:]) async throws -> Any {
+        guard let stdin else { throw CoreError(message: "CORE OFFLINE") }
+        let id = nextID
+        nextID += 1
+        let line = try JSONSerialization.data(withJSONObject: ["id": id, "cmd": cmd, "args": args])
+        return try await withCheckedThrowingContinuation { cont in
+            pending[id] = cont
+            stdin.write(line + Data([0x0A]))
+        }
+    }
+
+    /// Sends a write and tells every view to refetch once it lands.
+    @discardableResult
+    func write(_ cmd: String, _ args: [String: Any] = [:]) async throws -> Any {
+        let value = try await raw(cmd, args)
+        NotificationCenter.default.post(name: .woprChanged, object: nil)
+        return value
+    }
+
+    static let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.keyDecodingStrategy = .convertFromSnakeCase
+        return d
+    }()
+
+    // MARK: Child process
+
+    private func start() {
+        let p = Process()
+        p.executableURL = Self.binary()
+        p.arguments = ["serve"]
+        let input = Pipe()
+        let output = Pipe()
+        p.standardInput = input
+        p.standardOutput = output
+        p.standardError = FileHandle.standardError
+        output.fileHandleForReading.readabilityHandler = { [weak self] h in
+            let chunk = h.availableData
+            Task { @MainActor in self?.receive(chunk) }
+        }
+        p.terminationHandler = { [weak self] _ in
+            Task { @MainActor in self?.restart() }
+        }
+        do {
+            try p.run()
+            process = p
+            stdin = input.fileHandleForWriting
+            online = true
+        } catch {
+            NSLog("WOPR: can't start core at \(p.executableURL?.path ?? "?"): \(error)")
+            scheduleRestart()
+        }
+    }
+
+    private func restart() {
+        online = false
+        stdin = nil
+        process = nil
+        buffer.removeAll()
+        let failed = pending
+        pending.removeAll()
+        for cont in failed.values { cont.resume(throwing: CoreError(message: "CORE OFFLINE")) }
+        scheduleRestart()
+    }
+
+    private func scheduleRestart() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.start() }
+    }
+
+    private func receive(_ chunk: Data) {
+        buffer.append(chunk)
+        while let nl = buffer.firstIndex(of: 0x0A) {
+            let line = buffer[buffer.startIndex..<nl]
+            buffer.removeSubrange(buffer.startIndex...nl)
+            guard let obj = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }
+            if obj["event"] != nil {
+                NotificationCenter.default.post(name: .woprChanged, object: nil)
+                continue
+            }
+            guard let id = obj["id"] as? Int, let cont = pending.removeValue(forKey: id) else { continue }
+            if let err = obj["err"] as? String {
+                cont.resume(throwing: CoreError(message: err))
+            } else {
+                cont.resume(returning: obj["ok"] ?? NSNull())
+            }
+        }
+    }
+
+    /// `$WOPR_BIN`, then the copy inside the app bundle, then `~/.local/bin/wopr`.
+    static func binary() -> URL {
+        if let env = ProcessInfo.processInfo.environment["WOPR_BIN"] {
+            return URL(fileURLWithPath: env)
+        }
+        if let bundled = Bundle.main.url(forResource: "wopr", withExtension: nil) {
+            return bundled
+        }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin/wopr")
+    }
+}

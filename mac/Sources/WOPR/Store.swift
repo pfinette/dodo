@@ -1,0 +1,490 @@
+import AppKit
+import SwiftUI
+
+// What the main window shows, and every action on it. Reads and writes go through Bus.
+
+enum ViewKind: Hashable {
+    case inbox, today, scheduled, anytime, buy, read, notes, logbook, trash
+    case tag(String)
+
+    static let builtins: [ViewKind] = [.inbox, .today, .scheduled, .anytime, .buy, .read, .notes, .logbook, .trash]
+
+    /// The `view` command's name for this view.
+    var name: String {
+        switch self {
+        case .tag(let t): return "tag:\(t)"
+        case .inbox: return "inbox"
+        case .today: return "today"
+        case .scheduled: return "scheduled"
+        case .anytime: return "anytime"
+        case .buy: return "buy"
+        case .read: return "read"
+        case .notes: return "notes"
+        case .logbook: return "logbook"
+        case .trash: return "trash"
+        }
+    }
+
+    var title: String {
+        if case .tag(let t) = self { return t }
+        return name.capitalized
+    }
+
+    var glyph: String {
+        switch self {
+        case .inbox: return "▢"
+        case .today: return "★"
+        case .scheduled: return "▦"
+        case .anytime: return "≡"
+        case .buy: return "$"
+        case .read: return "¶"
+        case .notes: return "✎"
+        case .logbook: return "✓"
+        case .trash: return "✕"
+        case .tag: return ""
+        }
+    }
+}
+
+/// One line of the list.
+enum Row: Hashable {
+    case head(title: String, sub: String?, done: Int, total: Int)
+    case header(title: String, right: String?)
+    case todo(Todo, slot: Int?, next: Bool, done: Bool, indent: Bool, time: String?)
+    case empty(slot: Int)
+    case note(Note)
+    case noteHead(count: Int, archived: Bool)
+    case noteDetail(Note)
+    case message(String, String?)
+    case detail(Todo)
+
+    /// The id a selection tracks. Nil for rows that can't be selected.
+    var selectableID: String? {
+        switch self {
+        case .todo(let t, _, _, _, _, _): return t.id
+        case .note(let n): return n.id
+        default: return nil
+        }
+    }
+}
+
+enum Dates {
+    static let iso: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+    private static let human: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "EEE d MMM"
+        return f
+    }()
+
+    static var today: String { ProcessInfo.processInfo.environment["WOPR_TODAY"] ?? iso.string(from: Date()) }
+
+    static func heading(_ s: String) -> String {
+        guard let d = iso.date(from: s), let t = iso.date(from: today) else { return s }
+        let days = Calendar.current.dateComponents([.day], from: t, to: d).day ?? 0
+        let base = human.string(from: d)
+        switch days {
+        case 0: return "Today · \(base)"
+        case 1: return "Tomorrow · \(base)"
+        default: return base
+        }
+    }
+
+    static func todayLabel() -> String {
+        iso.date(from: today).map { human.string(from: $0) } ?? today
+    }
+}
+
+@MainActor
+final class Store: ObservableObject {
+    static let shared = Store()
+
+    // Hooks for the windows other code owns. Defaults do nothing.
+    var onNewTodo: () -> Void = {}
+    var onSearch: () -> Void = {}
+    var onPlan: () -> Void = {}
+
+    private let bus = Bus.shared
+
+    @Published var current: ViewKind = .today {
+        didSet {
+            guard oldValue != current else { return }
+            detailID = nil
+            selection = []
+            reload()
+        }
+    }
+    @Published private(set) var rows: [Row] = []
+    @Published private(set) var counts: Counts?
+    @Published private(set) var tags: [Tag] = []
+    @Published private(set) var focus: String?
+    @Published var selection: [String] = []
+    /// The todo or note whose detail is open. The detail view is hosted by `DetailHost`.
+    @Published var detailID: String?
+    @Published private(set) var showArchived = false
+    /// `detailID` of a note that doesn't exist yet. It is created on its first commit.
+    static let draftID = "new"
+    @Published private(set) var lastPull: Date?
+    @Published private(set) var status: String?
+
+    private var todos: [Todo] = []
+    private var plan: [PlanItem] = []
+    private var notes: [Note] = []
+    private var lingering: [String: (todo: Todo, index: Int)] = [:]
+    private var loading = false
+    private var dirty = false
+
+    private init() {
+        NotificationCenter.default.addObserver(forName: .woprChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reload() }
+        }
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reload(); self?.pull() }
+        }
+        scheduleMidnight()
+        Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.pull() }
+        }
+        reload()
+        pull()
+    }
+
+    // MARK: Derived
+
+    var letters: [String: String] {
+        Dictionary(uniqueKeysWithValues: tags.compactMap { t in t.letter.flatMap { $0.isEmpty ? nil : (t.name, $0) } })
+    }
+
+    var pinnedTags: [Tag] {
+        tags.filter { $0.pinned && $0.name != "buy" && $0.name != "read" }.sorted { $0.sort < $1.sort }
+    }
+
+    func count(for kind: ViewKind) -> Int? {
+        guard let c = counts else { return nil }
+        switch kind {
+        case .inbox: return c.inbox
+        case .today: return c.today
+        case .scheduled: return c.scheduled
+        case .anytime: return c.anytime
+        case .buy: return c.buy
+        case .read: return c.read
+        case .notes: return c.notes
+        case .logbook, .trash: return nil
+        case .tag(let t): return c.tags[t] ?? tags.first { $0.name == t }?.count
+        }
+    }
+
+    private var planIDs: [String] { plan.sorted { $0.rank < $1.rank }.map(\.todo.id) }
+
+    var selectedTodos: [Todo] {
+        let byID = Dictionary((todos + plan.map(\.todo)).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return rowIDs.filter { selection.contains($0) }.compactMap { byID[$0] }
+    }
+
+    private var rowIDs: [String] { rows.compactMap(\.selectableID) }
+
+    // MARK: Loading
+
+    func reload() {
+        if loading { dirty = true; return }
+        loading = true
+        Task {
+            repeat {
+                dirty = false
+                await fetch()
+            } while dirty
+            loading = false
+        }
+    }
+
+    private func fetch() async {
+        let kind = current
+        var args: [String: Any] = [:]
+        if let f = focus { args["tags"] = [f] }
+        do {
+            let c = try await bus.call("counts", args, as: Counts.self)
+            let t = try await bus.call("tag.list", [:], as: [Tag].self)
+            var newTodos: [Todo] = [], newPlan: [PlanItem] = [], newNotes: [Note] = []
+            if kind == .notes {
+                newNotes = try await bus.call("note.list", ["archived": showArchived], as: [Note].self)
+            } else {
+                var a = args
+                a["name"] = kind.name
+                let v = try await bus.call("view", a, as: ViewResult.self)
+                newTodos = v.todos
+                newPlan = v.plan ?? []
+            }
+            guard kind == current else { return }
+            counts = c
+            tags = t
+            todos = newTodos
+            plan = newPlan
+            notes = newNotes
+            status = nil
+            rebuild()
+        } catch {
+            flash(error.localizedDescription)
+        }
+    }
+
+    func setFocus(_ tag: String?) {
+        guard focus != tag else { return }
+        focus = tag
+        reload()
+    }
+
+    private var pulling = false
+
+    /// Runs `wopr capture pull` as its own process, so a slow Storage Box never stalls `serve`.
+    /// Imports reach the views through serve's change event.
+    func pull() {
+        guard !pulling else { return }
+        pulling = true
+        let bin = Bus.binary()
+        Task.detached {
+            let p = Process()
+            p.executableURL = bin
+            p.arguments = ["capture", "pull"]
+            p.standardOutput = FileHandle.nullDevice
+            p.standardError = FileHandle.nullDevice
+            let ok = (try? p.run()) != nil && { p.waitUntilExit(); return p.terminationStatus == 0 }()
+            await MainActor.run {
+                self.pulling = false
+                if ok { self.lastPull = Date() }
+            }
+        }
+    }
+
+    private func scheduleMidnight() {
+        guard let next = Calendar.current.nextDate(after: Date(), matching: DateComponents(hour: 0, minute: 0, second: 2), matchingPolicy: .nextTime) else { return }
+        Timer.scheduledTimer(withTimeInterval: next.timeIntervalSinceNow, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reload(); self?.scheduleMidnight() }
+        }
+    }
+
+    private func flash(_ text: String) {
+        status = text
+        Task {
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            if status == text { status = nil }
+        }
+    }
+
+    // MARK: Rows
+
+    func rebuild() {
+        var out: [Row] = []
+        let shown = Set(todos.map(\.id) + plan.map(\.todo.id))
+
+        // Completed todos stay for a moment, in place, before they leave (3.101).
+        var list = todos
+        for (id, l) in lingering.sorted(by: { $0.value.index < $1.value.index }) where !shown.contains(id) {
+            list.insert(l.todo, at: min(l.index, list.count))
+        }
+
+        func isDone(_ t: Todo) -> Bool { t.isDone || lingering[t.id] != nil }
+        func add(_ t: Todo, slot: Int? = nil, next: Bool = false, indent: Bool = false, time: String? = nil) {
+            out.append(.todo(t, slot: slot, next: next, done: isDone(t), indent: indent, time: time))
+            if detailID == t.id { out.append(.detail(t)) }
+        }
+
+        switch current {
+        case .today:
+            let items = plan.sorted { $0.rank < $1.rank }
+            let doneCount = items.filter { isDone($0.todo) }.count
+            out.append(.head(title: "Today", sub: Dates.todayLabel(), done: doneCount, total: max(6, items.count)))
+            out.append(.header(title: "Plan", right: items.isEmpty ? "no plan set" : nil))
+            let nextID = items.first { !isDone($0.todo) }?.todo.id
+            for item in items { add(item.todo, slot: item.rank, next: item.todo.id == nextID) }
+            if items.count < 6 { for n in (items.count + 1)...6 { out.append(.empty(slot: n)) } }
+            if !list.isEmpty {
+                out.append(.header(title: "Also today", right: "\(list.count)"))
+                for t in list { add(t, indent: true) }
+            }
+        case .notes:
+            out.append(.noteHead(count: notes.count, archived: showArchived))
+            if detailID == Self.draftID {
+                out.append(.noteDetail(Note(id: Self.draftID, title: "", body: "", tags: [], pinned: false, archived: false, createdAt: 0, modifiedAt: 0)))
+            }
+            for n in notes {
+                out.append(.note(n))
+                if detailID == n.id { out.append(.noteDetail(n)) }
+            }
+            if notes.isEmpty && detailID != Self.draftID {
+                out.append(.message(showArchived ? "No archived notes" : "No notes", showArchived ? nil : "Ideas and scraps that aren't todos go here."))
+            }
+        case .scheduled:
+            out.append(.head(title: "Scheduled", sub: "\(list.count)", done: 0, total: 0))
+            var last: String?
+            for t in list {
+                let d = t.date ?? ""
+                if d != last { out.append(.header(title: d.isEmpty ? "No date" : Dates.heading(d), right: nil)); last = d }
+                add(t)
+            }
+        case .logbook:
+            out.append(.head(title: "Logbook", sub: "\(list.count)", done: 0, total: 0))
+            var last: String?
+            let clock = DateFormatter(); clock.dateFormat = "HH:mm"
+            for t in list {
+                let when = t.completedAt.map { Date(timeIntervalSince1970: Double($0) / 1000) }
+                let day = when.map { Dates.iso.string(from: $0) } ?? ""
+                if day != last { out.append(.header(title: day.isEmpty ? "Earlier" : Dates.heading(day), right: nil)); last = day }
+                add(t, time: when.map { clock.string(from: $0) })
+            }
+        default:
+            out.append(.head(title: current.title, sub: "\(list.count)", done: 0, total: 0))
+            for t in list { add(t) }
+        }
+
+        if current != .today && current != .notes && list.isEmpty {
+            out.append(.message("Nothing here", current == .inbox ? "New captures land here." : nil))
+        }
+        rows = out
+    }
+
+    // MARK: Actions
+
+    private func send(_ cmd: String, _ args: [String: Any], flash text: String? = nil) {
+        Task {
+            do {
+                try await bus.write(cmd, args)
+                if let text { flash(text) }
+            } catch {
+                flash(error.localizedDescription)
+            }
+        }
+    }
+
+    /// ⌘K. Completes open todos, or reopens a selection that is all done or deleted.
+    func complete() {
+        let sel = selectedTodos
+        guard !sel.isEmpty else { return }
+        let open = sel.filter { $0.state == "open" }
+        if open.isEmpty { send("todo.reopen", ["ids": sel.map(\.id)]); return }
+        for t in open { lingering[t.id] = (t, todos.firstIndex { $0.id == t.id } ?? 0) }
+        rebuild()
+        send("todo.complete", ["ids": open.map(\.id)])
+        let ids = open.map(\.id)
+        Task {
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            for id in ids { lingering[id] = nil }
+            rebuild()
+        }
+    }
+
+    /// `nil` clears the date. Phrases go to the core's parser.
+    func setDate(_ phrase: String?) {
+        let ids = selectedTodos.map(\.id)
+        guard !ids.isEmpty else { return }
+        send("todo.date", ["ids": ids, "date": phrase ?? NSNull()])
+    }
+
+    func delete() {
+        if current == .notes {
+            for id in selection { send("note.delete", ["id": id]) }
+            return
+        }
+        let ids = selectedTodos.filter { $0.state != "deleted" }.map(\.id)
+        guard !ids.isEmpty else { return }
+        send("todo.delete", ["ids": ids])
+    }
+
+    /// Returns true when `letter` belongs to a tag and a todo is selected.
+    func toggleTag(letter: String) -> Bool {
+        guard let tag = tags.first(where: { $0.letter?.lowercased() == letter }) else { return false }
+        let ids = selectedTodos.map(\.id)
+        guard !ids.isEmpty else { return false }
+        send("todo.tag", ["ids": ids, "toggle": [tag.name]])
+        return true
+    }
+
+    /// ⌘N. In Notes it opens a blank note card, elsewhere quick entry.
+    func newItem() {
+        guard current == .notes else { onNewTodo(); return }
+        showArchived = false
+        detailID = Self.draftID
+        selection = []
+        reload()
+    }
+
+    func toggleArchived() {
+        showArchived.toggle()
+        detailID = nil
+        selection = []
+        reload()
+    }
+
+    func undo() { send("undo", [:], flash: "Undone") }
+
+    func openDetail() {
+        guard selection.count == 1, let id = selection.first else { return }
+        detailID = detailID == id ? nil : id
+        rebuild()
+    }
+
+    func closeDetail() -> Bool {
+        guard detailID != nil else { return false }
+        detailID = nil
+        rebuild()
+        return true
+    }
+
+    /// ⌥↑ and ⌥↓ move the selected plan step one slot.
+    func movePlan(by delta: Int) {
+        guard current == .today, selection.count == 1, let id = selection.first else { return }
+        var ids = planIDs
+        guard let i = ids.firstIndex(of: id), ids.indices.contains(i + delta) else { return }
+        ids.swapAt(i, i + delta)
+        setPlanOrder(ids)
+    }
+
+    func setPlanOrder(_ ids: [String]) {
+        let byID = Dictionary(plan.map { ($0.todo.id, $0.todo) }, uniquingKeysWith: { a, _ in a })
+        plan = ids.enumerated().compactMap { i, id in byID[id].map { PlanItem(rank: i + 1, todo: $0) } }
+        rebuild()
+        Task {
+            do {
+                let cur = try await bus.call("plan.show", [:], as: Plan.self)
+                try await bus.write("plan.set", ["date": cur.date, "ids": ids, "session": cur.session ?? "evening"])
+            } catch {
+                flash(error.localizedDescription)
+                reload()
+            }
+        }
+    }
+
+    /// ⌘S menu, shown at `point` in `view`.
+    func showReschedule(at point: NSPoint, in view: NSView) {
+        PopMenu().show([
+            ("Tomorrow", { self.setDate("tomorrow") }),
+            ("Next week", { self.setDate("next week") }),
+            ("Next month", { self.setDate("next month") }),
+            ("Pick date…", { self.pickDate() }),
+            nil,
+            ("Clear date", { self.setDate(nil) }),
+        ], at: point, in: view)
+    }
+
+    func showFocusMenu() {
+        var items: [(String, () -> Void)?] = tags.map { t in (t.name, { self.setFocus(t.name) }) }
+        if items.isEmpty { items = [("No tags", {})] }
+        PopMenu().show(items)
+    }
+
+    private func pickDate() {
+        let picker = NSDatePicker(frame: NSRect(x: 0, y: 0, width: 160, height: 24))
+        picker.datePickerStyle = .textFieldAndStepper
+        picker.datePickerElements = .yearMonthDay
+        picker.dateValue = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
+        let alert = NSAlert()
+        alert.messageText = "Pick a date"
+        alert.accessoryView = picker
+        alert.addButton(withTitle: "Set")
+        alert.addButton(withTitle: "Cancel")
+        if alert.runModal() == .alertFirstButtonReturn { setDate(Dates.iso.string(from: picker.dateValue)) }
+    }
+}

@@ -52,6 +52,8 @@ One day, throwaway code in `scratch/`, to retire the three biggest risks:
 2. `NSTextView` with markdown styled in place and data-detector links that open on click.
 3. `wopr serve` round trip under 2 ms, and a `changed` event within 500 ms of a CLI write.
 
+The spikes ran as the first pieces of the real build, not as throwaway code, since each one is the production component. Spike 3 measured 0.19 ms per `view today` round trip and a `changed` event about 210 ms after a CLI write.
+
 ---
 
 ## 2. Architecture

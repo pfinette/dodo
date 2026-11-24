@@ -1,0 +1,304 @@
+// Commands end to end through `cmd::dispatch`, on a temp database. Never the real one.
+
+use serde_json::{json, Value};
+use std::sync::atomic::{AtomicU64, Ordering};
+use wopr::cmd::{dispatch, Ctx};
+
+static N: AtomicU64 = AtomicU64::new(0);
+
+struct T {
+    conn: rusqlite::Connection,
+    ctx: Ctx,
+}
+
+impl T {
+    fn new() -> T {
+        std::env::set_var("WOPR_TODAY", "2026-11-24");
+        std::env::set_var("WOPR_NO_FETCH", "1");
+        let dir = std::env::temp_dir().join(format!("wopr-test-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("wopr.db");
+        T { conn: wopr::db::open(&path).unwrap(), ctx: Ctx { actor: "pascal".into() } }
+    }
+
+    fn ok(&mut self, cmd: &str, args: Value) -> Value {
+        dispatch(&mut self.conn, &self.ctx, cmd, &args).unwrap_or_else(|e| panic!("{cmd}: {e}"))
+    }
+
+    fn err(&mut self, cmd: &str, args: Value) -> String {
+        dispatch(&mut self.conn, &self.ctx, cmd, &args).expect_err(cmd).0
+    }
+
+    fn add(&mut self, text: &str) -> String {
+        self.ok("todo.add", json!({ "text": text }))["id"].as_str().unwrap().to_string()
+    }
+
+    fn titles(&mut self, view: &str) -> Vec<String> {
+        self.ok("view", json!({ "name": view }))["todos"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["title"].as_str().unwrap().to_string())
+            .collect()
+    }
+}
+
+#[test]
+fn add_parses_and_views_sort_todos() {
+    let mut t = T::new();
+    let becky = t.ok("todo.add", json!({ "text": "Call Becky fri #call" }));
+    assert_eq!(becky["title"], "Call Becky");
+    assert_eq!(becky["date"], "2026-11-27");
+    assert_eq!(becky["tags"], json!(["call"]));
+    assert_eq!(becky["source"], "pascal");
+    t.add("stray capture");
+    t.add("Milk #buy");
+    t.add("Rewire the shed #rewire");
+    t.ok("todo.add", json!({ "text": "Fix the gate", "date": "2026-11-20" }));
+    assert_eq!(t.titles("inbox"), ["stray capture"]);
+    assert_eq!(t.titles("anytime"), ["Rewire the shed"]);
+    assert_eq!(t.titles("buy"), ["Milk"]);
+    assert_eq!(t.titles("today"), ["Fix the gate"]);
+    assert_eq!(t.titles("scheduled"), ["Fix the gate", "Call Becky"]);
+    let gate = &t.ok("view", json!({ "name": "today" }))["todos"][0];
+    assert_eq!(gate["overdue_days"], 4);
+    let c = t.ok("counts", json!({}));
+    assert_eq!((c["inbox"].as_i64(), c["overdue"].as_i64(), c["today"].as_i64()), (Some(1), Some(1), Some(1)));
+    let focus = t.ok("view", json!({ "name": "scheduled", "tags": ["call"] }));
+    assert_eq!(focus["todos"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn empty_todos_are_discarded() {
+    let mut t = T::new();
+    assert!(t.err("todo.add", json!({ "text": "  ", "notes": "" })).contains("empty"));
+    let from_notes = t.ok("todo.add", json!({ "text": "", "notes": "\nfirst line\nsecond" }));
+    assert_eq!(from_notes["title"], "first line");
+}
+
+#[test]
+fn completing_a_repeat_spawns_one_next_and_undo_removes_it() {
+    let mut t = T::new();
+    let id = t.ok("todo.add", json!({ "text": "Water the plants every day", "date": "2026-11-20" }))["id"].as_str().unwrap().to_string();
+    let out = t.ok("todo.complete", json!({ "ids": [id] }));
+    // Missed days don't pile up (3.54): the next instance lands after today.
+    assert_eq!(out["next"][0]["date"], "2026-11-25");
+    assert_eq!(out["next"][0]["series"]["text"], "every day");
+    let next = out["next"][0]["id"].as_str().unwrap().to_string();
+    t.ok("undo", json!({}));
+    assert_eq!(t.ok("todo.show", json!({ "id": id }))["state"], "open");
+    assert!(t.err("todo.show", json!({ "id": next })).contains("no todo"));
+}
+
+#[test]
+fn deleting_a_repeat_instance_skips_to_the_next() {
+    let mut t = T::new();
+    let id = t.ok("todo.add", json!({ "text": "Backflush every week", "date": "2026-11-24" }))["id"].as_str().unwrap().to_string();
+    let out = t.ok("todo.delete", json!({ "ids": [id] }));
+    assert_eq!(out["next"][0]["date"], "2026-12-01");
+}
+
+#[test]
+fn ending_a_series_stops_new_instances() {
+    let mut t = T::new();
+    let id = t.add("Water filter every month");
+    t.ok("todo.repeat", json!({ "id": id, "repeat": null }));
+    let out = t.ok("todo.complete", json!({ "ids": [id] }));
+    assert_eq!(out["next"], json!([]));
+}
+
+#[test]
+fn edits_to_the_whole_series_reach_the_next_instance() {
+    let mut t = T::new();
+    let id = t.add("Briefing every fri");
+    t.ok("todo.edit", json!({ "id": id, "title": "Write the Briefing", "scope": "all" }));
+    let out = t.ok("todo.complete", json!({ "ids": [id] }));
+    assert_eq!(out["next"][0]["title"], "Write the Briefing");
+}
+
+#[test]
+fn undo_refuses_after_a_later_change_unless_forced() {
+    let mut t = T::new();
+    let id = t.add("Original");
+    let batch = t.ok("todo.edit", json!({ "id": id, "title": "Second" }))["batch"].clone();
+    t.ok("todo.edit", json!({ "id": id, "title": "Third" }));
+    assert!(t.err("undo", json!({ "batch": batch })).contains("changed since"));
+    t.ok("undo", json!({ "batch": batch, "force": true }));
+    assert_eq!(t.ok("todo.show", json!({ "id": id }))["title"], "Original");
+}
+
+#[test]
+fn default_undo_takes_only_the_actors_own_batches() {
+    let mut t = T::new();
+    let mine = t.add("Mine");
+    t.ctx.actor = "claude".into();
+    t.add("Claude's");
+    t.ctx.actor = "pascal".into();
+    t.ok("undo", json!({}));
+    assert!(t.err("todo.show", json!({ "id": mine })).contains("no todo"));
+    assert_eq!(t.titles("inbox"), ["Claude's"]);
+    // A second undo goes further back, not to the undo itself.
+    assert!(t.err("undo", json!({})).contains("nothing"));
+}
+
+#[test]
+fn dry_run_leaves_nothing_behind() {
+    let mut t = T::new();
+    let out = t.ok("todo.add", json!({ "text": "Maybe", "dry_run": true }));
+    assert_eq!(out["title"], "Maybe");
+    assert_eq!(t.titles("inbox"), Vec::<String>::new());
+    assert_eq!(t.ok("log", json!({})), json!([]));
+}
+
+#[test]
+fn plans_rank_and_candidates_follow_3_83() {
+    let mut t = T::new();
+    let a = t.add("Carried item");
+    let b = t.ok("todo.add", json!({ "text": "Ship it", "date": "2026-11-25" }))["id"].as_str().unwrap().to_string();
+    let c = t.ok("todo.add", json!({ "text": "Overdue", "date": "2026-11-01" }))["id"].as_str().unwrap().to_string();
+    let d = t.add("In the inbox");
+    t.ok("plan.set", json!({ "ids": [a, c], "session": "morning" }));
+    let today = t.ok("view", json!({ "name": "today" }));
+    assert_eq!(today["plan"][0]["todo"]["id"], json!(a));
+    assert_eq!(today["todos"], json!([]), "plan items leave the rest of Today");
+    let groups = t.ok("plan.candidates", json!({ "session": "evening" }))["groups"].clone();
+    let keys: Vec<(String, Vec<String>)> = groups
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|g| {
+            let ids = g["todos"].as_array().unwrap().iter().map(|t| t["id"].as_str().unwrap().to_string()).collect();
+            (g["key"].as_str().unwrap().to_string(), ids)
+        })
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            ("carried".to_string(), vec![a.clone(), c.clone()]),
+            ("dated".to_string(), vec![b.clone()]),
+            ("overdue".to_string(), vec![]),
+            ("inbox".to_string(), vec![d.clone()]),
+        ]
+    );
+    let plan = t.ok("plan.set", json!({ "ids": [b, a], "session": "evening" }));
+    assert_eq!(plan["date"], "2026-11-25");
+    assert_eq!(plan["items"][1]["todo"]["carried"], 1);
+    assert!(t.err("plan.set", json!({ "ids": [d, d] })).contains("once"));
+}
+
+#[test]
+fn tags_toggle_across_a_selection() {
+    let mut t = T::new();
+    let a = t.add("A #work");
+    let b = t.add("B");
+    let out = t.ok("todo.tag", json!({ "ids": [a, b], "toggle": ["work"] }));
+    assert_eq!(out["todos"][1]["tags"], json!(["work"]));
+    let out = t.ok("todo.tag", json!({ "ids": [a, b], "toggle": ["work"] }));
+    assert_eq!(out["todos"][0]["tags"], json!([]));
+    t.ok("tag.edit", json!({ "name": "work", "letter": "w", "pinned": true }));
+    t.ok("tag.add", json!({ "name": "call" }));
+    assert!(t.err("tag.edit", json!({ "name": "call", "letter": "w" })).contains("belongs to work"));
+}
+
+#[test]
+fn notes_and_todos_convert_both_ways() {
+    let mut t = T::new();
+    let id = t.ok("todo.add", json!({ "text": "Idea: solar roof #personal", "notes": "ask about panels" }))["id"].as_str().unwrap().to_string();
+    let note = t.ok("todo.to_note", json!({ "id": id }));
+    assert_eq!(note["title"], "Idea: solar roof");
+    assert_eq!(note["tags"], json!(["personal"]));
+    assert_eq!(t.ok("todo.show", json!({ "id": id }))["state"], "deleted");
+    let back = t.ok("note.to_todo", json!({ "id": note["id"] }));
+    assert_eq!(back["notes"], "ask about panels");
+    assert_eq!(t.ok("note.list", json!({})), json!([]));
+}
+
+#[test]
+fn search_finds_todos_notes_and_tags() {
+    let mut t = T::new();
+    t.add("Lease call #becky");
+    t.ok("note.add", json!({ "body": "Becky's number" }));
+    let id = t.add("Done thing about becky");
+    t.ok("todo.complete", json!({ "ids": [id] }));
+    let out = t.ok("search", json!({ "q": "becky" }));
+    assert_eq!(out["todos"].as_array().unwrap().len(), 2);
+    assert_eq!(out["notes"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn undoing_an_add_that_a_plan_holds_keeps_today_working() {
+    let mut t = T::new();
+    let id = t.add("Short-lived");
+    t.ok("plan.set", json!({ "ids": [id], "session": "morning" }));
+    t.ok("undo", json!({ "batch": 1, "force": true }));
+    assert_eq!(t.ok("view", json!({ "name": "today" }))["plan"], json!([]));
+    assert_eq!(t.ok("counts", json!({}))["plan_total"], 0);
+}
+
+#[test]
+fn reopening_a_repeat_keeps_one_open_instance() {
+    let mut t = T::new();
+    let id = t.add("Water the ferns every week");
+    let next = t.ok("todo.complete", json!({ "ids": [id] }))["next"][0]["id"].clone();
+    t.ok("todo.reopen", json!({ "ids": [id] }));
+    assert_eq!(t.ok("todo.show", json!({ "id": next }))["state"], "deleted");
+    assert_eq!(t.titles("scheduled"), ["Water the ferns"]);
+}
+
+#[test]
+fn moving_a_repeat_to_notes_keeps_the_series() {
+    let mut t = T::new();
+    let id = t.add("Briefing every fri");
+    t.ok("todo.to_note", json!({ "id": id }));
+    assert_eq!(t.titles("scheduled"), ["Briefing"]);
+}
+
+#[test]
+fn redo_is_live_again_for_plain_undo() {
+    let mut t = T::new();
+    t.add("alpha");
+    let beta = t.add("beta");
+    t.ok("undo", json!({}));
+    t.ok("undo", json!({ "batch": 3 }));
+    assert_eq!(t.ok("todo.show", json!({ "id": beta }))["state"], "open");
+    t.ok("undo", json!({}));
+    assert_eq!(t.titles("inbox"), ["alpha"]);
+}
+
+#[test]
+fn month_end_repeats_stay_on_their_day() {
+    let mut t = T::new();
+    let mut id = t.ok("todo.add", json!({ "text": "Pay rent every month", "date": "2027-01-31" }))["id"].as_str().unwrap().to_string();
+    let mut dates = vec![];
+    for _ in 0..3 {
+        let next = t.ok("todo.complete", json!({ "ids": [id] }))["next"][0].clone();
+        dates.push(next["date"].as_str().unwrap().to_string());
+        id = next["id"].as_str().unwrap().to_string();
+    }
+    assert_eq!(dates, ["2027-02-28", "2027-03-31", "2027-04-30"]);
+}
+
+#[test]
+fn search_matches_percent_literally() {
+    let mut t = T::new();
+    t.add("Raise rates 5%");
+    t.add("Plain");
+    assert_eq!(t.ok("search", json!({ "q": "%" }))["todos"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn dry_runs_return_no_batch() {
+    let mut t = T::new();
+    assert_eq!(t.ok("todo.add", json!({ "text": "Maybe", "dry_run": true }))["batch"], Value::Null);
+}
+
+#[test]
+fn focus_narrows_the_plan_too() {
+    let mut t = T::new();
+    let w = t.add("Work thing #work");
+    let p = t.add("Home thing #home");
+    t.ok("plan.set", json!({ "ids": [w, p], "session": "morning" }));
+    let today = t.ok("view", json!({ "name": "today", "tags": ["work"] }));
+    assert_eq!(today["plan"].as_array().unwrap().len(), 1);
+    assert_eq!(t.ok("counts", json!({ "tags": ["work"] }))["plan_total"], 1);
+}

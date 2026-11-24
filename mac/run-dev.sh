@@ -1,0 +1,70 @@
+#!/bin/zsh
+# Builds the core, seeds a scratch database with invented todos and runs the app against it.
+# Never touches ~/.config/wopr. Pass --keep to reuse the existing scratch database.
+set -e
+ROOT=${0:A:h:h}
+export WOPR_BIN=${WOPR_BIN:-$ROOT/target/debug/wopr}
+export WOPR_DB=$ROOT/scratch/dev.db
+export WOPR_TODAY=${WOPR_TODAY:-2026-11-24}
+
+[[ -n $SKIP_CARGO ]] || (cd $ROOT && cargo build)
+
+if [[ $1 != --keep ]]; then
+  mkdir -p $ROOT/scratch
+  rm -f $WOPR_DB $WOPR_DB-wal $WOPR_DB-shm
+  python3 -I - <<'PY'
+import json, os, subprocess
+
+p = subprocess.Popen([os.environ["WOPR_BIN"], "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+n = 0
+
+def call(cmd, **args):
+    global n
+    n += 1
+    p.stdin.write(json.dumps({"id": n, "cmd": cmd, "args": args}) + "\n")
+    p.stdin.flush()
+    while True:
+        r = json.loads(p.stdout.readline())
+        if r.get("id") == n:
+            if "err" in r:
+                raise SystemExit(f"{cmd}: {r['err']}")
+            return r["ok"]
+
+for name, letter, pinned in [("work", "w", True), ("personal", "p", False), ("email", "e", False),
+                             ("call", "c", True), ("buy", "b", True), ("read", "l", True), ("rewire", "r", True)]:
+    call("tag.add", name=name, letter=letter, pinned=pinned)
+
+def add(title, date=None, tags=()):
+    return call("todo.add", text=title, date=date, tags=list(tags), parse=False)["id"]
+
+# Invented data. Dates are relative to WOPR_TODAY.
+c1 = add("Send Dana the harbor contract", "2026-11-24", ["work"])
+c2 = add("Reboot the office router", "2026-11-24")
+c3 = add("Draft the newsletter intro", "2026-11-24", ["work"])
+c4 = add("Ping Uncle Max", "2026-11-24", ["call"])
+c5 = add("Renew the boat registration", "2026-12-03")
+c6 = add("Review the backup prune results", "2026-11-24", ["work"])
+add("Descale the kettle", "2026-11-24")
+add("Replace the furnace filter", "2026-11-20")
+add("Reply to Priya about the demo token", "2026-11-23", ["email", "work"])
+add("Sketch the chapter 3 outline", "2026-11-12", ["rewire", "work"])
+add("Buy lemons and tonic", None, ["buy"])
+add("Read the tide tables paper", None, ["read"])
+add("Fix the garage door sensor", None, ["personal"])
+add("Call the dentist", "2026-11-28", ["call", "personal"])
+add("Renew passport", "2027-02-01")
+add("Pick up the parcel")
+add("Look into a standing desk")
+
+# Yesterday's plan carries c3 and c4 into today's.
+call("plan.set", date="2026-11-23", ids=[c3, c4, c2], session="evening")
+call("plan.set", date="2026-11-24", ids=[c1, c2, c3, c4, c5, c6], session="evening")
+call("todo.complete", ids=[c1, c2])
+call("note.add", title="Boat names", body="Brainstorm\n- Lemon Squeezy\n- Second Wind", tags=[])
+call("note.add", title="", body="Ask the landlord about the porch light", tags=[])
+p.stdin.close()
+p.wait()
+PY
+fi
+
+cd ${0:A:h} && swift build && exec swift run
