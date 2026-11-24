@@ -1,12 +1,12 @@
-"""WOPR's app icon: the device in miniature, after hardware-ui's device_icon.py.
+"""WOPR's app icon, after hardware-ui's device_icon.py.
 
-The screen shows the day plan, with two steps done in LED green and the next one outlined.
-The one control is the green PLAN key.
+`wopr` (the default, the shipped icon) is an homage to WOPR's cabinet in WarGames: a lamp field
+blinking through its game, over six plan lamps with two lit green.
+`dark` and `paper` are the earlier plan-screen device, kept as alternatives.
 
 Drawn at 4x on Apple's 1024 icon grid (824 pt squircle at 100 pt inset), then downsampled.
-The screen is the dark one in both themes. A Paper screen on the Paper face vanishes at 16 and 32 px.
 
-Usage: uv run --with pillow --with numpy python scripts/icon.py mac/assets/icon.png [dark|paper]
+Usage: uv run --with pillow --with numpy python scripts/icon.py mac/assets/icon.png [wopr|dark|paper]
 """
 
 import sys
@@ -93,6 +93,11 @@ def main(out, variant):
     rect(draw, (kx0, ky0, kx1, ky1), radius=14, fill=GREEN, outline=KEY_EDGE, width=4)
     rect(draw, (472, 806, 552, 820), radius=7, fill=(0x8F, 0x8B, 0x83))
 
+    finish(face, mask, out, rim_color=(0x8E, 0x8A, 0x82))
+
+
+def finish(face, mask, out, rim_color):
+    """Clips the face to the squircle and adds Apple's soft shadow and a thin rim."""
     alpha = Image.fromarray((mask * 255).astype(np.uint8), "L")
     shadow_alpha = alpha.filter(ImageFilter.GaussianBlur(px(14))).point(lambda v: int(v * 0.32))
     shadow = Image.new("RGBA", (N, N), (0, 0, 0, 0))
@@ -101,15 +106,72 @@ def main(out, variant):
     device = face.convert("RGBA")
     device.putalpha(alpha)
 
-    # Thin dark rim so the light faceplate holds its edge on white backgrounds.
+    # A thin rim so the faceplate holds its edge on any background.
     rim = alpha.filter(ImageFilter.MinFilter(px(2) * 2 + 1))
     edge = Image.fromarray(np.clip(np.asarray(alpha, np.int16) - np.asarray(rim, np.int16), 0, 255).astype(np.uint8), "L")
     rim_layer = Image.new("RGBA", (N, N), (0, 0, 0, 0))
-    rim_layer.paste((0x8E, 0x8A, 0x82, 255), (0, 0), edge.point(lambda v: int(v * 0.55)))
+    rim_layer.paste((*rim_color, 255), (0, 0), edge.point(lambda v: int(v * 0.55)))
 
     icon = Image.alpha_composite(Image.alpha_composite(shadow, device), rim_layer)
     icon.resize((1024, 1024), Image.LANCZOS).save(out)
 
 
+# The homage: WOPR's cabinet from WarGames, a dark face covered in a field of lamps blinking
+# through its game. The bottom row holds six bigger lamps, the day plan, two lit green.
+
+CABINET_TOP = (0x3A, 0x3A, 0x39)
+CABINET_BOTTOM = (0x24, 0x24, 0x23)
+PANEL = (0x0F, 0x0F, 0x10)
+LAMP_OFF = (0x2C, 0x2B, 0x29)
+LAMPS = [((0xFF, 0xE6, 0xB0), 5), ((0xFF, 0x9E, 0x2C), 4), ((0xEE, 0x44, 0x36), 3)]
+
+
+def homage(out):
+    mask = squircle_mask(N, px(100))
+    face = Image.fromarray(vertical_gradient(N, CABINET_TOP, CABINET_BOTTOM), "RGB")
+    draw = ImageDraw.Draw(face)
+    glow = Image.new("RGB", (N, N), (0, 0, 0))
+    gdraw = ImageDraw.Draw(glow)
+
+    # The lamp field, behind a recessed black panel.
+    rect(draw, (170, 176, 854, 642), radius=34, fill=(0x08, 0x08, 0x09))
+    rect(draw, (176, 182, 848, 638), radius=30, fill=PANEL)
+    cols, rows, lamp, gap = 12, 8, 36, 16
+    x0 = 512 - (cols * lamp + (cols - 1) * gap) / 2
+    y0 = 410 - (rows * lamp + (rows - 1) * gap) / 2
+    rng = np.random.default_rng(1983)
+    colors, weights = zip(*LAMPS)
+    p = np.array(weights, np.float32) / sum(weights)
+    for r in range(rows):
+        for k in range(cols):
+            box = (x0 + k * (lamp + gap), y0 + r * (lamp + gap))
+            box = (*box, box[0] + lamp, box[1] + lamp)
+            if rng.random() < 0.45:
+                color = colors[rng.choice(len(colors), p=p)]
+                rect(draw, box, radius=13, fill=color)
+                rect(gdraw, box, radius=13, fill=color)
+            else:
+                rect(draw, box, radius=13, fill=LAMP_OFF)
+
+    # The day plan: six lamps on the cabinet, two done, the next outlined.
+    slot, sgap = 64, 26
+    sx0 = 512 - (6 * slot + 5 * sgap) / 2
+    for i in range(6):
+        box = (sx0 + i * (slot + sgap), 712, sx0 + i * (slot + sgap) + slot, 712 + slot)
+        if i < 2:
+            rect(draw, box, radius=11, fill=GREEN)
+            rect(gdraw, box, radius=11, fill=GREEN)
+        elif i == 2:
+            rect(draw, box, radius=11, fill=(0x16, 0x1A, 0x16), outline=GREEN, width=8)
+        else:
+            rect(draw, box, radius=11, fill=(0x16, 0x16, 0x16), outline=(0x48, 0x48, 0x46), width=4)
+
+    # Lit lamps bloom, as the dark-mode overdue lamp does.
+    bloom = glow.filter(ImageFilter.GaussianBlur(px(12)))
+    face = Image.fromarray(np.clip(np.asarray(face, np.int16) + (np.asarray(bloom, np.int16) * 0.32).astype(np.int16), 0, 255).astype(np.uint8))
+    finish(face, mask, out, rim_color=(0x6A, 0x6A, 0x67))
+
+
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "dark")
+    style = sys.argv[2] if len(sys.argv) > 2 else "wopr"
+    homage(sys.argv[1]) if style == "wopr" else main(sys.argv[1], style)
