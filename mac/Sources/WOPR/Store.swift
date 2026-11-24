@@ -125,6 +125,7 @@ final class Store: ObservableObject {
     @Published var selection: [String] = []
     /// The todo or note whose detail is open. The detail view is hosted by `DetailHost`.
     @Published var detailID: String?
+    @Published var showKeys = false
     @Published private(set) var showArchived = false
     /// `detailID` of a note that doesn't exist yet. It is created on its first commit.
     static let draftID = "new"

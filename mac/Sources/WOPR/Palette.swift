@@ -181,6 +181,7 @@ final class PaletteModel: ObservableObject {
         if s.focus != nil { add("Focus off", "◎") { s.setFocus(nil) } }
         for t in s.tags where t.name != s.focus { add("Focus on \(t.name)", "◎", "TAG") { s.setFocus(t.name) } }
         add("Undo", "↩", "⌘Z") { s.undo() }
+        add("Keyboard Shortcuts", "?", "⌘/") { s.showKeys = true }
         return out
     }
 }

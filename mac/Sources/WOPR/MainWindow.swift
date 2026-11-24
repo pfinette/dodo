@@ -19,6 +19,7 @@ struct MainWindow: View {
         .background(Color(Theme.face))
         .ignoresSafeArea()
         .frame(minWidth: 940, minHeight: 520)
+        .sheet(isPresented: $store.showKeys) { KeysSheet(store: store) }
     }
 }
 

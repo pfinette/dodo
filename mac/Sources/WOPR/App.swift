@@ -41,6 +41,9 @@ struct WOPRApp: App {
                     Button("Command Palette") { Palette.shared.show() }.keyboardShortcut("p")
                     Button("Plan Tomorrow") { Store.shared.onPlan() }.keyboardShortcut("i", modifiers: [.command, .shift])
                 }
+                CommandGroup(replacing: .help) {
+                    Button("Keyboard Shortcuts") { Store.shared.showKeys.toggle() }.keyboardShortcut("/")
+                }
                 CommandGroup(after: .sidebar) {
                     ForEach(Array(ViewKind.builtins.enumerated()), id: \.offset) { i, kind in
                         Button(kind.title) { Store.shared.current = kind }

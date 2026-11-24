@@ -154,6 +154,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 - 3.121 Instant search across todos, notes, tags and the Logbook.
 - 3.122 Command palette for every action.
 - 3.123 Multi-select with bulk actions (tag, reschedule, complete, delete).
+- 3.124 ⌘/ opens a sheet that lists every keyboard shortcut, including each tag's letter. The Help menu and the palette open it too, and Esc closes it.
 
 ### 3.13 Data
 
