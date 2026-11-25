@@ -153,6 +153,7 @@ struct ListView: NSViewRepresentable {
             defer {
                 // Closing the card hands the keys back to the list.
                 if hadDetail, detailIndex(rows) == nil {
+                    dropCards()
                     DispatchQueue.main.async { [weak table] in table?.window?.makeFirstResponder(table) }
                 }
             }
@@ -255,12 +256,24 @@ struct ListView: NSViewRepresentable {
             return cell
         }
 
+        /// Takes closed cards out of the window. A card's hidden ⌘K and ⌘S buttons stay live while its
+        /// view is in the window, even in a row the table no longer shows.
+        private func dropCards() {
+            detailView?.removeFromSuperview()
+            noteView?.removeFromSuperview()
+            detailView = nil
+            detailModel = nil
+            noteView = nil
+            noteModel = nil
+        }
+
         /// One hosting view per open card. A full reload hands the same view back.
         private func detailHost(for todo: Todo) -> NSView {
             if let m = detailModel, m.todo.id == todo.id, let v = detailView {
                 m.todo = todo
                 return v
             }
+            dropCards()
             detailHeight = Layout.detailHeight
             let m = DetailModel(todo)
             let v = NSHostingView(rootView: DetailHost(model: m, onHeight: { [weak self] h in self?.setDetailHeight(h) }))
@@ -275,6 +288,7 @@ struct ListView: NSViewRepresentable {
                 m.note = note
                 return v
             }
+            dropCards()
             detailHeight = Layout.detailHeight
             let m = NoteModel(note)
             let v = NSHostingView(rootView: NoteDetailHost(model: m, onHeight: { [weak self] h in self?.setDetailHeight(h) }))
