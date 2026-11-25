@@ -154,16 +154,8 @@ final class PlanModel: ObservableObject {
     }
 
     private func pickDate(_ t: Todo) {
-        let picker = NSDatePicker(frame: NSRect(x: 0, y: 0, width: 160, height: 24))
-        picker.datePickerStyle = .textFieldAndStepper
-        picker.datePickerElements = .yearMonthDay
-        picker.dateValue = Dates.iso.date(from: date) ?? Date()
-        let alert = NSAlert()
-        alert.messageText = "Pick a date"
-        alert.accessoryView = picker
-        alert.addButton(withTitle: "Set")
-        alert.addButton(withTitle: "Cancel")
-        if alert.runModal() == .alertFirstButtonReturn { setDate(t, Dates.iso.string(from: picker.dateValue)) }
+        let start = Dates.iso.date(from: t.date ?? date) ?? Date()
+        if let day = pickDay(start) { setDate(t, Dates.iso.string(from: day)) }
     }
 
     private func setDate(_ t: Todo, _ phrase: String) {

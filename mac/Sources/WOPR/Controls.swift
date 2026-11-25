@@ -186,3 +186,20 @@ final class PopMenu: NSObject {
 
     @objc private func fire(_ sender: NSMenuItem) { actions[sender.tag]() }
 }
+
+/// A month calendar in an alert. Arrow keys move the day, Return sets it, Esc cancels.
+@MainActor func pickDay(_ initial: Date) -> Date? {
+    let picker = NSDatePicker()
+    picker.datePickerStyle = .clockAndCalendar
+    picker.datePickerElements = .yearMonthDay
+    picker.dateValue = initial
+    picker.sizeToFit()
+    let alert = NSAlert()
+    alert.messageText = "Pick a date"
+    alert.accessoryView = picker
+    alert.addButton(withTitle: "Set")
+    alert.addButton(withTitle: "Cancel")
+    alert.layout()
+    alert.window.initialFirstResponder = picker
+    return alert.runModal() == .alertFirstButtonReturn ? picker.dateValue : nil
+}

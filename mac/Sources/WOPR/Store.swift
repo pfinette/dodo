@@ -481,15 +481,8 @@ final class Store: ObservableObject {
     }
 
     private func pickDate() {
-        let picker = NSDatePicker(frame: NSRect(x: 0, y: 0, width: 160, height: 24))
-        picker.datePickerStyle = .textFieldAndStepper
-        picker.datePickerElements = .yearMonthDay
-        picker.dateValue = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
-        let alert = NSAlert()
-        alert.messageText = "Pick a date"
-        alert.accessoryView = picker
-        alert.addButton(withTitle: "Set")
-        alert.addButton(withTitle: "Cancel")
-        if alert.runModal() == .alertFirstButtonReturn { setDate(Dates.iso.string(from: picker.dateValue)) }
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
+        let current = selectedTodos.first?.date.flatMap { Dates.iso.date(from: $0) }
+        if let day = pickDay(current ?? tomorrow) { setDate(Dates.iso.string(from: day)) }
     }
 }

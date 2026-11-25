@@ -70,7 +70,7 @@ Doit replaces Things. How Things was actually used shaped the concept list: no p
 - 3.41 A todo has at most one date. There are no deadlines.
 - 3.42 A dated todo appears in Today on its date and stays there until done or moved. The date says both "show up" and "due".
 - 3.43 A todo past its date shows how long it has been overdue ("4d"). With no reminders, this is the main signal.
-- 3.44 One-key reschedule: tomorrow, next week, next month, pick a date, clear.
+- 3.44 One-key reschedule: tomorrow, next week, next month, pick a date, clear. Pick a date opens a month calendar on the todo's current date.
 - 3.45 Dates can be far out (years). The tickler use case must stay cheap.
 
 ### 3.5 Repeats
