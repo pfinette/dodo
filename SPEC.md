@@ -168,6 +168,15 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
   - Logbook optional
   - AppleScript can't read repeat rules, so repeating series get re-entered by hand or by Claude
 
+### 3.14 Window
+
+- 3.141 Compact is the default layout. The window opens at 760×560 and the whole of it is the screen, with no boxes or LCDs.
+  - Views run down the left with their ⌘-numbers, the current one in bold. Pinned tags follow with their letters.
+  - Each view opens with a bold title. Today's title carries the date and the plan bars, and other titles carry their count.
+  - The footer holds FOCUS on the left and NEW, SEARCH and PLAN on the right, with PLAN in green.
+  - Status words show top right only when they have something to say: core offline, focus, overdue, and the plan when Today isn't showing.
+- 3.142 Classic is the hardware-ui faceplate with screens, LCDs and printed controls (D25). View › Classic Layout (⌘⌥L) switches between the two, and the window takes that layout's size.
+
 ---
 
 ## 4. Out of scope

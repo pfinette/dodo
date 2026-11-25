@@ -31,4 +31,4 @@ V1 build in progress. The core (`cli/`) and the app (`mac/`) both run; nothing i
 - **Personal data stays out of git.** Things snapshots hold personal data. Write them to `scratch/`, which is gitignored.
 - **Never the real database in tests or screenshots.** Set `WOPR_DB` to a file in `scratch/`. `WOPR_TODAY` pins the date and `WOPR_NO_FETCH` skips page-title fetches.
 - **Commands change in one place.** A new or changed command updates `cli/src/cmd.rs`, `docs/protocol.md` and, if the app uses it, `mac/Sources/WOPR/Model.swift`.
-- **Design language.** The GUI follows the `hardware-ui` skill, with one exception. In light mode the screens are Paper (`#F8F8F5`), not dark (D25). Tokens are in `docs/plan.md` §3.1.
+- **Design language.** The GUI follows the `hardware-ui` skill, with one exception. In light mode the screens are Paper (`#F8F8F5`), not dark (D25). Tokens are in `docs/plan.md` §3.1. The compact layout (SPEC 3.14) drops the faceplate, so the window is all screen. It lives in `CompactWindow.swift`, and `Layout.compact` switches the list's title rows.

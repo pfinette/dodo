@@ -476,6 +476,7 @@ final class Store: ObservableObject {
     func showFocusMenu() {
         var items: [(String, () -> Void)?] = tags.map { t in (t.name, { self.setFocus(t.name) }) }
         if items.isEmpty { items = [("No tags", {})] }
+        if focus != nil { items += [nil, ("Focus off", { self.setFocus(nil) })] }
         popMenu.show(items)
     }
 

@@ -27,11 +27,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @main
 struct WOPRApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @AppStorage("classicLayout") private var classic = false
 
     var body: some Scene {
-        Window("WOPR", id: "main") { MainWindow() }
+        Window("WOPR", id: "main") {
+            Group { if classic { MainWindow() } else { CompactWindow() } }
+                .onChange(of: classic) { _, on in fitWindow(classic: on) }
+        }
             .windowStyle(.hiddenTitleBar)
-            .defaultSize(width: 1180, height: 700)
+            .defaultSize(width: 760, height: 560)
             .commands {
                 CommandGroup(replacing: .newItem) {
                     Button("New") { Store.shared.newItem() }.keyboardShortcut("n")
@@ -45,6 +49,8 @@ struct WOPRApp: App {
                     Button("Keyboard Shortcuts") { Store.shared.showKeys.toggle() }.keyboardShortcut("/")
                 }
                 CommandGroup(after: .sidebar) {
+                    Toggle("Classic Layout", isOn: $classic).keyboardShortcut("l", modifiers: [.command, .option])
+                    Divider()
                     ForEach(Array(ViewKind.builtins.enumerated()), id: \.offset) { i, kind in
                         Button(kind.title) { Store.shared.current = kind }
                             .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
@@ -52,4 +58,14 @@ struct WOPRApp: App {
                 }
             }
     }
+}
+
+/// Gives the main window its layout's default size, keeping the top-left corner in place.
+@MainActor func fitWindow(classic: Bool) {
+    guard let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) else { return }
+    let size = classic ? NSSize(width: 1180, height: 700) : NSSize(width: 760, height: 560)
+    let top = w.frame.maxY
+    var frame = w.frameRect(forContentRect: NSRect(origin: .zero, size: size))
+    frame.origin = NSPoint(x: w.frame.minX, y: top - frame.height)
+    w.setFrame(frame, display: true, animate: false)
 }
