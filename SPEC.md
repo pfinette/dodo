@@ -75,7 +75,7 @@ Doit replaces Things. How Things was actually used shaped the concept list: no p
 
 ### 3.5 Repeats
 
-- 3.51 Fixed schedule: every N days / weeks / months / years, specific weekdays, nth weekday of a month, last day of a month.
+- 3.51 Fixed schedule: every N days / weeks / months / years, specific weekdays, nth weekday of a month, last day of a month. A fixed series keeps the weekday or day of month of its first instance, so moving one instance doesn't move the ones after it.
 - 3.52 After-completion mode: the next todo lands one interval after the completion date. Example: weekly todo dated Monday, completed Wednesday, next one lands the following Wednesday.
 - 3.53 Only the next instance appears in views. Templates never show up as todos.
 - 3.54 Missed fixed repeats don't pile up. One open instance exists at a time, so a missed daily todo shows once, not twice.

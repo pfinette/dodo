@@ -129,7 +129,13 @@ fn migrate(conn: &Connection) -> Res<()> {
            after     TEXT,
            PRIMARY KEY (batch_id, seq)
          );
-         CREATE TABLE IF NOT EXISTS capture_seen (name TEXT PRIMARY KEY, imported_at INTEGER NOT NULL);",
+         CREATE TABLE IF NOT EXISTS capture_seen (name TEXT PRIMARY KEY, imported_at INTEGER NOT NULL);
+         CREATE INDEX IF NOT EXISTS plan_item_todo ON plan_item(todo_id);
+         CREATE INDEX IF NOT EXISTS todo_series ON todo(series_id);
+         CREATE INDEX IF NOT EXISTS todo_tag_tag ON todo_tag(tag_id);
+         CREATE INDEX IF NOT EXISTS note_tag_tag ON note_tag(tag_id);
+         CREATE INDEX IF NOT EXISTS series_tag_tag ON series_tag(tag_id);
+         CREATE INDEX IF NOT EXISTS batch_undoes ON batch(undoes);",
     )?;
     conn.execute(
         "INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', ?1)",

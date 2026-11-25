@@ -281,6 +281,26 @@ fn month_end_repeats_stay_on_their_day() {
 }
 
 #[test]
+fn moving_one_fixed_instance_keeps_the_schedule() {
+    let mut t = T::new();
+    let next = |t: &mut T, text: &str, date: &str, moved: &str| {
+        let id = t.ok("todo.add", json!({ "text": text, "date": date }))["id"].as_str().unwrap().to_string();
+        t.ok("todo.date", json!({ "ids": [id], "date": moved }));
+        t.ok("todo.complete", json!({ "ids": [id] }))["next"][0]["date"].as_str().unwrap().to_string()
+    };
+    assert_eq!(next(&mut t, "Pay rent every month", "2026-11-15", "2026-11-30"), "2026-12-15");
+    assert_eq!(next(&mut t, "Standup every week", "2026-11-23", "2026-11-25"), "2026-11-30");
+}
+
+#[test]
+fn after_completion_months_count_from_the_completion() {
+    let mut t = T::new();
+    let id = t.ok("todo.add", json!({ "text": "Trim the hedge every month after done", "date": "2026-10-31" }))["id"].as_str().unwrap().to_string();
+    let next = t.ok("todo.complete", json!({ "ids": [id] }))["next"][0].clone();
+    assert_eq!(next["date"], "2026-12-24");
+}
+
+#[test]
 fn search_matches_percent_literally() {
     let mut t = T::new();
     t.add("Raise rates 5%");

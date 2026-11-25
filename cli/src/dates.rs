@@ -84,10 +84,6 @@ impl Date {
     pub fn weekday(self) -> u32 {
         (self.to_days() + 3).rem_euclid(7) as u32
     }
-
-    pub fn from_unix_ms(ms: i64, utc_offset_secs: i64) -> Date {
-        Date::from_days((ms.div_euclid(1000) + utc_offset_secs).div_euclid(86400))
-    }
 }
 
 impl fmt::Display for Date {

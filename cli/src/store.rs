@@ -315,7 +315,7 @@ pub fn create_series(tx: &mut Tx, todo_id: &str, rule: &str, mode: repeat::Mode)
         Some(d) => d,
         None => repeat::first_on_or_after(rule, tx.today).unwrap_or(tx.today),
     };
-    let rule = &repeat::pin_day(rule, first);
+    let rule = &repeat::pin_day(rule, first, mode);
     let id = new_id(tx, "series")?;
     tx.insert(
         "series",

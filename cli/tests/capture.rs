@@ -163,3 +163,14 @@ fn one_bad_file_does_not_block_the_others() {
     assert_eq!(titles, ["#foo", "good one"]);
     assert_eq!(t.remote(), ["2026-11-24T08-01-00Z-b.txt"], "the unfetched file waits for the next pull");
 }
+
+#[test]
+fn plain_http_only_for_a_local_host() {
+    let mut t = T::new();
+    for url in ["http://localhost.example.com/dav/", "http://127.0.0.1.example.com/dav/", "http://example.com/dav/", "https://u:p@example.com/dav/"] {
+        assert!(t.run("capture.config", json!({ "url": url, "user": "phone" })).is_err(), "{url} was accepted");
+    }
+    for url in ["http://localhost:8080/dav/", "http://127.0.0.1/dav/", "https://example.com/dav/"] {
+        assert!(t.run("capture.config", json!({ "url": url, "user": "phone" })).is_ok(), "{url} was refused");
+    }
+}

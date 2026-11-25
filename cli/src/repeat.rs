@@ -91,17 +91,21 @@ fn parse_rule(s: &str) -> Option<Rule> {
     ok.then_some(r)
 }
 
-/// Writes the anchor's day into plain monthly and yearly rules that start on the 29th or later,
-/// so the month-end clamp (Jan 31 → Feb 28) doesn't drag every later instance to the 28th.
-pub fn pin_day(rule: &str, anchor: Date) -> String {
+/// Writes the first instance's weekday or day of month into a fixed rule that has none.
+/// Moving one instance then leaves the schedule alone, and the month-end clamp
+/// (Jan 31 → Feb 28) doesn't drag later instances to the 28th. After-completion rules stay
+/// as they are, since they count from each completion.
+pub fn pin_day(rule: &str, anchor: Date, mode: Mode) -> String {
     let Some(r) = parse_rule(rule) else { return rule.to_string() };
-    if anchor.d < 29 || !r.byday.is_empty() || r.monthday.is_some() {
+    if mode == Mode::After || !r.byday.is_empty() || r.monthday.is_some() {
         return rule.to_string();
     }
     match r.freq {
+        Freq::Week => format!("{rule};BYDAY={}", DAYS[anchor.weekday() as usize]),
         Freq::Month => format!("{rule};BYMONTHDAY={}", anchor.d),
         Freq::Year if r.month.is_none() => format!("{rule};BYMONTH={};BYMONTHDAY={}", anchor.m, anchor.d),
-        _ => rule.to_string(),
+        Freq::Year => format!("{rule};BYMONTHDAY={}", anchor.d),
+        Freq::Day => rule.to_string(),
     }
 }
 

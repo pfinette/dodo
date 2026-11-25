@@ -206,7 +206,7 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
                     match &t.series {
                         Some(s) => {
                             let anchor = t.date.as_deref().and_then(Date::parse_iso).unwrap_or(today);
-                            let rule = repeat::pin_day(&r.rule, anchor);
+                            let rule = repeat::pin_day(&r.rule, anchor, r.mode);
                             tx.update(
                                 "series",
                                 &key(&s.id),
@@ -366,8 +366,11 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
         }
         "capture.config" => {
             let url = a.str("url")?;
-            let local = url.starts_with("http://127.0.0.1") || url.starts_with("http://localhost");
             let host = url.split("://").nth(1).unwrap_or("").split('/').next().unwrap_or("");
+
+            // The whole host must be local. A prefix match would accept http://localhost.example.com.
+            let name = host.rsplit_once(':').map_or(host, |(h, port)| if port.bytes().all(|b| b.is_ascii_digit()) { h } else { host });
+            let local = url.starts_with("http://") && (name == "127.0.0.1" || name == "localhost");
             // Basic auth over plain http would send the password in the clear, and userinfo would land in argv.
             if !(url.starts_with("https://") || local) || host.contains('@') {
                 return err("the capture URL must be https:// with no user or password in it");

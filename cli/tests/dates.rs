@@ -108,13 +108,3 @@ fn month_lengths_and_between() {
     assert_eq!(days_between(d(2026, 11, 24), d(2026, 12, 1)), 7);
     assert_eq!(days_between(d(2026, 12, 1), d(2026, 11, 24)), -7);
 }
-
-#[test]
-fn unix_ms() {
-    // 2026-11-24T23:30:00Z
-    let ms = d(2026, 11, 24).to_days() * 86_400_000 + 23 * 3_600_000 + 30 * 60_000;
-    assert_eq!(Date::from_unix_ms(ms, 0), d(2026, 11, 24));
-    assert_eq!(Date::from_unix_ms(ms, 3600), d(2026, 11, 25));
-    assert_eq!(Date::from_unix_ms(ms, -86_400), d(2026, 11, 23));
-    assert_eq!(Date::from_unix_ms(-1, 0), d(1969, 12, 31));
-}
