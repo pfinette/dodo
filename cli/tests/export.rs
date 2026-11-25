@@ -49,7 +49,10 @@ fn markdown_groups_and_logbook() {
     fill(&mut c);
     let out = run(&mut c, "export", json!({ "format": "md" }));
     let md = out["text"].as_str().unwrap();
-    for part in ["## Scheduled", "- [ ] plan trip (2026-12-20)", "## Anytime", "#read", "## Inbox", "- [ ] loose thought", "## Notes", "### Idea #work", "line two", "## Logbook", "### 2026-11-24", "- [x] pay rent"] {
+
+    // The Logbook groups by the real completion time, which WOPR_TODAY doesn't pin.
+    let done_day = format!("### {}", wopr::db::local_date(&c, wopr::db::now_ms()).unwrap());
+    for part in ["## Scheduled", "- [ ] plan trip (2026-12-20)", "## Anytime", "#read", "## Inbox", "- [ ] loose thought", "## Notes", "### Idea #work", "line two", "## Logbook", &done_day, "- [x] pay rent"] {
         assert!(md.contains(part), "missing {part:?} in\n{md}");
     }
 }
