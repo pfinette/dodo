@@ -63,17 +63,21 @@ struct KeysSheet: View {
     @ObservedObject var store: Store
 
     var body: some View {
+        if Layout.compact { compact } else { classic }
+    }
+
+    private var columns: some View {
+        HStack(alignment: .top, spacing: 28) {
+            column { group(anywhere); group(list); tagGroup }
+            column { group(card); group(quickEntry); group(palette) }
+            column { group(planning) }
+        }
+    }
+
+    private var classic: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("KEYBOARD").font(.din(15)).tracking(3).foregroundStyle(Color(Theme.ink))
-            ScreenBox {
-                HStack(alignment: .top, spacing: 28) {
-                    column { group(anywhere); group(list); tagGroup }
-                    column { group(card); group(quickEntry); group(palette) }
-                    column { group(planning) }
-                }
-                .padding(.horizontal, 6)
-                .padding(.vertical, 12)
-            }
+            ScreenBox { columns.padding(.horizontal, 6).padding(.vertical, 12) }
             HStack {
                 Spacer()
                 Printed("Esc") {
@@ -84,6 +88,24 @@ struct KeysSheet: View {
         .padding(16)
         .frame(width: 860)
         .background(Color(Theme.face))
+    }
+
+    /// The compact sheet is all screen, like its window.
+    private var compact: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Keyboard").font(.system(size: 22, weight: .bold)).foregroundStyle(Color(Theme.screenText))
+                .padding(.horizontal, 14)
+            columns
+            HStack {
+                Spacer()
+                TextKey(title: "Close", help: "Esc") { store.showKeys = false }.keyboardShortcut(.cancelAction)
+            }
+            .padding(.horizontal, 14)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 18)
+        .frame(width: 820)
+        .background(Color(Theme.screen))
     }
 
     private func column(@ViewBuilder _ content: () -> some View) -> some View {

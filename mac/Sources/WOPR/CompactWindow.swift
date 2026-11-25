@@ -20,6 +20,7 @@ struct CompactWindow: View {
         .background(Color(Theme.screen))
         .ignoresSafeArea()
         .frame(minWidth: 620, minHeight: 420)
+        .sheet(isPresented: $store.showKeys) { KeysSheet(store: store) }
         .onAppear {
             // The window restores its last size, which may be the classic one. Fit it once.
             guard !UserDefaults.standard.bool(forKey: "compactFitted") else { return }
@@ -154,7 +155,7 @@ private struct CompactFooter: View {
 }
 
 /// A word that works as a button. Plan is the one key that carries the signal color.
-private struct TextKey: View {
+struct TextKey: View {
     let title: String
     let help: String
     var signal = false
