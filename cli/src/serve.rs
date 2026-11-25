@@ -11,7 +11,8 @@ use std::time::Duration;
 pub fn run(path: &Path, actor: &str) -> Res<()> {
     let mut conn = db::open(path)?;
     let out = Arc::new(Mutex::new(std::io::stdout()));
-    watch(path, out.clone())?;
+    let watch = Arc::new(Mutex::new(Watch::open(path)?));
+    spawn_watch(watch.clone(), out.clone());
     let ctx = Ctx { actor: actor.into() };
     for line in std::io::stdin().lock().lines() {
         let line = line?;
@@ -30,31 +31,50 @@ pub fn run(path: &Path, actor: &str) -> Res<()> {
                 }
             }
         };
+
+        // The app refetches after its own writes, so their commits raise no event. Any commit
+        // before this point is visible to that refetch, which starts after the reply.
+        lock(&watch).changed();
         send(&out, &reply);
     }
     Ok(())
 }
 
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 fn send(out: &Mutex<std::io::Stdout>, v: &Value) {
-    let mut out = out.lock().unwrap_or_else(|e| e.into_inner());
+    let mut out = lock(out);
     let _ = writeln!(out, "{v}");
     let _ = out.flush();
 }
 
-/// Polls `PRAGMA data_version` on a second connection and announces commits from any other connection.
-fn watch(path: &Path, out: Arc<Mutex<std::io::Stdout>>) -> Res<()> {
-    let conn = db::open(path)?;
-    std::thread::spawn(move || {
-        let version = |c: &rusqlite::Connection| c.query_row("PRAGMA data_version", [], |r| r.get::<_, i64>(0)).ok();
-        let mut last = version(&conn);
-        loop {
-            std::thread::sleep(Duration::from_millis(250));
-            let now = version(&conn);
-            if now != last {
-                last = now;
-                send(&out, &json!({ "event": "changed" }));
-            }
+/// `PRAGMA data_version` on a second connection. It moves on every commit by any other connection.
+struct Watch {
+    conn: rusqlite::Connection,
+    last: Option<i64>,
+}
+
+impl Watch {
+    fn open(path: &Path) -> Res<Watch> {
+        let mut w = Watch { conn: db::open(path)?, last: None };
+        w.changed();
+        Ok(w)
+    }
+
+    fn changed(&mut self) -> bool {
+        let now = self.conn.query_row("PRAGMA data_version", [], |r| r.get::<_, i64>(0)).ok();
+        std::mem::replace(&mut self.last, now) != now
+    }
+}
+
+/// Announces commits from other processes, such as the CLI or a phone pull.
+fn spawn_watch(watch: Arc<Mutex<Watch>>, out: Arc<Mutex<std::io::Stdout>>) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_millis(250));
+        if lock(&watch).changed() {
+            send(&out, &json!({ "event": "changed" }));
         }
     });
-    Ok(())
 }

@@ -13,16 +13,6 @@ final class DetailModel: ObservableObject {
     init(_ todo: Todo) { self.todo = todo }
 }
 
-private struct CardHeight: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
-}
-
-private struct NotesHeight: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
-}
-
 /// Lets a SwiftUI control find its NSView, so a menu can pop up beside it.
 private final class AnchorBox { weak var view: NSView? }
 
@@ -87,14 +77,10 @@ struct DetailHost: View {
     @State private var writes = 0
     @State private var sentRepeat: String?
     @State private var scope = 0
-    @State private var error: String?
     @State private var notesHeight: CGFloat = 22
-    @State private var addingTag = false
-    @State private var tagText = ""
     @State private var dateAnchor = AnchorBox()
     @FocusState private var titleFocus: Bool
     @FocusState private var repeatFocus: Bool
-    @FocusState private var tagFocus: Bool
 
     private static let notesCap: CGFloat = 320
 
@@ -119,10 +105,10 @@ struct DetailHost: View {
         VStack(alignment: .leading, spacing: 0) {
             titleRow
             NotesEditor(text: $notes, onCommit: commitNotes, onEscape: close, placeholder: "Notes")
-                .background(GeometryReader { Color.clear.preference(key: NotesHeight.self, value: $0.size.height) })
+                .background(GeometryReader { Color.clear.preference(key: EditorHeight.self, value: $0.size.height) })
                 .frame(maxWidth: .infinity)
                 .modifier(CappedScroll(height: notesHeight, cap: Self.notesCap))
-                .onPreferenceChange(NotesHeight.self) { notesHeight = max($0, 22) }
+                .onPreferenceChange(EditorHeight.self) { notesHeight = max($0, 22) }
                 .padding(.leading, 37)
                 .padding(.trailing, 14)
                 .padding(.top, 2)
@@ -184,17 +170,17 @@ struct DetailHost: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 18) {
                 Flow {
-                    kv("Date") { dateChip }
-                    kv("Repeat") { repeatField }
+                    CardField("Date") { dateChip }
+                    CardField("Repeat") { repeatField }
                     if scoped {
-                        kv("Apply to") {
+                        CardField("Apply to") {
                             PositionSwitch(options: ["This one", "Whole series"], selected: scope, segmentWidth: 92) { scope = $0 }
                         }
                     }
-                    kv("Tags") { tagsRow }
+                    CardField("Tags") { TagChips(tags: todo.tags, add: addTag, remove: removeTag) }
                 }
                 Spacer(minLength: 0)
-                Button { moveToNote() } label: { chip(idle: true) { Text("TO NOTE") } }
+                Button { moveToNote() } label: { Chip(idle: true) { Text("TO NOTE") } }
                     .buttonStyle(.plain)
                     .help("Move to Notes")
             }
@@ -204,9 +190,6 @@ struct DetailHost: View {
                 .foregroundStyle(Color(Theme.screenDim))
                 .lineLimit(1)
                 .truncationMode(.tail)
-            if let error {
-                Text(error).font(.mono(11, .medium)).foregroundStyle(Color(Theme.overdueText)).lineLimit(2)
-            }
         }
         .padding(.leading, 37)
         .padding(.trailing, 14)
@@ -219,25 +202,9 @@ struct DetailHost: View {
         return "Added \(age) by \(todo.source) · \(todo.id)"
     }
 
-    private func kv<C: View>(_ cap: String, @ViewBuilder _ content: () -> C) -> some View {
-        HStack(spacing: 7) {
-            Text(cap).font(.din(10)).tracking(1.2).textCase(.uppercase).foregroundStyle(Color(Theme.screenDim))
-            content()
-        }
-    }
-
-    private func chip<C: View>(idle: Bool = false, @ViewBuilder _ content: () -> C) -> some View {
-        HStack(spacing: 6) { content() }
-            .font(.mono(11, .medium))
-            .foregroundStyle(Color(idle ? Theme.screenDim : Theme.screenText))
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color(Theme.chipEdge), lineWidth: 1))
-    }
-
     private var dateChip: some View {
         Button(action: showReschedule) {
-            chip(idle: todo.date == nil) { Text(dateLabel) }
+            Chip(idle: todo.date == nil) { Text(dateLabel) }
         }
         .buttonStyle(.plain)
         .background(Anchor(box: dateAnchor))
@@ -247,7 +214,7 @@ struct DetailHost: View {
     private var dateLabel: String { todo.date.map(Dates.day) ?? "None" }
 
     private var repeatField: some View {
-        chip(idle: repeatText.isEmpty) {
+        Chip(idle: repeatText.isEmpty) {
             TextField("None", text: $repeatText)
                 .textFieldStyle(.plain)
                 .focused($repeatFocus)
@@ -256,49 +223,6 @@ struct DetailHost: View {
                 .onChange(of: repeatFocus) { _, on in if !on { commitRepeat() } }
         }
         .help("Type a rule such as every 2 weeks. Empty ends the series.")
-    }
-
-    private var tagsRow: some View {
-        HStack(spacing: 6) {
-            ForEach(todo.tags, id: \.self) { name in
-                chip {
-                    if let l = store.letters[name] { TagLetterBox(letter: l) }
-                    Text(name)
-                    Button { removeTag(name) } label: { Text("×").foregroundStyle(Color(Theme.screenDim)) }
-                        .buttonStyle(.plain)
-                        .help("Remove tag")
-                }
-            }
-            if addingTag {
-                chip {
-                    TextField("tag", text: $tagText)
-                        .textFieldStyle(.plain)
-                        .focused($tagFocus)
-                        .frame(width: 80)
-                        .onSubmit { addTag(tagText) }
-                        .onKeyPress(.tab) {
-                            guard let s = suggestions.first else { return .ignored }
-                            tagText = s
-                            return .handled
-                        }
-                        .onExitCommand { endTagEntry() }
-                        .onChange(of: tagFocus) { _, on in if !on { endTagEntry() } }
-                }
-                ForEach(suggestions, id: \.self) { s in
-                    Button { addTag(s) } label: { chip(idle: true) { Text(s) } }.buttonStyle(.plain)
-                }
-            } else {
-                Button { addingTag = true; DispatchQueue.main.async { tagFocus = true } } label: { chip(idle: true) { Text("+") } }
-                    .buttonStyle(.plain)
-                    .help("Add a tag")
-            }
-        }
-    }
-
-    /// Existing tags the typed text starts, minus the ones already on the todo.
-    private var suggestions: [String] {
-        let q = tagText.trimmingCharacters(in: .whitespaces).lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "#"))
-        return store.tags.map(\.name).filter { !todo.tags.contains($0) && $0.hasPrefix(q) && $0 != q }.prefix(5).map { $0 }
     }
 
     /// Hidden buttons carry the card's shortcuts, which work while a field has focus.
@@ -331,13 +255,12 @@ struct DetailHost: View {
 
     private func send(_ cmd: String, _ args: [String: Any], done: @escaping () -> Void = {}, failed: @escaping () -> Void = {}) {
         writes += 1
-        error = nil
         Task {
             do {
                 try await Bus.shared.write(cmd, args)
                 done()
             } catch {
-                self.error = error.localizedDescription
+                Store.shared.flash(error.localizedDescription)
                 failed()
             }
             writes -= 1
@@ -381,20 +304,12 @@ struct DetailHost: View {
         commitRepeat()
     }
 
-    private func addTag(_ raw: String) {
-        let name = raw.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "#"))
-        endTagEntry()
-        guard !name.isEmpty, !todo.tags.contains(name.lowercased()) else { return }
+    private func addTag(_ name: String) {
         send("todo.tag", ["ids": [todo.id], "add": [name]].merging(scopeArg) { a, _ in a })
     }
 
     private func removeTag(_ name: String) {
         send("todo.tag", ["ids": [todo.id], "remove": [name]].merging(scopeArg) { a, _ in a })
-    }
-
-    private func endTagEntry() {
-        addingTag = false
-        tagText = ""
     }
 
     // MARK: Actions

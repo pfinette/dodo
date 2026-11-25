@@ -261,10 +261,22 @@ pub fn undo(tx: &mut Tx, batch: i64, force: bool) -> Res<String> {
                 key_text(&key)
             ));
         }
+
+        // A tag that a later batch still links to stays, or those links would point at nothing.
+        if table == "tag" && before.is_none() && tag_in_use(tx, &key[0].1)? {
+            continue;
+        }
         tx.restore(&table, &key, before)?;
     }
     tx.mark_undo(batch)?;
     Ok(format!("undo {batch}: {summary}"))
+}
+
+fn tag_in_use(conn: &Connection, id: &Value) -> Res<bool> {
+    let sql = "SELECT EXISTS (SELECT 1 FROM todo_tag WHERE tag_id = ?1)
+            OR EXISTS (SELECT 1 FROM note_tag WHERE tag_id = ?1)
+            OR EXISTS (SELECT 1 FROM series_tag WHERE tag_id = ?1)";
+    Ok(conn.query_row(sql, [to_sql(id)], |r| r.get(0))?)
 }
 
 pub fn list(conn: &Connection, limit: i64, actor: Option<&str>) -> Res<Value> {

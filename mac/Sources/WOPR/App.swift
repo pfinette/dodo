@@ -22,6 +22,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    /// Ending editing commits the open card. Quit then waits up to 2 s for its write to land.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        NSApp.keyWindow?.makeFirstResponder(nil)
+        Task { @MainActor in
+            // The commit starts on SwiftUI's next turn, so give it a moment before checking.
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            let deadline = Date().addingTimeInterval(2)
+            while Bus.shared.busy && Date() < deadline { try? await Task.sleep(nanoseconds: 50_000_000) }
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
 }
 
 @main

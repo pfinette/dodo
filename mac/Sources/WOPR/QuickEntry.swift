@@ -9,9 +9,6 @@ import SwiftUI
 final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
     static let shared = QuickEntry()
 
-    /// Clicking away saves a non-empty entry (SPEC 3.15). Esc always discards.
-    var saveOnClickAway = true
-
     private static let width: CGFloat = 640
     private static let pad: CGFloat = 12
     private static let inner: CGFloat = 14
@@ -101,8 +98,9 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
         lastParse = nil
     }
 
+    /// Clicking away saves a non-empty entry (SPEC 3.15). Esc always discards.
     private func dismiss(waitForFetch: Bool) {
-        if saveOnClickAway { save(waitForFetch: waitForFetch) } else { hide() }
+        save(waitForFetch: waitForFetch)
     }
 
     func windowDidResignKey(_ notification: Notification) {

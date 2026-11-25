@@ -93,7 +93,7 @@ final class PaletteModel: ObservableObject {
             PaletteItem(id: "tag:\(t.name)", glyph: "#", title: t.name, meta: "TAG") { store.current = .tag(t.name) }
         }
         let todoHits = todos.prefix(10).map { t in
-            PaletteItem(id: "todo:\(t.id)", glyph: t.isDone ? "✓" : (t.state == "deleted" ? "✕" : "○"), title: t.title, meta: Self.meta(t)) { Self.reveal(t) }
+            PaletteItem(id: "todo:\(t.id)", glyph: t.isDone ? "✓" : "○", title: t.title, meta: Self.meta(t)) { Self.reveal(t) }
         }
         let noteHits = notes.prefix(5).map { n in
             let first = n.body.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
@@ -117,7 +117,6 @@ final class PaletteModel: ObservableObject {
 
     private static func meta(_ t: Todo) -> String {
         if t.isDone { return "LOGBOOK" }
-        if t.state == "deleted" { return "TRASH" }
         return t.date.map { Dates.day($0).uppercased() } ?? (t.tags.isEmpty ? "INBOX" : t.tags.joined(separator: " ").uppercased())
     }
 
@@ -125,7 +124,6 @@ final class PaletteModel: ObservableObject {
 
     private static func view(for t: Todo) -> ViewKind {
         if t.isDone { return .logbook }
-        if t.state == "deleted" { return .trash }
         if let d = t.date { return d <= Dates.today ? .today : .scheduled }
         if t.tags.isEmpty { return .inbox }
         if t.tags.contains("buy") { return .buy }

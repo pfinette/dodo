@@ -8,7 +8,7 @@ The contract between the Rust core (`cli/`) and its two clients, the `wopr` CLI 
 - Request: `{"id":7,"cmd":"todo.complete","args":{"id":"k3f9qa"}}`
 - Success: `{"id":7,"ok":<result>}`
 - Failure: `{"id":7,"err":"no todo k3f9qa"}`
-- Event: `{"event":"changed"}`, sent within about 250 ms of any commit to the database, including `serve`'s own. The app refetches what it shows.
+- Event: `{"event":"changed"}`, sent within about 250 ms of a commit by another process, such as the CLI or a phone pull. `serve`'s own commits raise none, since the app refetches after each write. The app refetches what it shows.
 - `serve` writes as actor `pascal` unless started with `--actor`.
 - Any write command accepts `"dry_run":true` in `args`. It runs, returns its result with `"batch":null`, and rolls back.
 
@@ -167,7 +167,7 @@ PlanItem is `{"rank":1, "todo":Todo}`.
 | `log` | `limit?` (default 50), `actor?` | `[{"id":12, "at":…, "actor":"claude", "cmd":"todo.add", "summary":"add Call Becky", "undoes":null}]` |
 | `undo` | `batch?` (default the actor's own last batch that isn't undone), `force?` | the new batch |
 
-Undo refuses when a row in the batch has changed since. `force` overrides.
+Undo refuses when a row in the batch has changed since. `force` overrides. A tag the batch created stays when a later batch still uses it.
 
 ### Other
 

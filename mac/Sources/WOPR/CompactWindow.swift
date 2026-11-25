@@ -157,11 +157,7 @@ private struct CompactFooter: View {
         .frame(height: 40)
     }
 
-    private var pullText: String {
-        guard let t = store.lastPull else { return "" }
-        let m = Int(Date().timeIntervalSince(t) / 60)
-        return m < 1 ? "now" : "\(m) min"
-    }
+    private var pullText: String { store.minutesSincePull.map { $0 < 1 ? "now" : "\($0) min" } ?? "" }
 }
 
 /// A word that works as a button. Plan is the one key that carries the signal color.

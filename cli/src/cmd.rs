@@ -344,6 +344,9 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
             } else {
                 (n.title.clone(), n.body.clone())
             };
+            if title.is_empty() {
+                return err("empty note: nothing to turn into a todo");
+            }
             let todo = store::insert_todo(
                 tx,
                 NewTodo { title, notes, date: None, tags: n.tags.clone(), series_id: None, created_at: Some(n.created_at) },

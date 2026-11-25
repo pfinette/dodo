@@ -64,6 +64,11 @@ mkdir -p "$BIN_DIR"
 install -m 755 target/release/wopr "$BIN_DIR/wopr"
 echo "==> Installed $BIN_DIR/wopr"
 
+# A running copy would keep the old app talking to the new core, so quit it first.
+if pgrep -xq WOPR; then
+  osascript -e 'quit app "WOPR"'
+  while pgrep -xq WOPR; do sleep 0.2; done
+fi
 rm -rf "/Applications/WOPR.app"
 cp -R "$APP" /Applications/
 echo "==> Installed /Applications/WOPR.app"

@@ -85,7 +85,7 @@ Doit replaces Things. How Things was actually used shaped the concept list: no p
 
 - 3.61 Tags replace areas. A todo can carry several.
 - 3.62 Tag names never appear in a todo's title or its list row. Tags show by name and get edited in the todo's detail view, by keyboard shortcut, and in quick entry.
-- 3.621 Each tag can have a one-letter shortcut, shown as a letter in a box (as in Things). With a todo selected, pressing that letter applies or removes the tag.
+- 3.621 Each tag can have a one-key shortcut, a letter or a digit, shown in a box (as in Things). With a todo selected, pressing that key applies or removes the tag.
 - 3.622 Rows show each tag's letter box at the right end, small and grey, so it doesn't pop. Tags without a letter show nothing. Several boxes sit in a fixed order. A tag's own view leaves out its box.
 - 3.63 Pinned tags appear as sidebar views.
 - 3.64 Any view can filter by one or more tags.

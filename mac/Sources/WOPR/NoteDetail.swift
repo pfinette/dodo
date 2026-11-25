@@ -12,16 +12,6 @@ final class NoteModel: ObservableObject {
     init(_ note: Note) { self.note = note }
 }
 
-private struct NoteCardHeight: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
-}
-
-private struct NoteBodyHeight: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
-}
-
 struct NoteDetailHost: View {
     @ObservedObject var model: NoteModel
     @ObservedObject private var store = Store.shared
@@ -36,12 +26,8 @@ struct NoteDetailHost: View {
     @State private var writes = 0
     @State private var gone = false
     @State private var didFocus = false
-    @State private var error: String?
     @State private var bodyHeight: CGFloat = 22
-    @State private var addingTag = false
-    @State private var tagText = ""
     @FocusState private var titleFocus: Bool
-    @FocusState private var tagFocus: Bool
 
     private static let bodyCap: CGFloat = 320
 
@@ -77,10 +63,10 @@ struct NoteDetailHost: View {
                 .padding(.top, 12)
                 .padding(.bottom, 4)
             NotesEditor(text: $body_, onCommit: save, onEscape: close, placeholder: "Write a note")
-                .background(GeometryReader { Color.clear.preference(key: NoteBodyHeight.self, value: $0.size.height) })
+                .background(GeometryReader { Color.clear.preference(key: EditorHeight.self, value: $0.size.height) })
                 .frame(maxWidth: .infinity)
                 .modifier(CappedScroll(height: bodyHeight, cap: Self.bodyCap))
-                .onPreferenceChange(NoteBodyHeight.self) { bodyHeight = max($0, 44) }
+                .onPreferenceChange(EditorHeight.self) { bodyHeight = max($0, 44) }
                 .padding(.leading, 18)
                 .padding(.trailing, 14)
                 .padding(.top, 2)
@@ -95,8 +81,8 @@ struct NoteDetailHost: View {
         .padding(.horizontal, 10)
         .padding(.top, 6)
         .padding(.bottom, 8)
-        .background(GeometryReader { Color.clear.preference(key: NoteCardHeight.self, value: $0.size.height) })
-        .onPreferenceChange(NoteCardHeight.self) { if $0 > 0 { onHeight($0) } }
+        .background(GeometryReader { Color.clear.preference(key: CardHeight.self, value: $0.size.height) })
+        .onPreferenceChange(CardHeight.self) { if $0 > 0 { onHeight($0) } }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onExitCommand(perform: close)
         .onChange(of: model.note) { _, n in adopt(n) }
@@ -112,7 +98,7 @@ struct NoteDetailHost: View {
     private var strip: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 18) {
-                Flow { kv("Tags") { tagsRow } }
+                Flow { CardField("Tags") { TagChips(tags: tags, add: { tags.append($0); save() }, remove: { name in tags.removeAll { $0 == name }; save() }) } }
                 Spacer(minLength: 0)
                 HStack(spacing: 8) {
                     HWButton(title: note.pinned ? "Unpin" : "Pin", enabled: !isDraft) { edit(["pinned": !note.pinned]) }
@@ -121,73 +107,11 @@ struct NoteDetailHost: View {
                     HWButton(title: "Delete", enabled: !isDraft) { delete() }
                 }
             }
-            if let error {
-                Text(error).font(.mono(11, .medium)).foregroundStyle(Color(Theme.overdueText)).lineLimit(2)
-            }
         }
         .padding(.leading, 18)
         .padding(.trailing, 14)
         .padding(.vertical, 10)
         .overlay(alignment: .top) { Rectangle().fill(Color(Theme.cardEdge)).frame(height: 1) }
-    }
-
-    private func kv<C: View>(_ cap: String, @ViewBuilder _ content: () -> C) -> some View {
-        HStack(spacing: 7) {
-            Text(cap).font(.din(10)).tracking(1.2).textCase(.uppercase).foregroundStyle(Color(Theme.screenDim))
-            content()
-        }
-    }
-
-    private func chip<C: View>(idle: Bool = false, @ViewBuilder _ content: () -> C) -> some View {
-        HStack(spacing: 6) { content() }
-            .font(.mono(11, .medium))
-            .foregroundStyle(Color(idle ? Theme.screenDim : Theme.screenText))
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color(Theme.chipEdge), lineWidth: 1))
-    }
-
-    private var tagsRow: some View {
-        HStack(spacing: 6) {
-            ForEach(tags, id: \.self) { name in
-                chip {
-                    if let l = store.letters[name] { TagLetterBox(letter: l) }
-                    Text(name)
-                    Button { tags.removeAll { $0 == name }; save() } label: { Text("×").foregroundStyle(Color(Theme.screenDim)) }
-                        .buttonStyle(.plain)
-                        .help("Remove tag")
-                }
-            }
-            if addingTag {
-                chip {
-                    TextField("tag", text: $tagText)
-                        .textFieldStyle(.plain)
-                        .focused($tagFocus)
-                        .frame(width: 80)
-                        .onSubmit { addTag(tagText) }
-                        .onKeyPress(.tab) {
-                            guard let s = suggestions.first else { return .ignored }
-                            tagText = s
-                            return .handled
-                        }
-                        .onExitCommand { endTagEntry() }
-                        .onChange(of: tagFocus) { _, on in if !on { endTagEntry() } }
-                }
-                ForEach(suggestions, id: \.self) { s in
-                    Button { addTag(s) } label: { chip(idle: true) { Text(s) } }.buttonStyle(.plain)
-                }
-            } else {
-                Button { addingTag = true; DispatchQueue.main.async { tagFocus = true } } label: { chip(idle: true) { Text("+") } }
-                    .buttonStyle(.plain)
-                    .help("Add a tag")
-            }
-        }
-    }
-
-    /// Existing tags the typed text starts, minus the ones already on the note.
-    private var suggestions: [String] {
-        let q = tagText.trimmingCharacters(in: .whitespaces).lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "#"))
-        return store.tags.map(\.name).filter { !tags.contains($0) && $0.hasPrefix(q) && $0 != q }.prefix(5).map { $0 }
     }
 
     // MARK: Sync
@@ -205,7 +129,8 @@ struct NoteDetailHost: View {
 
     // MARK: Writes
 
-    private func fail(_ e: Error) { error = e.localizedDescription }
+    /// Errors go to the window's status line, which outlives a card that closed mid-write.
+    private func fail(_ e: Error) { Store.shared.flash(e.localizedDescription) }
 
     /// Saves changed fields. A draft is created once it has a title or body.
     private func save() {
@@ -215,17 +140,15 @@ struct NoteDetailHost: View {
         if isDraft {
             guard writes == 0, !t.isEmpty || !b.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
             writes += 1
-            error = nil
             Task {
                 defer { writes -= 1 }
                 do {
-                    let v = try await Bus.shared.write("note.add", ["title": t, "body": b, "tags": tg])
-                    let data = try JSONSerialization.data(withJSONObject: v, options: [.fragmentsAllowed])
-                    let created = try Bus.decoder.decode(Note.self, from: data)
+                    let created = try await Bus.shared.write("note.add", ["title": t, "body": b, "tags": tg], as: Note.self)
                     baseTitle = t; baseBody = b; baseTags = tg; title = t
                     // The model takes the real note first, so the list keeps this card's view.
                     model.note = created
-                    store.detailID = created.id
+                    // Esc may close the draft while it saves. The new note then stays closed.
+                    if store.detailID == Store.draftID { store.detailID = created.id }
                     store.reload()
                     writes -= 1; defer { writes += 1 }
                     save()
@@ -240,7 +163,6 @@ struct NoteDetailHost: View {
         guard !args.isEmpty, !gone else { return }
         args["id"] = note.id
         writes += 1
-        error = nil
         Task {
             defer { writes -= 1 }
             do {
@@ -283,19 +205,6 @@ struct NoteDetailHost: View {
                 _ = store.closeDetail()
             } catch { gone = false; fail(error) }
         }
-    }
-
-    private func addTag(_ raw: String) {
-        let name = raw.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "#")).lowercased()
-        endTagEntry()
-        guard !name.isEmpty, !tags.contains(name) else { return }
-        tags.append(name)
-        save()
-    }
-
-    private func endTagEntry() {
-        addingTag = false
-        tagText = ""
     }
 
     /// Moves the caret into the body editor, the only text view in the window.

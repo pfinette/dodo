@@ -33,6 +33,9 @@ final class PlanModel: ObservableObject {
     var dragging: String?
     var onClose: () -> Void = {}
 
+    /// Plan items already done. They stay in the plan on commit, so the day's history keeps them.
+    private var doneIDs: [String] = []
+
     private let bus = Bus.shared
     private var generation = 0
     private var searchTask: Task<Void, Never>?
@@ -60,7 +63,9 @@ final class PlanModel: ObservableObject {
                 guard gen == generation else { return }
                 date = c.date
                 groups = c.groups.filter { !$0.todos.isEmpty }
-                picked = p.items.sorted { $0.rank < $1.rank }.map(\.todo).filter { $0.state == "open" }
+                let items = p.items.sorted { $0.rank < $1.rank }.map(\.todo)
+                picked = items.filter { $0.state == "open" }
+                doneIDs = items.filter(\.isDone).map(\.id)
                 planCursor = 0
                 if cursor == nil || !rows.contains(where: { $0.id == cursor }) { cursor = rows.first?.id }
             } catch { flash(error.localizedDescription) }
@@ -161,9 +166,7 @@ final class PlanModel: ObservableObject {
     private func setDate(_ t: Todo, _ phrase: String) {
         Task {
             do {
-                let r = try await bus.write("todo.date", ["ids": [t.id], "date": phrase])
-                let data = try JSONSerialization.data(withJSONObject: r)
-                let d = try Bus.decoder.decode(Moved.self, from: data).todos.first?.date
+                let d = try await bus.write("todo.date", ["ids": [t.id], "date": phrase], as: Moved.self).todos.first?.date
                 decided[t.id] = d.map { Dates.day($0).uppercased() } ?? "SET"
             } catch { flash(error.localizedDescription) }
         }
@@ -181,7 +184,7 @@ final class PlanModel: ObservableObject {
         guard ready else { return }
         Task {
             do {
-                try await bus.write("plan.set", ["date": date, "ids": picked.map(\.id), "session": session])
+                try await bus.write("plan.set", ["date": date, "ids": doneIDs + picked.map(\.id), "session": session])
                 onClose()
             } catch { flash(error.localizedDescription) }
         }

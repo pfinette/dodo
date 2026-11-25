@@ -324,3 +324,22 @@ fn focus_narrows_the_plan_too() {
     assert_eq!(today["plan"].as_array().unwrap().len(), 1);
     assert_eq!(t.ok("counts", json!({ "tags": ["work"] }))["plan_total"], 1);
 }
+
+#[test]
+fn undo_keeps_a_tag_that_another_actor_still_uses() {
+    let mut t = T::new();
+    t.add("foo #newtag");
+    t.ctx.actor = "claude".into();
+    let bar = t.add("bar #newtag");
+    t.ctx.actor = "pascal".into();
+    t.ok("undo", json!({}));
+    assert_eq!(t.ok("todo.show", json!({ "id": bar }))["tags"], json!(["newtag"]));
+}
+
+#[test]
+fn an_emptied_note_does_not_become_a_blank_todo() {
+    let mut t = T::new();
+    let id = t.ok("note.add", json!({ "body": "x" }))["id"].clone();
+    t.ok("note.edit", json!({ "id": id, "body": "" }));
+    assert!(t.err("note.to_todo", json!({ "id": id })).contains("empty note"));
+}

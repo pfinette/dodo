@@ -58,7 +58,7 @@ final class KeyTable: NSTableView {
             }
         }
         if mods.isEmpty || mods == .shift, !event.isARepeat,
-           let ch = event.charactersIgnoringModifiers?.lowercased(), ch.count == 1, ch.first?.isLetter == true,
+           let ch = event.charactersIgnoringModifiers?.lowercased(), ch.count == 1, let c = ch.first, c.isLetter || c.isNumber,
            store.toggleTag(letter: ch) {
             return
         }
@@ -161,13 +161,14 @@ struct ListView: NSViewRepresentable {
                 }
             }
             if newRows != rows, newLetters == letters, newRows.count == rows.count, patchInPlace(newRows) { return }
+            let selected = Set(store.selection)
             if newRows != rows || newLetters != letters {
                 let oldFirst = table.selectedRowIndexes.first
                 rows = newRows
                 letters = newLetters
                 applying = true
                 table.reloadData()
-                var idx = IndexSet(rows.indices.filter { i in rows[i].selectableID.map(store.selection.contains) ?? false })
+                var idx = IndexSet(rows.indices.filter { i in rows[i].selectableID.map(selected.contains) ?? false })
                 if idx.isEmpty, !store.selection.isEmpty, let old = oldFirst, let near = nearestSelectable(to: old) {
                     idx = [near]
                 }
@@ -175,7 +176,7 @@ struct ListView: NSViewRepresentable {
                 applying = false
                 publishSelection()
             } else {
-                let want = IndexSet(rows.indices.filter { rows[$0].selectableID.map(store.selection.contains) ?? false })
+                let want = IndexSet(rows.indices.filter { rows[$0].selectableID.map(selected.contains) ?? false })
                 if want != table.selectedRowIndexes {
                     applying = true
                     table.selectRowIndexes(want, byExtendingSelection: false)

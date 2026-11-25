@@ -22,24 +22,43 @@ final class Bus: ObservableObject {
     private var stdin: FileHandle?
     private var buffer = Data()
     private var nextID = 1
-    private var pending: [Int: CheckedContinuation<Any, Error>] = [:]
+    private var pending: [Int: CheckedContinuation<Data, Error>] = [:]
+
+    /// A request is waiting on the core.
+    var busy: Bool { !pending.isEmpty }
 
     private init() { start() }
 
+    private struct Reply<T: Decodable>: Decodable { let ok: T }
+
     /// Sends one command and returns its decoded `ok` value.
     func call<T: Decodable>(_ cmd: String, _ args: [String: Any] = [:], as type: T.Type) async throws -> T {
-        let value = try await raw(cmd, args)
-        let data = try JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed])
-        return try Self.decoder.decode(T.self, from: data)
+        try Self.decoder.decode(Reply<T>.self, from: try await send(cmd, args)).ok
     }
 
-    /// Sends one command and returns the `ok` value as parsed JSON.
+    /// Sends a write and tells every view to refetch once it lands.
     @discardableResult
-    func raw(_ cmd: String, _ args: [String: Any] = [:]) async throws -> Any {
+    func write(_ cmd: String, _ args: [String: Any] = [:]) async throws -> Data {
+        let line = try await send(cmd, args)
+        NotificationCenter.default.post(name: .woprChanged, object: nil)
+        return line
+    }
+
+    /// A write whose decoded `ok` value the caller needs.
+    func write<T: Decodable>(_ cmd: String, _ args: [String: Any] = [:], as type: T.Type) async throws -> T {
+        try Self.decoder.decode(Reply<T>.self, from: try await write(cmd, args)).ok
+    }
+
+    /// Sends one command and returns its reply line. Fails after 30 s, so a lost reply can't hang a caller.
+    private func send(_ cmd: String, _ args: [String: Any]) async throws -> Data {
         guard let stdin else { throw CoreError(message: "CORE OFFLINE") }
         let id = nextID
         nextID += 1
         let line = try JSONSerialization.data(withJSONObject: ["id": id, "cmd": cmd, "args": args])
+        Task {
+            try? await Task.sleep(nanoseconds: 30_000_000_000)
+            pending.removeValue(forKey: id)?.resume(throwing: CoreError(message: "CORE TIMEOUT"))
+        }
         return try await withCheckedThrowingContinuation { cont in
             pending[id] = cont
 
@@ -49,14 +68,6 @@ final class Bus: ObservableObject {
                 cont.resume(throwing: CoreError(message: "CORE OFFLINE"))
             }
         }
-    }
-
-    /// Sends a write and tells every view to refetch once it lands.
-    @discardableResult
-    func write(_ cmd: String, _ args: [String: Any] = [:]) async throws -> Any {
-        let value = try await raw(cmd, args)
-        NotificationCenter.default.post(name: .woprChanged, object: nil)
-        return value
     }
 
     static let decoder: JSONDecoder = {
@@ -76,12 +87,13 @@ final class Bus: ObservableObject {
         p.standardInput = input
         p.standardOutput = output
         p.standardError = FileHandle.standardError
+        let tag = ObjectIdentifier(p)
         output.fileHandleForReading.readabilityHandler = { [weak self] h in
             let chunk = h.availableData
 
             // Empty means the core closed its end. Without this the handler spins forever.
             guard !chunk.isEmpty else { h.readabilityHandler = nil; return }
-            Task { @MainActor in self?.receive(chunk) }
+            Task { @MainActor in self?.receive(chunk, from: tag) }
         }
         p.terminationHandler = { [weak self] _ in
             Task { @MainActor in self?.restart() }
@@ -115,7 +127,9 @@ final class Bus: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.start() }
     }
 
-    private func receive(_ chunk: Data) {
+    private func receive(_ chunk: Data, from tag: ObjectIdentifier) {
+        // A late chunk from a dead core would corrupt the new core's first line.
+        guard let process, ObjectIdentifier(process) == tag else { return }
         buffer.append(chunk)
         while let nl = buffer.firstIndex(of: 0x0A) {
             let line = buffer[buffer.startIndex..<nl]
@@ -129,7 +143,7 @@ final class Bus: ObservableObject {
             if let err = obj["err"] as? String {
                 cont.resume(throwing: CoreError(message: err))
             } else {
-                cont.resume(returning: obj["ok"] ?? NSNull())
+                cont.resume(returning: Data(line))
             }
         }
     }

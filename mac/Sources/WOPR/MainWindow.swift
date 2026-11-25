@@ -146,9 +146,5 @@ struct ControlRow: View {
         .frame(height: 76, alignment: .bottom)
     }
 
-    private var pullText: String {
-        guard let t = store.lastPull else { return "Off" }
-        let m = Int(Date().timeIntervalSince(t) / 60)
-        return m < 1 ? "Now" : "\(m) min"
-    }
+    private var pullText: String { store.minutesSincePull.map { $0 < 1 ? "Now" : "\($0) min" } ?? "Off" }
 }

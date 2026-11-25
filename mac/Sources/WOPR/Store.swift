@@ -77,6 +77,7 @@ enum Dates {
     static let iso: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .autoupdatingCurrent
         f.dateFormat = "yyyy-MM-dd"
         return f
     }()
@@ -84,11 +85,13 @@ enum Dates {
     static let human: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .autoupdatingCurrent
         f.dateFormat = "EEE d MMM"
         return f
     }()
     static let clock: DateFormatter = {
         let f = DateFormatter()
+        f.timeZone = .autoupdatingCurrent
         f.dateFormat = "HH:mm"
         return f
     }()
@@ -152,6 +155,9 @@ final class Store: ObservableObject {
     /// `detailID` of a note that doesn't exist yet. It is created on its first commit.
     static let draftID = "new"
     @Published private(set) var lastPull: Date?
+
+    /// Whole minutes since the last phone pull, or nil before the first.
+    var minutesSincePull: Int? { lastPull.map { Int(Date().timeIntervalSince($0) / 60) } }
     @Published private(set) var status: String?
 
     private var todos: [Todo] = []
@@ -209,7 +215,8 @@ final class Store: ObservableObject {
 
     var selectedTodos: [Todo] {
         let byID = Dictionary((todos + plan.map(\.todo)).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        return rowIDs.filter { selection.contains($0) }.compactMap { byID[$0] }
+        let picked = Set(selection)
+        return rowIDs.filter(picked.contains).compactMap { byID[$0] }
     }
 
     private var rowIDs: [String] { rows.compactMap(\.selectableID) }
@@ -277,11 +284,16 @@ final class Store: ObservableObject {
             p.executableURL = bin
             p.arguments = ["capture", "pull"]
             p.standardOutput = FileHandle.nullDevice
-            p.standardError = FileHandle.nullDevice
+            let err = Pipe()
+            p.standardError = err
             let ok = (try? p.run()) != nil && { p.waitUntilExit(); return p.terminationStatus == 0 }()
+            let msg = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             await MainActor.run {
                 self.pulling = false
                 if ok { self.lastPull = Date() }
+
+                // An unconfigured pull is normal on a dev database, so only real failures speak up.
+                else if !msg.contains("isn't configured") { self.flash("PHONE PULL FAILED") }
             }
         }
     }
@@ -293,7 +305,7 @@ final class Store: ObservableObject {
         }
     }
 
-    private func flash(_ text: String) {
+    func flash(_ text: String) {
         status = text
         Task {
             try? await Task.sleep(nanoseconds: 4_000_000_000)
@@ -493,7 +505,13 @@ final class Store: ObservableObject {
         Task {
             do {
                 let cur = try await bus.call("plan.show", [:], as: Plan.self)
-                try await bus.write("plan.set", ["date": cur.date, "ids": ids, "session": cur.session ?? "evening"])
+
+                // Focus hides some plan items. They keep their slots, and the shown ones fill theirs in the new order.
+                let shown = Set(ids)
+                var rest = ids[...]
+                let full = cur.items.sorted { $0.rank < $1.rank }.map(\.todo.id)
+                    .map { shown.contains($0) ? rest.popFirst() ?? $0 : $0 } + rest
+                try await bus.write("plan.set", ["date": cur.date, "ids": full, "session": cur.session ?? "evening"])
             } catch {
                 flash(error.localizedDescription)
                 reload()
