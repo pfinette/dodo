@@ -1,21 +1,32 @@
 import SwiftUI
 
 // The compact layout. The whole window is the screen, so there are no boxes, rules or LCDs.
-// Views sit on the left with their ⌘-number, the list fills the rest, and three text keys
-// sit in the footer. The list, its rows and its cards are shared with the classic layout.
+// Views sit on a slightly darker panel on the left with their ⌘-number and FOCUS. The list fills
+// the rest, with three text keys in its footer. The list, rows and cards are shared with the classic layout.
 
 struct CompactWindow: View {
     @ObservedObject var store = Store.shared
     @ObservedObject var bus = Bus.shared
 
     var body: some View {
-        VStack(spacing: 0) {
-            CompactStrip(store: store, bus: bus)
-            HStack(alignment: .top, spacing: 0) {
-                CompactNav(store: store).frame(width: 172)
-                ListView(store: store)
+        HStack(spacing: 0) {
+            VStack(spacing: 0) {
+                Color.clear.frame(height: 34)
+                CompactNav(store: store).frame(maxHeight: .infinity)
+                HStack {
+                    TextKey(title: "Focus \(store.focus ?? "off")", help: "Show one tag's todos only") { store.showFocusMenu() }
+                    Spacer(minLength: 0)
+                }
+                .padding(.leading, 20)
+                .frame(height: 40)
             }
-            CompactFooter(store: store)
+            .frame(width: 172)
+            .background(Color(Theme.sidebar))
+            VStack(spacing: 0) {
+                CompactStrip(store: store, bus: bus)
+                ListView(store: store).padding(.leading, 8)
+                CompactFooter(store: store)
+            }
         }
         .background(Color(Theme.screen))
         .ignoresSafeArea()
@@ -65,7 +76,7 @@ private struct CompactStrip: View {
                 Word("Plan \(counts?.planDone ?? 0)/\(total)", Theme.accentText)
             }
         }
-        .padding(.leading, 80)
+        .padding(.leading, 24)
         .padding(.trailing, 20)
         .frame(height: 34)
     }
@@ -78,7 +89,7 @@ private struct CompactNav: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(ViewKind.builtins.enumerated()), id: \.offset) { i, kind in
-                    CompactNavItem(store: store, kind: kind, key: i + 1)
+                    CompactNavItem(store: store, kind: kind, key: ViewKind.key(i))
                 }
                 if !store.pinnedTags.isEmpty {
                     Color.clear.frame(height: 16)
@@ -96,7 +107,7 @@ private struct CompactNav: View {
 private struct CompactNavItem: View {
     @ObservedObject var store: Store
     let kind: ViewKind
-    let key: Int?
+    let key: String?
 
     var body: some View {
         let selected = store.current == kind
@@ -105,7 +116,7 @@ private struct CompactNavItem: View {
                 if case .tag(let name) = kind {
                     if let l = store.letters[name] { TagLetterBox(letter: l) }
                 } else if let key {
-                    Text("\(key)").font(.mono(11, selected ? .bold : .regular))
+                    Text(key).font(.mono(11, selected ? .bold : .regular))
                         .foregroundStyle(Color(selected ? Theme.screenText : Theme.screenFaint))
                 }
             }
@@ -133,7 +144,6 @@ private struct CompactFooter: View {
 
     var body: some View {
         HStack(spacing: 22) {
-            TextKey(title: "Focus \(store.focus ?? "off")", help: "Show one tag's todos only") { store.showFocusMenu() }
             if store.lastPull != nil {
                 TimelineView(.periodic(from: .now, by: 20)) { _ in Word("Phone \(pullText)") }
             }
@@ -142,7 +152,7 @@ private struct CompactFooter: View {
             TextKey(title: "Search", help: "⌘F") { store.onSearch() }
             TextKey(title: "Plan", help: "⌘⇧I", signal: true) { store.onPlan() }
         }
-        .padding(.leading, 20)
+        .padding(.leading, 24)
         .padding(.trailing, 20)
         .frame(height: 40)
     }

@@ -4,10 +4,13 @@ import SwiftUI
 // What the main window shows, and every action on it. Reads and writes go through Bus.
 
 enum ViewKind: Hashable {
-    case inbox, today, scheduled, anytime, buy, read, notes, logbook, trash
+    case inbox, today, scheduled, anytime, untagged, buy, read, notes, logbook, trash
     case tag(String)
 
-    static let builtins: [ViewKind] = [.inbox, .today, .scheduled, .anytime, .buy, .read, .notes, .logbook, .trash]
+    static let builtins: [ViewKind] = [.inbox, .today, .scheduled, .anytime, .untagged, .buy, .read, .notes, .logbook, .trash]
+
+    /// The ⌘-key for the view at `index` in `builtins`: 1 to 9, then 0.
+    static func key(_ index: Int) -> String { index < 9 ? "\(index + 1)" : "0" }
 
     /// The `view` command's name for this view.
     var name: String {
@@ -17,6 +20,7 @@ enum ViewKind: Hashable {
         case .today: return "today"
         case .scheduled: return "scheduled"
         case .anytime: return "anytime"
+        case .untagged: return "untagged"
         case .buy: return "buy"
         case .read: return "read"
         case .notes: return "notes"
@@ -36,6 +40,7 @@ enum ViewKind: Hashable {
         case .today: return "★"
         case .scheduled: return "▦"
         case .anytime: return "≡"
+        case .untagged: return "∅"
         case .buy: return "$"
         case .read: return "¶"
         case .notes: return "✎"
@@ -92,6 +97,11 @@ enum Dates {
         case 1: return "Tomorrow · \(base)"
         default: return base
         }
+    }
+
+    /// "Today", "Tomorrow" or "Wed 25 Nov", for a row's right-hand column.
+    static func short(_ s: String) -> String {
+        heading(s).components(separatedBy: " · ").first ?? s
     }
 
     static func todayLabel() -> String {
@@ -174,6 +184,7 @@ final class Store: ObservableObject {
         case .today: return c.today
         case .scheduled: return c.scheduled
         case .anytime: return c.anytime
+        case .untagged: return c.untagged
         case .buy: return c.buy
         case .read: return c.read
         case .notes: return c.notes
@@ -339,6 +350,9 @@ final class Store: ObservableObject {
                 if day != last { out.append(.header(title: day.isEmpty ? "Earlier" : Dates.heading(day), right: nil)); last = day }
                 add(t, time: when.map { clock.string(from: $0) })
             }
+        case .untagged:
+            out.append(.head(title: "Untagged", sub: "\(list.count)", done: 0, total: 0))
+            for t in list { add(t, time: t.date.map(Dates.short)) }
         default:
             out.append(.head(title: current.title, sub: "\(list.count)", done: 0, total: 0))
             for t in list { add(t) }

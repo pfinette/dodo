@@ -9,6 +9,7 @@ enum Theme {
     static let ink = dyn(0x1B1B1A, 0xECEAE4)
     static let dimLabel = dyn(0x5C5953, 0x9A978F)
     static let screen = dyn(0xF8F8F5, 0x17181A, compact: 0x252629)
+    static let sidebar = dyn(0xEFEEE9, 0x1F2023)
     static let screenEdge = dyn(0xABA79E, 0x0E0E0F)
     static let screenText = dyn(0x1C1C1B, 0xE6E4DE, compact: 0xECEAE4)
     static let screenDim = dyn(0x66645F, 0x828488, compact: 0xA3A4A8)
@@ -18,7 +19,7 @@ enum Theme {
     static let overdueText = dyn(0xB5342B, 0xFF6B5B)
     static let overdueLamp = dyn(0xD9473A, 0xFF6B5B)
     static let segLit = dyn(0x77756F, 0x9A9DA3)
-    static let screenFaint = dyn(0xB1AFA9, 0x5A5D63, compact: 0x8A8C92)
+    static let screenFaint = dyn(0xB1AFA9, 0x5A5D63, compact: 0x8A8C92, compactLight: 0x7A7872)
     static let rowLine = dyn(0xECEBE6, 0x222428, compact: 0x323439)
     static let rowSel = dyn(0xEEEDE8, 0x24262A, compact: 0x34363B)
     static let rowHi = dyn(0xE6E5DF, 0x2A2D33, compact: 0x3C3F44)
@@ -50,11 +51,13 @@ enum Theme {
         .systemFont(ofSize: size, weight: weight)
     }
 
-    /// `compact` is the dark value in the compact layout: graphite instead of the backlit screen, so it reads all day.
-    private static func dyn(_ light: UInt32, _ dark: UInt32, compact: UInt32? = nil) -> NSColor {
+    /// `compact` and `compactLight` are the compact layout's values. Its dark mode is graphite instead
+    /// of the backlit screen, so it reads all day.
+    private static func dyn(_ light: UInt32, _ dark: UInt32, compact: UInt32? = nil, compactLight: UInt32? = nil) -> NSColor {
         NSColor(name: nil) { appearance in
-            guard appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua else { return rgb(light) }
-            return rgb(Layout.compact ? compact ?? dark : dark)
+            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            let alt = Layout.compact ? (isDark ? compact : compactLight) : nil
+            return rgb(alt ?? (isDark ? dark : light))
         }
     }
 

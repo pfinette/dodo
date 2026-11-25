@@ -53,7 +53,7 @@ struct WOPRApp: App {
                     Divider()
                     ForEach(Array(ViewKind.builtins.enumerated()), id: \.offset) { i, kind in
                         Button(kind.title) { Store.shared.current = kind }
-                            .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
+                            .keyboardShortcut(KeyEquivalent(Character(ViewKind.key(i))), modifiers: .command)
                     }
                 }
             }

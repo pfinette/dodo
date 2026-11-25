@@ -60,10 +60,12 @@ fn add_parses_and_views_sort_todos() {
     assert_eq!(t.titles("buy"), ["Milk"]);
     assert_eq!(t.titles("today"), ["Fix the gate"]);
     assert_eq!(t.titles("scheduled"), ["Fix the gate", "Call Becky"]);
+    assert_eq!(t.titles("untagged"), ["Fix the gate", "stray capture"]);
     let gate = &t.ok("view", json!({ "name": "today" }))["todos"][0];
     assert_eq!(gate["overdue_days"], 4);
     let c = t.ok("counts", json!({}));
     assert_eq!((c["inbox"].as_i64(), c["overdue"].as_i64(), c["today"].as_i64()), (Some(1), Some(1), Some(1)));
+    assert_eq!(c["untagged"], 2);
     let focus = t.ok("view", json!({ "name": "scheduled", "tags": ["call"] }));
     assert_eq!(focus["todos"].as_array().unwrap().len(), 1);
 }

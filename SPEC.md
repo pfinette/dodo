@@ -63,7 +63,7 @@ Doit replaces Things. How Things was actually used shaped the concept list: no p
 - 3.31 One-line title, optional multi-line notes.
 - 3.32 Notes render light markdown.
 - 3.33 URLs, email addresses and phone numbers in titles and notes are clickable (browser, mailto, tel/FaceTime).
-- 3.34 Each todo shows its age once it is older than a few days. Repeating todos show no age, since a missed one already shows as overdue.
+- 3.34 Each todo shows its age once it is older than a few days. Dated and repeating todos show no age, since they are scheduled and a missed one already shows as overdue.
 
 ### 3.4 Date
 
@@ -100,6 +100,7 @@ Doit replaces Things. How Things was actually used shaped the concept list: no p
 | Inbox | Unprocessed captures |
 | Scheduled | Every todo with a date, grouped by day / week / month |
 | Anytime | Open todos without a date, except `#buy` and `#read` |
+| Untagged | Every open todo without a tag, dated ones first by date, so nothing escapes filing |
 | Buy | Pinned `#buy` view |
 | Read | Pinned `#read` view |
 | Notes | Stickies |
@@ -171,9 +172,9 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 ### 3.14 Window
 
 - 3.141 Compact is the default layout. The window opens at 760×560 and the whole of it is the screen, with no boxes or LCDs.
-  - Views run down the left with their ⌘-numbers, the current one in bold. Pinned tags follow with their letters.
+  - Views run down a slightly darker panel on the left with their ⌘-numbers, the current one in bold. Pinned tags follow with their letters, and FOCUS sits at the panel's foot.
   - Each view opens with a bold title. Today's title carries the date and the plan bars, and other titles carry their count.
-  - The footer holds FOCUS on the left and NEW, SEARCH and PLAN on the right, with PLAN in green.
+  - The list's footer holds NEW, SEARCH and PLAN on the right, with PLAN in green.
   - Status words show top right only when they have something to say: core offline, focus, overdue, and the plan when Today isn't showing.
 - 3.142 Classic is the hardware-ui faceplate with screens, LCDs and printed controls (D25). View › Classic Layout (⌘⌥L) switches between the two, and the window takes that layout's size.
 

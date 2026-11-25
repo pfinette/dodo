@@ -196,12 +196,13 @@ struct DetailHost: View {
                 Button { moveToNote() } label: { chip(idle: true) { Text("TO NOTE") } }
                     .buttonStyle(.plain)
                     .help("Move to Notes")
-                Text(provenance)
-                    .font(.mono(11, .medium))
-                    .foregroundStyle(Color(Theme.screenDim))
-                    .lineLimit(1)
-                    .fixedSize()
             }
+            // Its own line, so it never pushes the card wider than a narrow window.
+            Text(provenance)
+                .font(.mono(11, .medium))
+                .foregroundStyle(Color(Theme.screenDim))
+                .lineLimit(1)
+                .truncationMode(.tail)
             if let error {
                 Text(error).font(.mono(11, .medium)).foregroundStyle(Color(Theme.overdueText)).lineLimit(2)
             }

@@ -250,10 +250,13 @@ The compact layout (SPEC 3.14) is all screen, so its dark mode uses graphite ins
 | Screen text | `#ECEAE4` | 12.6:1 |
 | Screen dim | `#A3A4A8` | 6.1:1 |
 | Screen faint | `#8A8C92` | 4.5:1 |
+| Sidebar | `#1F2023` | Text 13.5:1, faint 4.9:1 |
 | Unlit segment | `#3B3D42` | |
 | Row line, selection, highlight | `#323439`, `#34363B`, `#3C3F44` | |
 | Chip edge, tag edge | `#4A4D53`, `#6A6D74` | |
 | Card, card edge | `#2C2E32`, `#3D4045` | |
+
+In light mode the compact layout keeps Paper, with two changes. The views panel is `#EFEEE9`, one step darker than the list. Faint text is `#7A7872`, which gives 3.8:1 on the panel and 4.2:1 on the list.
 
 Adjustments, each a deliberate break from the skill:
 

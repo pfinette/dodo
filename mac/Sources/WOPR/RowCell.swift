@@ -199,14 +199,16 @@ final class RowCell: NSView {
             meta = (attr(time, Theme.mono(11, .medium), Theme.screenDim, kern: 0.5), false)
         } else if t.carried > 0 && !done {
             meta = (attr("CARRIED \(t.carried)×", Theme.mono(11, .medium), Theme.screenText, kern: 0.5), false)
-        } else if t.ageDays > 3, t.series == nil {
-            // A repeat is never undecided, so its age means nothing. Overdue covers a missed one.
+        } else if t.ageDays > 3, t.date == nil, t.series == nil {
+            // Age flags undecided todos. A dated or repeating todo is decided, and overdue covers a missed one.
             meta = (attr("\(t.ageDays)D", Theme.mono(11, .medium), Theme.screenDim, kern: 0.5), false)
         } else {
             meta = nil
         }
+        var metaWidth: CGFloat = 0
         if let (a, lamp) = meta {
             let w = put(a, x: rx, right: true)
+            metaWidth = w + (lamp ? 13 : 0)
             if lamp {
                 let r = NSRect(x: rx - w - 13, y: bounds.height / 2 - 3.5, width: 7, height: 7)
                 NSGraphicsContext.saveGraphicsState()
@@ -221,7 +223,8 @@ final class RowCell: NSView {
                 NSGraphicsContext.restoreGraphicsState()
             }
         }
-        rx -= 74 + 10
+        // The column keeps tag boxes aligned for short info and widens for longer info.
+        rx -= max(74, metaWidth) + 10
         rx = drawTagBoxes(endingAt: rx, t.tags)
         if !t.tags.compactMap({ letters[$0] }).isEmpty { rx -= 7 }
 

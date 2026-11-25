@@ -62,6 +62,7 @@ fn query(name: &str, today: Date) -> Res<(Vec<String>, Vec<Sql>, &'static str)> 
         "overdue" => (vec![open, "t.date < ?".into()], vec![today_s], "t.date, t.created_at"),
         "inbox" => (vec![open, "t.date IS NULL".into(), NO_TAGS.into()], vec![], "t.created_at"),
         "scheduled" => (vec![open, "t.date IS NOT NULL".into()], vec![], "t.date, t.created_at"),
+        "untagged" => (vec![open, NO_TAGS.into()], vec![], "t.date IS NULL, t.date, t.created_at DESC"),
         "anytime" => (
             vec![open, "t.date IS NULL".into(), format!("NOT {NO_TAGS}"), NOT_BUY_READ.into()],
             vec![],
@@ -124,7 +125,7 @@ fn count(conn: &Connection, today: Date, name: &str, f: &Filter) -> Res<i64> {
 
 pub fn counts(conn: &Connection, today: Date, f: &Filter) -> Res<Value> {
     let mut out = json!({});
-    for name in ["inbox", "scheduled", "anytime", "buy", "read"] {
+    for name in ["inbox", "scheduled", "anytime", "untagged", "buy", "read"] {
         out[name] = json!(count(conn, today, name, f)?);
     }
     let plan = plan_items(conn, today, f)?;

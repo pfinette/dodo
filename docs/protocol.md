@@ -109,7 +109,7 @@ The contract between the Rust core (`cli/`) and its two clients, the `wopr` CLI 
 | cmd | args | ok |
 |---|---|---|
 | `view` | `name`, `tags?` (focus filter, any of), `source?`, `q?`, `limit?` | `{"name":…, "todos":[Todo], "plan":[PlanItem]?}` |
-| `counts` | `tags?` | `{"inbox":2, "today":7, "overdue":3, "scheduled":31, "anytime":14, "buy":4, "read":9, "notes":12, "plan_done":2, "plan_total":6, "tags":{"work":5}}` |
+| `counts` | `tags?` | `{"inbox":2, "today":7, "overdue":3, "scheduled":31, "anytime":14, "untagged":6, "buy":4, "read":9, "notes":12, "plan_done":2, "plan_total":6, "tags":{"work":5}}` |
 | `search` | `q` | `{"todos":[Todo], "notes":[Note]}` across every state |
 
 View names:
@@ -120,6 +120,7 @@ View names:
 | `inbox` | open, no date, no tags |
 | `scheduled` | open with any date, by date |
 | `anytime` | open, no date, at least one tag, not `buy` or `read` |
+| `untagged` | open, no tags, dated first by date, then undated newest first |
 | `buy`, `read` | open with that tag |
 | `tag:<name>` | open with that tag |
 | `logbook` | done, newest first, `limit` default 200 |

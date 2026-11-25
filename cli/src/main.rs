@@ -9,7 +9,7 @@ use wopr::db;
 const HELP: &str = "wopr — Pascal's todos
 
   wopr [VIEW]                      list a view: today (default), inbox, scheduled, anytime,
-                                   buy, read, logbook, trash, tag:NAME
+                                   untagged, buy, read, logbook, trash, tag:NAME
        --tag T --by ACTOR --q TEXT --limit N
   wopr add TEXT [--notes N] [--date D] [--tag T]... [--repeat R] [--raw]
   wopr show ID

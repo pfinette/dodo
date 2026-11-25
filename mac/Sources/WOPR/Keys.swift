@@ -10,7 +10,7 @@ private let anywhere: Section = ("Anywhere", [
     ("⌘F", "Search"),
     ("⌘P", "Command palette"),
     ("⌘⇧I", "Plan tomorrow"),
-    ("⌘1–⌘9", "Go to Inbox … Trash"),
+    ("⌘1–⌘0", "Go to Inbox … Trash"),
     ("⌘/", "These shortcuts"),
 ])
 
