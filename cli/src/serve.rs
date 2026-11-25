@@ -25,19 +25,44 @@ pub fn run(path: &Path, actor: &str) -> Res<()> {
                 let id = req.get("id").cloned().unwrap_or(Value::Null);
                 let cmd = req.get("cmd").and_then(Value::as_str).unwrap_or("");
                 let args = req.get("args").cloned().unwrap_or(json!({}));
-                match dispatch(&mut conn, &ctx, cmd, &args) {
-                    Ok(v) => json!({ "id": id, "ok": v }),
-                    Err(e) => json!({ "id": id, "err": e.0 }),
+
+                // A link's title lookup can take seconds. It runs on its own connection, so other
+                // requests don't wait behind it. Its commit raises a change event like any outside write.
+                if cmd == "todo.add" && args["text"].as_str().is_some_and(|t| t.contains("://")) {
+                    let (path, ctx, out) = (path.to_owned(), ctx.clone(), out.clone());
+                    std::thread::spawn(move || {
+                        let res = db::open(&path).and_then(|mut c| dispatch(&mut c, &ctx, "todo.add", &args));
+                        send(&out, &reply_json(id, res));
+                    });
+                    continue;
                 }
+                let before = total_changes(&conn);
+                let res = dispatch(&mut conn, &ctx, cmd, &args);
+
+                // The app refetches after its own writes, so their commits raise no event. Any commit
+                // before this point is visible to that refetch, which starts after the reply.
+                // A read swallows nothing, or it would hide a commit the app never refetches for.
+                if res.is_ok() && total_changes(&conn) != before {
+                    lock(&watch).changed();
+                }
+                reply_json(id, res)
             }
         };
-
-        // The app refetches after its own writes, so their commits raise no event. Any commit
-        // before this point is visible to that refetch, which starts after the reply.
-        lock(&watch).changed();
         send(&out, &reply);
     }
     Ok(())
+}
+
+/// Rows this connection has written so far. It moves only when a command wrote.
+fn total_changes(conn: &rusqlite::Connection) -> Option<i64> {
+    conn.query_row("SELECT total_changes()", [], |r| r.get(0)).ok()
+}
+
+fn reply_json(id: Value, res: Res<Value>) -> Value {
+    match res {
+        Ok(v) => json!({ "id": id, "ok": v }),
+        Err(e) => json!({ "id": id, "err": e.0 }),
+    }
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {

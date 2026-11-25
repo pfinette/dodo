@@ -70,6 +70,8 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
     // MARK: Show and hide
 
     func show(text: String = "", notes: String = "") {
+        // ⌘N on an open panel keeps what is typed.
+        if panel.isVisible, text.isEmpty, notes.isEmpty { return panel.makeKeyAndOrderFront(nil) }
         titleView.string = text
         notesView.string = notes
         setReadout(nil)

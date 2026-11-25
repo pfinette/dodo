@@ -9,6 +9,7 @@ The contract between the Rust core (`cli/`) and its two clients, the `wopr` CLI 
 - Success: `{"id":7,"ok":<result>}`
 - Failure: `{"id":7,"err":"no todo k3f9qa"}`
 - Event: `{"event":"changed"}`, sent within about 250 ms of a commit by another process, such as the CLI or a phone pull. `serve`'s own commits raise none, since the app refetches after each write. The app refetches what it shows.
+- Replies carry the request's `id` and can arrive out of order. A `todo.add` whose text holds a link runs beside other requests, since its title lookup can take seconds, and its commit raises a change event.
 - `serve` writes as actor `pascal` unless started with `--actor`.
 - Any write command accepts `"dry_run":true` in `args`. It runs, returns its result with `"batch":null`, and rolls back.
 

@@ -82,6 +82,7 @@ fn migrate(conn: &Connection) -> Res<()> {
            deleted_at   INTEGER
          );
          CREATE INDEX IF NOT EXISTS todo_state_date ON todo(state, date);
+         CREATE INDEX IF NOT EXISTS todo_state_completed ON todo(state, completed_at);
          CREATE TABLE IF NOT EXISTS tag (
            id     TEXT PRIMARY KEY,
            name   TEXT NOT NULL UNIQUE,

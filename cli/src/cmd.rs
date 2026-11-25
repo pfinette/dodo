@@ -11,6 +11,7 @@ use crate::{capture, export, fetch, plan, things};
 use rusqlite::Connection;
 use serde_json::{json, Map, Value};
 
+#[derive(Clone)]
 pub struct Ctx {
     pub actor: String,
 }

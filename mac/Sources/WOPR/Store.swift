@@ -177,6 +177,10 @@ final class Store: ObservableObject {
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reload(); self?.pull() }
         }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            // Timers stand still while the Mac sleeps, so the day may have changed without the midnight reload.
+            MainActor.assumeIsolated { self?.reload(); self?.pull(); self?.scheduleMidnight() }
+        }
         scheduleMidnight()
         Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.pull() }
@@ -298,9 +302,12 @@ final class Store: ObservableObject {
         }
     }
 
+    private var midnight: Timer?
+
     private func scheduleMidnight() {
+        midnight?.invalidate()
         guard let next = Calendar.current.nextDate(after: Date(), matching: DateComponents(hour: 0, minute: 0, second: 2), matchingPolicy: .nextTime) else { return }
-        Timer.scheduledTimer(withTimeInterval: next.timeIntervalSinceNow, repeats: false) { [weak self] _ in
+        midnight = Timer.scheduledTimer(withTimeInterval: next.timeIntervalSinceNow, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.reload(); self?.scheduleMidnight() }
         }
     }
@@ -411,11 +418,11 @@ final class Store: ObservableObject {
         }
     }
 
-    /// ⌘K. Completes open todos, or reopens a selection that is all done or deleted.
     func toNote() {
         for t in selectedTodos { send("todo.to_note", ["id": t.id]) }
     }
 
+    /// ⌘K. Completes open todos, or reopens a selection that is all done or deleted.
     func complete() {
         let sel = selectedTodos
         guard !sel.isEmpty else { return }

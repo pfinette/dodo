@@ -164,6 +164,7 @@ struct ListView: NSViewRepresentable {
             let selected = Set(store.selection)
             if newRows != rows || newLetters != letters {
                 let oldFirst = table.selectedRowIndexes.first
+                let focus = cardFocus()
                 rows = newRows
                 letters = newLetters
                 applying = true
@@ -175,6 +176,14 @@ struct ListView: NSViewRepresentable {
                 table.selectRowIndexes(idx, byExtendingSelection: false)
                 applying = false
                 publishSelection()
+
+                // Layout puts the card back in the window, and then it can take its focus back.
+                if let (view, range) = focus {
+                    table.layoutSubtreeIfNeeded()
+                    if view.window != nil, table.window?.makeFirstResponder(view) == true {
+                        (table.window?.firstResponder as? NSTextView)?.setSelectedRange(range)
+                    }
+                }
             } else {
                 let want = IndexSet(rows.indices.filter { rows[$0].selectableID.map(selected.contains) ?? false })
                 if want != table.selectedRowIndexes {
@@ -206,6 +215,17 @@ struct ListView: NSViewRepresentable {
             }
             applying = false
             return true
+        }
+
+        /// The open card's focused field and its selection. A full reload re-hosts the card, which
+        /// drops its focus, so typing would stop mid-word when another process adds a todo.
+        private func cardFocus() -> (NSView, NSRange)? {
+            guard let host: NSView = detailView ?? noteView, let editor = table?.window?.firstResponder as? NSTextView else { return nil }
+
+            // A field editor stands in for its text field.
+            let view: NSView? = editor.isFieldEditor ? editor.delegate as? NSView : editor
+            guard let view, view.isDescendant(of: host) else { return nil }
+            return (view, editor.selectedRange())
         }
 
         private func nearestSelectable(to i: Int) -> Int? {

@@ -78,6 +78,7 @@ struct DetailHost: View {
     @State private var sentRepeat: String?
     @State private var scope = 0
     @State private var notesHeight: CGFloat = 22
+    @State private var didFocus = false
     @State private var dateAnchor = AnchorBox()
     @FocusState private var titleFocus: Bool
     @FocusState private var repeatFocus: Bool
@@ -129,7 +130,12 @@ struct DetailHost: View {
         .onExitCommand(perform: close)
         .background(shortcuts)
         .onChange(of: model.todo) { _, t in adopt(t) }
-        .onAppear { DispatchQueue.main.async { titleFocus = true } }
+        .onAppear {
+            // A list reload re-adds this view, so only the first appearance takes focus.
+            guard !didFocus else { return }
+            didFocus = true
+            DispatchQueue.main.async { titleFocus = true }
+        }
         .onDisappear { commitAll() }
     }
 

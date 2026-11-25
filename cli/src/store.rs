@@ -148,7 +148,7 @@ pub fn note(conn: &Connection, id: &str) -> Res<Note> {
 pub fn tags(conn: &Connection) -> Res<Value> {
     let mut stmt = conn.prepare(
         "SELECT g.name, g.letter, g.pinned, g.sort,
-           (SELECT count(*) FROM todo_tag tt JOIN todo t ON t.id = tt.todo_id WHERE tt.tag_id = g.id AND t.state = 'open')
+           (SELECT count(*) FROM todo t CROSS JOIN todo_tag tt ON tt.todo_id = t.id AND tt.tag_id = g.id WHERE t.state = 'open')
          FROM tag g ORDER BY g.sort, g.name",
     )?;
     let rows = stmt

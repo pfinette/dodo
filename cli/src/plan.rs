@@ -19,7 +19,13 @@ pub struct PlanItem {
 pub fn items(conn: &Connection, today: Date, date: Date) -> Res<Vec<PlanItem>> {
     let d = Sql::Text(date.to_string());
     let rank = "(SELECT rank FROM plan_item p WHERE p.todo_id = t.id AND p.date = ?1)";
-    let todos = store::todos(conn, today, &format!("t.state != 'deleted' AND {rank} IS NOT NULL"), rank, &[d])?;
+    let todos = store::todos(
+        conn,
+        today,
+        "t.state != 'deleted' AND t.id IN (SELECT todo_id FROM plan_item WHERE date = ?1)",
+        rank,
+        &[d],
+    )?;
     Ok(todos.into_iter().enumerate().map(|(i, todo)| PlanItem { rank: i as i64 + 1, todo }).collect())
 }
 
