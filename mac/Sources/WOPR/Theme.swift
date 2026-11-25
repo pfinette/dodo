@@ -8,24 +8,24 @@ enum Theme {
     static let groove = dyn(0xC4C0B6, 0x444442)
     static let ink = dyn(0x1B1B1A, 0xECEAE4)
     static let dimLabel = dyn(0x5C5953, 0x9A978F)
-    static let screen = dyn(0xF8F8F5, 0x17181A)
+    static let screen = dyn(0xF8F8F5, 0x17181A, compact: 0x252629)
     static let screenEdge = dyn(0xABA79E, 0x0E0E0F)
-    static let screenText = dyn(0x1C1C1B, 0xE6E4DE)
-    static let screenDim = dyn(0x66645F, 0x828488)
-    static let unlit = dyn(0xE6E5E0, 0x2C2E32)
+    static let screenText = dyn(0x1C1C1B, 0xE6E4DE, compact: 0xECEAE4)
+    static let screenDim = dyn(0x66645F, 0x828488, compact: 0xA3A4A8)
+    static let unlit = dyn(0xE6E5E0, 0x2C2E32, compact: 0x3B3D42)
     static let accentFill = dyn(0x5CC566, 0x5FD068)
     static let accentText = dyn(0x2A7434, 0x5FD068)
     static let overdueText = dyn(0xB5342B, 0xFF6B5B)
     static let overdueLamp = dyn(0xD9473A, 0xFF6B5B)
     static let segLit = dyn(0x77756F, 0x9A9DA3)
-    static let screenFaint = dyn(0xB1AFA9, 0x5A5D63)
-    static let rowLine = dyn(0xECEBE6, 0x222428)
-    static let rowSel = dyn(0xEEEDE8, 0x24262A)
-    static let rowHi = dyn(0xE6E5DF, 0x2A2D33)
-    static let chipEdge = dyn(0xD6D4CE, 0x3A3D43)
-    static let tagEdge = dyn(0xA9A7A1, 0x55585E)
-    static let card = dyn(0xFFFFFF, 0x1F2124)
-    static let cardEdge = dyn(0xE0DED8, 0x2E3136)
+    static let screenFaint = dyn(0xB1AFA9, 0x5A5D63, compact: 0x8A8C92)
+    static let rowLine = dyn(0xECEBE6, 0x222428, compact: 0x323439)
+    static let rowSel = dyn(0xEEEDE8, 0x24262A, compact: 0x34363B)
+    static let rowHi = dyn(0xE6E5DF, 0x2A2D33, compact: 0x3C3F44)
+    static let chipEdge = dyn(0xD6D4CE, 0x3A3D43, compact: 0x4A4D53)
+    static let tagEdge = dyn(0xA9A7A1, 0x55585E, compact: 0x6A6D74)
+    static let card = dyn(0xFFFFFF, 0x1F2124, compact: 0x2C2E32)
+    static let cardEdge = dyn(0xE0DED8, 0x2E3136, compact: 0x3D4045)
     static let lcdBg = dyn(0xF4F4F0, 0x17181A)
     static let lcdEdge = dyn(0xA5A198, 0x0E0E0F)
     static let btnOffEdge = dyn(0xA9A59B, 0x444442)
@@ -50,10 +50,11 @@ enum Theme {
         .systemFont(ofSize: size, weight: weight)
     }
 
-    private static func dyn(_ light: UInt32, _ dark: UInt32) -> NSColor {
+    /// `compact` is the dark value in the compact layout: graphite instead of the backlit screen, so it reads all day.
+    private static func dyn(_ light: UInt32, _ dark: UInt32, compact: UInt32? = nil) -> NSColor {
         NSColor(name: nil) { appearance in
-            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            return rgb(isDark ? dark : light)
+            guard appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua else { return rgb(light) }
+            return rgb(Layout.compact ? compact ?? dark : dark)
         }
     }
 

@@ -242,6 +242,19 @@ hardware-ui, with four adjustments for a list app used all day. Decided in D25 a
 - Green and red keep one hue each across themes. Only their values shift, so text stays above 4.5:1 on either screen.
 - The overdue lamp glows only in dark mode. A glow on near-white reads as a smudge.
 
+The compact layout (SPEC 3.14) is all screen, so its dark mode uses graphite instead of the backlit screen. The values are close to Things, and the contrast figures are measured on the compact screen:
+
+| Token | Compact dark | Check |
+|---|---|---|
+| Screen | `#252629` | |
+| Screen text | `#ECEAE4` | 12.6:1 |
+| Screen dim | `#A3A4A8` | 6.1:1 |
+| Screen faint | `#8A8C92` | 4.5:1 |
+| Unlit segment | `#3B3D42` | |
+| Row line, selection, highlight | `#323439`, `#34363B`, `#3C3F44` | |
+| Chip edge, tag edge | `#4A4D53`, `#6A6D74` | |
+| Card, card edge | `#2C2E32`, `#3D4045` | |
+
 Adjustments, each a deliberate break from the skill:
 
 - **The screen is light in light mode.** The skill keeps screens dark in both themes. That suits erg and JPEGmicro, which show data in short looks. WOPR is read and typed in all day.
