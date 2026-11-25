@@ -199,7 +199,8 @@ final class RowCell: NSView {
             meta = (attr(time, Theme.mono(11, .medium), Theme.screenDim, kern: 0.5), false)
         } else if t.carried > 0 && !done {
             meta = (attr("CARRIED \(t.carried)×", Theme.mono(11, .medium), Theme.screenText, kern: 0.5), false)
-        } else if t.ageDays > 3 {
+        } else if t.ageDays > 3, t.series == nil {
+            // A repeat is never undecided, so its age means nothing. Overdue covers a missed one.
             meta = (attr("\(t.ageDays)D", Theme.mono(11, .medium), Theme.screenDim, kern: 0.5), false)
         } else {
             meta = nil

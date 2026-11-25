@@ -63,7 +63,7 @@ Doit replaces Things. How Things was actually used shaped the concept list: no p
 - 3.31 One-line title, optional multi-line notes.
 - 3.32 Notes render light markdown.
 - 3.33 URLs, email addresses and phone numbers in titles and notes are clickable (browser, mailto, tel/FaceTime).
-- 3.34 Each todo shows its age once it is older than a few days.
+- 3.34 Each todo shows its age once it is older than a few days. Repeating todos show no age, since a missed one already shows as overdue.
 
 ### 3.4 Date
 
