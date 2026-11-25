@@ -148,7 +148,10 @@ struct ListView: NSViewRepresentable {
         func apply() {
             guard let table else { return }
             let newRows = store.rows
-            let newLetters = store.letters
+
+            // A tag's own view doesn't repeat its box on every row.
+            var newLetters = store.letters
+            newLetters[store.current.name.replacingOccurrences(of: "tag:", with: "")] = nil
             let hadDetail = detailIndex(rows) != nil
             defer {
                 // Closing the card hands the keys back to the list.

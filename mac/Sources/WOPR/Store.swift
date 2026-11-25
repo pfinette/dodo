@@ -361,9 +361,17 @@ final class Store: ObservableObject {
                 if day != last { out.append(.header(title: day.isEmpty ? "Earlier" : Dates.heading(day), right: nil)); last = day }
                 add(t, time: when.map(Dates.clock.string))
             }
-        case .untagged:
-            out.append(.head(title: "Untagged", sub: "\(list.count)", done: 0, total: 0))
-            for t in list { add(t, time: t.date.map(Dates.short)) }
+        case .untagged, .buy, .read, .tag:
+            // Undecided todos first, then scheduled ones by date, then repeats. The core sends them
+            // undated first, then by date, so filtering keeps each group in order.
+            out.append(.head(title: current.title, sub: "\(list.count)", done: 0, total: 0))
+            for t in list where t.date == nil && t.series == nil { add(t) }
+            for (title, repeats) in [("Scheduled", false), ("Repeating", true)] {
+                let group = list.filter { repeats ? $0.series != nil : $0.date != nil && $0.series == nil }
+                guard !group.isEmpty else { continue }
+                out.append(.header(title: title, right: nil))
+                for t in group { add(t, time: t.date.map(Dates.short)) }
+            }
         default:
             out.append(.head(title: current.title, sub: "\(list.count)", done: 0, total: 0))
             for t in list { add(t) }

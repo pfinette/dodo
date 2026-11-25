@@ -45,6 +45,9 @@ impl Filter {
     }
 }
 
+/// Undated todos first, newest first, since they still need a decision. Then dated ones by date.
+const UNDATED_FIRST: &str = "t.date IS NOT NULL, t.date, t.created_at DESC";
+
 /// The WHERE clause, its arguments and the ORDER BY for a view name.
 fn query(name: &str, today: Date) -> Res<(Vec<String>, Vec<Sql>, &'static str)> {
     let today_s = Sql::Text(today.to_string());
@@ -62,7 +65,7 @@ fn query(name: &str, today: Date) -> Res<(Vec<String>, Vec<Sql>, &'static str)> 
         "overdue" => (vec![open, "t.date < ?".into()], vec![today_s], "t.date, t.created_at"),
         "inbox" => (vec![open, "t.date IS NULL".into(), NO_TAGS.into()], vec![], "t.created_at"),
         "scheduled" => (vec![open, "t.date IS NOT NULL".into()], vec![], "t.date, t.created_at"),
-        "untagged" => (vec![open, NO_TAGS.into()], vec![], "t.date IS NULL, t.date, t.created_at DESC"),
+        "untagged" => (vec![open, NO_TAGS.into()], vec![], UNDATED_FIRST),
         "anytime" => (
             vec![open, "t.date IS NULL".into(), format!("NOT {NO_TAGS}"), NOT_BUY_READ.into()],
             vec![],
@@ -75,7 +78,7 @@ fn query(name: &str, today: Date) -> Res<(Vec<String>, Vec<Sql>, &'static str)> 
             if name != "buy" && name != "read" && !name.starts_with("tag:") {
                 return err(format!("no view '{name}'"));
             }
-            (vec![open, HAS_TAG.into()], vec![Sql::Text(tag.into())], "t.date IS NULL, t.date, t.created_at DESC")
+            (vec![open, HAS_TAG.into()], vec![Sql::Text(tag.into())], UNDATED_FIRST)
         }
     })
 }

@@ -60,7 +60,7 @@ fn add_parses_and_views_sort_todos() {
     assert_eq!(t.titles("buy"), ["Milk"]);
     assert_eq!(t.titles("today"), ["Fix the gate"]);
     assert_eq!(t.titles("scheduled"), ["Fix the gate", "Call Becky"]);
-    assert_eq!(t.titles("untagged"), ["Fix the gate", "stray capture"]);
+    assert_eq!(t.titles("untagged"), ["stray capture", "Fix the gate"]);
     let gate = &t.ok("view", json!({ "name": "today" }))["todos"][0];
     assert_eq!(gate["overdue_days"], 4);
     let c = t.ok("counts", json!({}));

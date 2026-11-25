@@ -86,7 +86,7 @@ Doit replaces Things. How Things was actually used shaped the concept list: no p
 - 3.61 Tags replace areas. A todo can carry several.
 - 3.62 Tag names never appear in a todo's title or its list row. Tags show by name and get edited in the todo's detail view, by keyboard shortcut, and in quick entry.
 - 3.621 Each tag can have a one-letter shortcut, shown as a letter in a box (as in Things). With a todo selected, pressing that letter applies or removes the tag.
-- 3.622 Rows show each tag's letter box at the right end, small and grey, so it doesn't pop. Tags without a letter show nothing. Several boxes sit in a fixed order.
+- 3.622 Rows show each tag's letter box at the right end, small and grey, so it doesn't pop. Tags without a letter show nothing. Several boxes sit in a fixed order. A tag's own view leaves out its box.
 - 3.63 Pinned tags appear as sidebar views.
 - 3.64 Any view can filter by one or more tags.
 - 3.65 Focus mode sets a tag filter across every view ("only Work" until switched off).
@@ -106,6 +106,8 @@ Doit replaces Things. How Things was actually used shaped the concept list: no p
 | Notes | Stickies |
 | Logbook | Done todos by day, searchable |
 | Tag views | One per other pinned tag |
+
+Tag views, Buy, Read and Untagged list undated todos first, newest first, since those still need a decision. A SCHEDULED section follows with dated todos by date, then a REPEATING section, each todo showing its date.
 
 There is no Someday. Parked ideas go to Notes. Parked todos stay in Anytime.
 

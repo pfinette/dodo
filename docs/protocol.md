@@ -120,9 +120,9 @@ View names:
 | `inbox` | open, no date, no tags |
 | `scheduled` | open with any date, by date |
 | `anytime` | open, no date, at least one tag, not `buy` or `read` |
-| `untagged` | open, no tags, dated first by date, then undated newest first |
-| `buy`, `read` | open with that tag |
-| `tag:<name>` | open with that tag |
+| `untagged` | open, no tags. Undated newest first, then dated by date |
+| `buy`, `read` | open with that tag. Undated newest first, then dated by date |
+| `tag:<name>` | open with that tag, in the same order |
 | `logbook` | done, newest first, `limit` default 200 |
 | `trash` | deleted, newest first |
 | `overdue` | open, dated before today |
