@@ -57,7 +57,7 @@ final class KeyTable: NSTableView {
             default: break
             }
         }
-        if mods.isEmpty || mods == .shift,
+        if mods.isEmpty || mods == .shift, !event.isARepeat,
            let ch = event.charactersIgnoringModifiers?.lowercased(), ch.count == 1, ch.first?.isLetter == true,
            store.toggleTag(letter: ch) {
             return
@@ -344,7 +344,10 @@ struct ListView: NSViewRepresentable {
             guard let range = planRange else { return false }
             let dragged = Set(info.draggingPasteboard.pasteboardItems?.compactMap { $0.string(forType: .woprPlan) } ?? [])
             var ids = planIDs
-            let at = min(max(row - range.lowerBound, 0), ids.count)
+
+            // Count plan rows above the drop point. An open card sits among them and isn't one.
+            let at = rows[range.lowerBound..<min(max(row, range.lowerBound), rows.count)]
+                .filter { if case .todo(_, let s, _, _, _, _) = $0 { return s != nil } else { return false } }.count
             let movedBefore = ids.prefix(at).filter(dragged.contains).count
             let moved = ids.filter(dragged.contains)
             ids.removeAll(where: dragged.contains)

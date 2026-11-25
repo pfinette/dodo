@@ -111,7 +111,7 @@ final class RowCell: NSView {
     /// A bold title. A count sits beside it, any other line (Today's date) under it.
     private func compactTitle(_ title: String, _ sub: String?) {
         let w = put(attr(title, Theme.sans(22, .bold), Theme.screenText), x: 16, midY: 26)
-        guard let sub else { return }
+        guard let sub, sub != "0" else { return }
         if Int(sub) != nil {
             put(attr(sub, Theme.sans(22, .light), Theme.screenFaint), x: 16 + w + 10, midY: 26)
         } else {

@@ -4,12 +4,12 @@ import SwiftUI
 // Tokens from docs/plan.md §3.1. Paper in light mode, the backlit screen in dark mode.
 
 enum Theme {
-    static let face = dyn(0xDCD9D1, 0x2B2B2A)
+    static let face = dyn(0xDCD9D1, 0x2B2B2A, compact: 0x1F2023, compactLight: 0xEFEEE9)
     static let groove = dyn(0xC4C0B6, 0x444442)
     static let ink = dyn(0x1B1B1A, 0xECEAE4)
     static let dimLabel = dyn(0x5C5953, 0x9A978F)
     static let screen = dyn(0xF8F8F5, 0x17181A, compact: 0x252629)
-    static let sidebar = dyn(0xEFEEE9, 0x1F2023)
+    static let sidebar = dyn(0xEFEEE9, 0x1F2023)  // the compact face
     static let screenEdge = dyn(0xABA79E, 0x0E0E0F)
     static let screenText = dyn(0x1C1C1B, 0xE6E4DE, compact: 0xECEAE4)
     static let screenDim = dyn(0x66645F, 0x828488, compact: 0xA3A4A8)

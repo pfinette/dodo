@@ -67,20 +67,25 @@ final class PaletteModel: ObservableObject {
     private func refresh() {
         searchTask?.cancel()
         let q = query.trimmingCharacters(in: .whitespaces)
-        if q.isEmpty { todos = []; notes = []; rebuild(); return }
+
+        // Hits for the previous query would be stale, and Return could run one.
+        todos = []
+        notes = []
+        if q.isEmpty { rebuild(); return }
         searchTask = Task {
             try? await Task.sleep(nanoseconds: 120_000_000)
             guard !Task.isCancelled else { return }
             guard let r = try? await Bus.shared.call("search", ["q": q], as: SearchResult.self), !Task.isCancelled else { return }
             todos = r.todos
             notes = r.notes
-            rebuild()
+            rebuild(keepSelection: true)
         }
         // Commands and tags answer at once while the core is still searching.
         rebuild()
     }
 
-    private func rebuild() {
+    /// `keepSelection` holds the cursor where it is when results land after typing stopped.
+    private func rebuild(keepSelection: Bool = false) {
         let store = Store.shared
         let cmds = commands(store).filter { c in words.allSatisfy { c.title.lowercased().contains($0) } }
         let q = words
@@ -107,13 +112,13 @@ final class PaletteModel: ObservableObject {
         section("Tags", Array(tagHits))
         if !commandsFirst { section("Commands", shownCmds) }
         entries = out
-        selected = 0
+        selected = keepSelection ? min(selected, max(0, items.count - 1)) : 0
     }
 
     private static func meta(_ t: Todo) -> String {
         if t.isDone { return "LOGBOOK" }
         if t.state == "deleted" { return "TRASH" }
-        return t.date.map { PlanFormat.day($0).uppercased() } ?? (t.tags.isEmpty ? "INBOX" : t.tags.joined(separator: " ").uppercased())
+        return t.date.map { Dates.day($0).uppercased() } ?? (t.tags.isEmpty ? "INBOX" : t.tags.joined(separator: " ").uppercased())
     }
 
     // MARK: Jumping
@@ -136,7 +141,7 @@ final class PaletteModel: ObservableObject {
 
     private static func reveal(note n: Note) { go(.notes, select: n.id) }
 
-    /// Switches view, then selects the row once it loads. If it never appears, opens it in detail.
+    /// Switches view, then selects the row once it loads.
     private static func go(_ kind: ViewKind, select id: String) {
         let s = Store.shared
         if s.current == kind { s.reload() } else { s.current = kind }
@@ -148,7 +153,6 @@ final class PaletteModel: ObservableObject {
                     return
                 }
             }
-            s.detailID = id
         }
     }
 
@@ -167,9 +171,7 @@ final class PaletteModel: ObservableObject {
             add("Reschedule: Tomorrow", "▦", sel) { s.setDate("tomorrow") }
             add("Reschedule: Next Week", "▦", sel) { s.setDate("next week") }
             add("Reschedule: Next Month", "▦", sel) { s.setDate("next month") }
-            add("Move to Notes", "✎", sel) {
-                for t in s.selectedTodos { Task { try? await Bus.shared.write("todo.to_note", ["id": t.id]) } }
-            }
+            add("Move to Notes", "✎", sel) { s.toNote() }
             add("Delete", "✕", "⌫ · \(sel)") { s.delete() }
         }
         add("New Todo", "+") { s.onNewTodo() }

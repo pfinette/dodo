@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 
 // Painted hardware parts. Each takes its colors from Theme, so both appearances follow the system.
+// In the compact layout they drop their bezels, outlines and fills and become words on a flat ground.
 
 /// A recessed screen. Content never sits on the bare faceplate.
 struct ScreenBox<Content: View>: View {
@@ -10,6 +11,14 @@ struct ScreenBox<Content: View>: View {
     init(@ViewBuilder _ content: () -> Content) { self.content = content() }
 
     var body: some View {
+        if Layout.compact {
+            content.background(Color(Theme.screen)).clipShape(RoundedRectangle(cornerRadius: 8))
+        } else {
+            bezel
+        }
+    }
+
+    private var bezel: some View {
         content
             .background(Color(Theme.screen))
             .clipShape(RoundedRectangle(cornerRadius: 6))
@@ -34,18 +43,19 @@ struct LCD<Content: View>: View {
     }
 
     var body: some View {
+        let compact = Layout.compact
         HStack(spacing: 6) { content }
             .font(.mono(11, .medium))
             .tracking(1)
             .textCase(.uppercase)
             .foregroundStyle(Color(Theme.screenText))
             .lineLimit(1)
-            .padding(.horizontal, 8)
+            .padding(.horizontal, compact ? 0 : 8)
             .padding(.vertical, height == nil ? 3 : 0)
-            .frame(minWidth: minWidth, minHeight: height, maxHeight: height, alignment: .trailing)
-            .background(Color(Theme.lcdBg))
+            .frame(minWidth: compact ? nil : minWidth, minHeight: height, maxHeight: height, alignment: .trailing)
+            .background(compact ? Color.clear : Color(Theme.lcdBg))
             .clipShape(RoundedRectangle(cornerRadius: 3))
-            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color(Theme.lcdEdge), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(compact ? Color.clear : Color(Theme.lcdEdge), lineWidth: 1))
     }
 }
 
@@ -92,6 +102,30 @@ struct PositionSwitch: View {
     let onSelect: (Int) -> Void
 
     var body: some View {
+        if Layout.compact { words } else { segments }
+    }
+
+    /// The compact switch: its positions as words, the selected one in ink.
+    private var words: some View {
+        HStack(spacing: 16) {
+            ForEach(options.indices, id: \.self) { i in
+                Text(options[i])
+                    .font(.din(11))
+                    .tracking(1.2)
+                    .textCase(.uppercase)
+                    .lineLimit(1)
+                    .foregroundStyle(Color(i == selected ? Theme.ink : Theme.dimLabel))
+                    .frame(height: 24)
+                    .contentShape(Rectangle())
+                    .onTapGesture { onSelect(i) }
+                    .accessibilityLabel(options[i])
+                    .accessibilityAddTraits(i == selected ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private var segments: some View {
         HStack(spacing: 0) {
             ForEach(options.indices, id: \.self) { i in
                 Text(options[i])
@@ -136,9 +170,19 @@ struct HWButtonStyle: ButtonStyle {
     let enabled: Bool
 
     func makeBody(configuration: Configuration) -> some View {
+        if Layout.compact {
+            return AnyView(configuration.label
+                .font(.din(11))
+                .tracking(1.2)
+                .textCase(.uppercase)
+                .foregroundStyle(Color(signal ? Theme.accentText : (enabled ? Theme.ink : Theme.btnOffText)))
+                .opacity(configuration.isPressed ? 0.5 : 1)
+                .frame(minHeight: 24)
+                .contentShape(Rectangle()))
+        }
         let edge = signal ? Theme.accentFill : (enabled ? Theme.ink : Theme.btnOffEdge)
         let fill: Color = signal ? Color(Theme.accentFill) : (configuration.isPressed ? Color(Theme.groove) : .clear)
-        return configuration.label
+        return AnyView(configuration.label
             .font(.din(10))
             .tracking(1.2)
             .textCase(.uppercase)
@@ -148,7 +192,7 @@ struct HWButtonStyle: ButtonStyle {
             .background(fill)
             .clipShape(RoundedRectangle(cornerRadius: 3))
             .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color(edge), lineWidth: 1))
-            .brightness(signal && configuration.isPressed ? -0.08 : 0)
+            .brightness(signal && configuration.isPressed ? -0.08 : 0))
     }
 }
 

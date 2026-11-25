@@ -42,7 +42,12 @@ final class Bus: ObservableObject {
         let line = try JSONSerialization.data(withJSONObject: ["id": id, "cmd": cmd, "args": args])
         return try await withCheckedThrowingContinuation { cont in
             pending[id] = cont
-            stdin.write(line + Data([0x0A]))
+
+            // The throwing write, since the plain one raises an uncatchable exception on a dead pipe.
+            do { try stdin.write(contentsOf: line + Data([0x0A])) } catch {
+                pending[id] = nil
+                cont.resume(throwing: CoreError(message: "CORE OFFLINE"))
+            }
         }
     }
 
@@ -73,6 +78,9 @@ final class Bus: ObservableObject {
         p.standardError = FileHandle.standardError
         output.fileHandleForReading.readabilityHandler = { [weak self] h in
             let chunk = h.availableData
+
+            // Empty means the core closed its end. Without this the handler spins forever.
+            guard !chunk.isEmpty else { h.readabilityHandler = nil; return }
             Task { @MainActor in self?.receive(chunk) }
         }
         p.terminationHandler = { [weak self] _ in
@@ -83,6 +91,9 @@ final class Bus: ObservableObject {
             process = p
             stdin = input.fileHandleForWriting
             online = true
+
+            // A restarted core may have missed changes, so every view refetches.
+            NotificationCenter.default.post(name: .woprChanged, object: nil)
         } catch {
             NSLog("WOPR: can't start core at \(p.executableURL?.path ?? "?"): \(error)")
             scheduleRestart()

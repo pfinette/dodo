@@ -85,6 +85,7 @@ struct DetailHost: View {
     @State private var baseNotes: String
     @State private var repeatText: String
     @State private var writes = 0
+    @State private var sentRepeat: String?
     @State private var scope = 0
     @State private var error: String?
     @State private var notesHeight: CGFloat = 22
@@ -243,12 +244,7 @@ struct DetailHost: View {
         .help("Reschedule (⌘S)")
     }
 
-    private var dateLabel: String {
-        guard let d = todo.date, let date = Dates.iso.date(from: d) else { return "None" }
-        let f = DateFormatter()
-        f.dateFormat = "EEE d MMM"
-        return f.string(from: date)
-    }
+    private var dateLabel: String { todo.date.map(Dates.day) ?? "None" }
 
     private var repeatField: some View {
         chip(idle: repeatText.isEmpty) {
@@ -325,6 +321,7 @@ struct DetailHost: View {
         baseTitle = t.title
         if notes == baseNotes { notes = t.notes }
         baseNotes = t.notes
+        sentRepeat = nil
         if !repeatFocus { repeatText = Self.seriesText(t) }
     }
 
@@ -347,26 +344,35 @@ struct DetailHost: View {
         }
     }
 
+    // Each commit records what it sent before the write lands. The card's several close paths
+    // (⌘K, Esc, focus loss, disappearing) would otherwise send the same edit twice.
+
     private func commitTitle() {
         let value = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard value != baseTitle else { return }
         if value.isEmpty { title = baseTitle; return }
+        let old = baseTitle
+        baseTitle = value
+        title = value
         send("todo.edit", ["id": todo.id, "title": value].merging(scopeArg) { a, _ in a },
-             done: { baseTitle = value; title = value })
+             failed: { baseTitle = old })
     }
 
     private func commitNotes() {
         let value = notes
         guard value != baseNotes else { return }
+        let old = baseNotes
+        baseNotes = value
         send("todo.edit", ["id": todo.id, "notes": value].merging(scopeArg) { a, _ in a },
-             done: { baseNotes = value })
+             failed: { baseNotes = old })
     }
 
     private func commitRepeat() {
         let value = repeatText.trimmingCharacters(in: .whitespaces)
-        guard value != Self.seriesText(todo) else { return }
+        guard value != Self.seriesText(todo), value != sentRepeat else { return }
+        sentRepeat = value
         send("todo.repeat", ["id": todo.id, "repeat": value.isEmpty ? NSNull() : value],
-             failed: { repeatText = Self.seriesText(todo) })
+             failed: { sentRepeat = nil; repeatText = Self.seriesText(todo) })
     }
 
     private func commitAll() {

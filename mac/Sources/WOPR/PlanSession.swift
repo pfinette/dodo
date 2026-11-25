@@ -164,7 +164,7 @@ final class PlanModel: ObservableObject {
                 let r = try await bus.write("todo.date", ["ids": [t.id], "date": phrase])
                 let data = try JSONSerialization.data(withJSONObject: r)
                 let d = try Bus.decoder.decode(Moved.self, from: data).todos.first?.date
-                decided[t.id] = d.flatMap { Dates.iso.date(from: $0) }.map { PlanFormat.short.string(from: $0).uppercased() } ?? "SET"
+                decided[t.id] = d.map { Dates.day($0).uppercased() } ?? "SET"
             } catch { flash(error.localizedDescription) }
         }
     }
@@ -188,15 +188,6 @@ final class PlanModel: ObservableObject {
     }
 }
 
-enum PlanFormat {
-    static let short: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "EEE d MMM"
-        return f
-    }()
-
-    static func day(_ iso: String) -> String { Dates.iso.date(from: iso).map { short.string(from: $0) } ?? iso }
-}
 
 // MARK: Window and keys
 
@@ -269,14 +260,15 @@ final class PlanSession: NSObject, NSWindowDelegate {
         let m = PlanModel()
         m.onClose = { [weak self] in self?.close() }
         m.load(session)
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1060, height: 680),
+        let size = Layout.compact ? NSSize(width: 860, height: 580) : NSSize(width: 1060, height: 680)
+        let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                          backing: .buffered, defer: false)
         w.titleVisibility = .hidden
         w.titlebarAppearsTransparent = true
         w.isMovableByWindowBackground = true
         w.isReleasedWhenClosed = false
-        w.minSize = NSSize(width: 900, height: 560)
+        w.minSize = Layout.compact ? NSSize(width: 720, height: 480) : NSSize(width: 900, height: 560)
         w.contentView = NSHostingView(rootView: PlanView(model: m, letters: Store.shared.letters))
         w.delegate = self
         w.center()
@@ -407,7 +399,7 @@ struct PlanView: View {
         let left = model.undecided.count
         return HStack(spacing: 14) {
             Text("WOPR").font(.din(15)).tracking(3).foregroundStyle(Color(Theme.ink))
-            Text("Planning \(PlanFormat.day(model.date))")
+            Text("Planning \(Dates.day(model.date))")
                 .font(.din(10)).tracking(1.2).textCase(.uppercase).foregroundStyle(Color(Theme.dimLabel))
             Spacer()
             if let e = model.error { LCD { Text(e) }.frame(maxWidth: 360) }
@@ -676,7 +668,7 @@ struct PlanScreen: View {
         ScreenBox {
             VStack(spacing: 0) {
                 HeadBar(title: "Plan", lit: m.pane == .plan) {
-                    Text(PlanFormat.day(m.date)).font(.mono(11, .medium)).foregroundStyle(Color(Theme.screenDim))
+                    Text(Dates.day(m.date)).font(.mono(11, .medium)).foregroundStyle(Color(Theme.screenDim))
                     Spacer()
                     HStack(spacing: 3) {
                         ForEach(0..<6, id: \.self) { i in

@@ -80,13 +80,24 @@ enum Dates {
         f.dateFormat = "yyyy-MM-dd"
         return f
     }()
-    private static let human: DateFormatter = {
+    /// "Wed 25 Nov".
+    static let human: DateFormatter = {
         let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "EEE d MMM"
         return f
     }()
+    static let clock: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm"
+        return f
+    }()
 
-    static var today: String { ProcessInfo.processInfo.environment["WOPR_TODAY"] ?? iso.string(from: Date()) }
+    private static let pinned = ProcessInfo.processInfo.environment["WOPR_TODAY"]
+    static var today: String { pinned ?? iso.string(from: Date()) }
+
+    /// "Wed 25 Nov" for an ISO date, or the input if it doesn't parse.
+    static func day(_ s: String) -> String { iso.date(from: s).map(human.string) ?? s }
 
     static func heading(_ s: String) -> String {
         guard let d = iso.date(from: s), let t = iso.date(from: today) else { return s }
@@ -125,6 +136,7 @@ final class Store: ObservableObject {
             guard oldValue != current else { return }
             detailID = nil
             selection = []
+            lingering.removeAll()
             reload()
         }
     }
@@ -343,12 +355,11 @@ final class Store: ObservableObject {
         case .logbook:
             out.append(.head(title: "Logbook", sub: "\(list.count)", done: 0, total: 0))
             var last: String?
-            let clock = DateFormatter(); clock.dateFormat = "HH:mm"
             for t in list {
                 let when = t.completedAt.map { Date(timeIntervalSince1970: Double($0) / 1000) }
                 let day = when.map { Dates.iso.string(from: $0) } ?? ""
                 if day != last { out.append(.header(title: day.isEmpty ? "Earlier" : Dates.heading(day), right: nil)); last = day }
-                add(t, time: when.map { clock.string(from: $0) })
+                add(t, time: when.map(Dates.clock.string))
             }
         case .untagged:
             out.append(.head(title: "Untagged", sub: "\(list.count)", done: 0, total: 0))
@@ -361,6 +372,9 @@ final class Store: ObservableObject {
         if current != .today && current != .notes && list.isEmpty {
             out.append(.message("Nothing here", current == .inbox ? "New captures land here." : nil))
         }
+
+        // A card whose todo or note has left the list closes, so it can't pop open when it returns.
+        if let d = detailID, d != Self.draftID, !out.contains(where: { $0.selectableID == d }) { detailID = nil }
         rows = out
     }
 
@@ -378,6 +392,10 @@ final class Store: ObservableObject {
     }
 
     /// ⌘K. Completes open todos, or reopens a selection that is all done or deleted.
+    func toNote() {
+        for t in selectedTodos { send("todo.to_note", ["id": t.id]) }
+    }
+
     func complete() {
         let sel = selectedTodos
         guard !sel.isEmpty else { return }

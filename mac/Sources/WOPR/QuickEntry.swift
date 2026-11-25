@@ -114,6 +114,8 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
 
     /// Return and ⌘↩ wait for a pasted URL's title. Click-away doesn't, since the panel is no longer key.
     private func save(waitForFetch: Bool) {
+        // A save that waits for a page title is already under way. Saving again would add the todo twice.
+        guard !busy else { return }
         let title = titleView.string.trimmingCharacters(in: .whitespacesAndNewlines)
         let notes = notesView.string.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !(title.isEmpty && notes.isEmpty) else { return hide() }
@@ -249,23 +251,9 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
         }
     }
 
-    private static let isoDate: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        return f
-    }()
-
-    private static let shortDate: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "EEE d MMM"
-        return f
-    }()
-
     private func setReadout(_ p: ParseResult?) {
         var parts: [String] = []
-        if let d = p?.date, let date = Self.isoDate.date(from: d) { parts.append(Self.shortDate.string(from: date)) }
+        if let d = p?.date { parts.append(Dates.day(d)) }
         parts += p?.tags ?? []
         if let r = p?.repeat { parts.append(r.text) }
         if p?.url != nil { parts.append("LINK") }
@@ -379,112 +367,3 @@ private final class LCDView: NSView {
         (text as NSString).draw(in: NSRect(x: 9, y: (bounds.height - h) / 2, width: bounds.width - 18, height: h), withAttributes: attrs)
     }
 }
-
-// MARK: Debug harness
-
-#if DEBUG
-
-/// Opens one component on its own. Run with `WOPR_DEMO=quickentry` or `WOPR_DEMO=notes`.
-/// Extra env: `WOPR_APPEARANCE=dark|light`, `WOPR_DEMO_TYPE=<text typed into quick entry>`, `WOPR_DEMO_NOTES=<text>`.
-@MainActor
-enum Demo {
-    static var requested: String? { ProcessInfo.processInfo.environment["WOPR_DEMO"] }
-
-    private static let sample = """
-    # Marco and the IMSAI token
-
-    Marco asked whether the token can be rotated **without downtime**. *Short answer is yes*, if the new one is added first.
-
-    - Issue it from imsai.example.net/admin/tokens
-    - Send it to marco@example.com over `Signal`, never email
-    - Revoke the old one after he confirms
-
-    > Rotate, then revoke. Never the other way round.
-
-    ## Contacts
-    Call +1 415 555 0134 or read [the runbook](https://example.com/runbook). Spelling: teh 🦊 quick brown fox 🦊 ok
-    """
-
-    /// Call early in `main`. Returns true when a demo took over and the caller should stop.
-    static func runIfRequested() -> Bool {
-        guard let kind = requested else { return false }
-        setlinebuf(stdout)
-        let env = ProcessInfo.processInfo.environment
-        let app = NSApplication.shared
-        // WOPR_DEMO_REGULAR=1 gives quick entry the activation policy and a main window like the real app.
-        app.setActivationPolicy(kind == "quickentry" && env["WOPR_DEMO_REGULAR"] == nil ? .accessory : .regular)
-        switch env["WOPR_APPEARANCE"] {
-        case "dark": app.appearance = NSAppearance(named: .darkAqua)
-        case "light": app.appearance = NSAppearance(named: .aqua)
-        default: break
-        }
-        switch kind {
-        case "quickentry": quickEntry(env)
-        case "notes": notes()
-        case "host": host()
-        default: return false
-        }
-        app.run()
-        return true
-    }
-
-    private static func quickEntry(_ env: [String: String]) {
-        if env["WOPR_DEMO_REGULAR"] != nil {
-            let w = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 500, height: 300), styleMask: [.titled, .closable], backing: .buffered, defer: false)
-            w.title = "WOPR main window"
-            w.makeKeyAndOrderFront(nil)
-            demoWindows.append(w)
-        }
-        QuickEntry.shared.install()
-        let delay = Double(env["WOPR_DEMO_DELAY"] ?? "") ?? 0.5
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-            QuickEntry.shared.show()
-            let panel = NSApp.windows.first { $0 is NSPanel }
-            print("panel window id \(panel?.windowNumber ?? -1), key \(panel?.isKeyWindow ?? false), responder \(String(describing: panel?.firstResponder.map { type(of: $0) }))")
-            if let typed = env["WOPR_DEMO_TYPE"], let tv = panel?.firstResponder as? NSTextView {
-                var t = 0.0
-                for ch in typed {
-                    t += 0.03
-                    DispatchQueue.main.asyncAfter(deadline: .now() + t) { tv.insertText(String(ch), replacementRange: tv.selectedRange()) }
-                }
-            }
-            if let notes = env["WOPR_DEMO_NOTES"], let tv = (panel?.contentView?.subviews.first?.subviews.last as? NSTextView) {
-                tv.string = notes
-                tv.didChangeText()
-            }
-        }
-    }
-
-    private static func notes() {
-        struct Host: View {
-            @State var text = Demo.sample
-            var body: some View {
-                NotesEditor(text: $text).padding(20).frame(width: 560).background(Color(Theme.screen))
-            }
-        }
-        let window = NSWindow(contentViewController: NSHostingController(rootView: Host()))
-        window.title = "Notes demo"
-        window.setContentSize(NSSize(width: 560, height: 420))
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-        print("window id \(window.windowNumber)")
-        demoWindows.append(window)
-    }
-
-    /// A plain window that goes full screen, standing in for another app.
-    private static func host() {
-        let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 900, height: 600),
-                              styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-        window.title = "Fake full-screen app"
-        window.contentView = NSHostingView(rootView: Color.blue.opacity(0.3).overlay(Text("OTHER APP").font(.largeTitle)))
-        window.collectionBehavior = [.fullScreenPrimary]
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-        window.toggleFullScreen(nil)
-        demoWindows.append(window)
-    }
-
-    private static var demoWindows: [NSWindow] = []
-}
-
-#endif
