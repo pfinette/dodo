@@ -420,8 +420,16 @@ final class Store: ObservableObject {
     func complete() {
         let sel = selectedTodos
         guard !sel.isEmpty else { return }
+
+        // The card closes on its todo, wherever focus was. A plan item stays in the list once done,
+        // so an open card would hide that anything happened.
+        if let d = detailID, sel.contains(where: { $0.id == d }) { detailID = nil }
         let open = sel.filter { $0.state == "open" }
-        if open.isEmpty { send("todo.reopen", ["ids": sel.map(\.id)]); return }
+        if open.isEmpty {
+            rebuild()
+            send("todo.reopen", ["ids": sel.map(\.id)])
+            return
+        }
         for t in open { lingering[t.id] = (t, todos.firstIndex { $0.id == t.id } ?? 0) }
         rebuild()
         send("todo.complete", ["ids": open.map(\.id)])

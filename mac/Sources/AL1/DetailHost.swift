@@ -144,6 +144,9 @@ struct DetailHost: View {
             Button(action: completeAndClose) {
                 Circle().strokeBorder(Color(Theme.segLit), lineWidth: 1.5).frame(width: 15, height: 15)
                     .overlay { if todo.isDone { Text("✓").font(.system(size: 9, weight: .semibold)).foregroundStyle(Color(Theme.screenDim)) } }
+
+                    // A plain button takes clicks only on drawn pixels, and the ring is hollow.
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
             .padding(.leading, 6)
