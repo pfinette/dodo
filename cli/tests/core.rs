@@ -159,6 +159,8 @@ fn plans_rank_and_candidates_follow_3_83() {
     let b = t.ok("todo.add", json!({ "text": "Ship it", "date": "2026-11-25" }))["id"].as_str().unwrap().to_string();
     let c = t.ok("todo.add", json!({ "text": "Overdue", "date": "2026-11-01" }))["id"].as_str().unwrap().to_string();
     let d = t.add("In the inbox");
+    let filed = t.add("Filed away #work");
+    let later = t.add("Filed later #work");
     t.ok("plan.set", json!({ "ids": [a, c], "date": "today" }));
     let today = t.ok("view", json!({ "name": "today" }));
     assert_eq!(today["plan"][0]["todo"]["id"], json!(a));
@@ -180,6 +182,7 @@ fn plans_rank_and_candidates_follow_3_83() {
             ("dated".to_string(), vec![b.clone()]),
             ("overdue".to_string(), vec![]),
             ("inbox".to_string(), vec![d.clone()]),
+            ("rest".to_string(), vec![later.clone(), filed.clone()]),
         ]
     );
     let plan = t.ok("plan.set", json!({ "ids": [b, a] }));

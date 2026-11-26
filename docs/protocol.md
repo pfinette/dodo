@@ -137,7 +137,7 @@ PlanItem is `{"rank":1, "todo":Todo}`.
 | `plan.candidates` | `date?` (default tomorrow) | `{"date":…, "groups":[{"key":"carried","todos":[Todo]}, …]}` |
 | `plan.set` | `date?` (default tomorrow), `ids` (ranked) | the plan, as `plan.show` returns it |
 
-- Candidate groups come in the order of SPEC 3.83: `carried`, `dated`, `overdue`, `inbox`. A todo appears in the first group that holds it.
+- Candidate groups come in the order of SPEC 3.83: `carried`, `dated`, `overdue`, `inbox`, `rest`. A todo appears in the first group that holds it, so `rest` holds every open todo the others don't, undated newest first, then dated by date.
 - `carried` holds the open items of the latest earlier plan. `dated` holds todos dated on the plan's date. `overdue` holds todos dated before the plan's date.
 - An AI proposes a plan by calling `plan.set` as `claude`. The planning session opens pre-filled with it, and Pascal's commit replaces it.
 

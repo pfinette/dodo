@@ -116,7 +116,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 
 - 3.81 Planning is for tomorrow by default. A TODAY | TOMORROW switch in the planning window plans today instead.
 - 3.82 Planning for tomorrow opens at a set time, or on demand. The time is the `planTime` default ("HH:mm", default 20:00). AL 1 opens it once a day if it is running and tomorrow has no plan, and does not reopen it after Pascal cancels.
-- 3.83 Candidates are listed in this order: unfinished plan items from today, todos dated tomorrow, overdue todos, Inbox, then search across everything.
+- 3.83 Candidates are listed in this order: unfinished plan items from today, todos dated tomorrow, overdue todos, Inbox, then every other open todo, then search across everything.
 - 3.84 Pascal picks and drags to rank. The cap is a soft 6. A seventh pick works but shows a warning.
 - 3.85 Picking a todo for the plan leaves its date unchanged.
 - 3.86 Today shows the plan numbered and prominent, with the next unfinished item highlighted. Other todos for today sit below.
