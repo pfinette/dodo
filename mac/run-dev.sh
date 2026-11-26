@@ -1,21 +1,21 @@
 #!/bin/zsh
 # Builds the core, seeds a scratch database with invented todos and runs the app against it.
-# Never touches ~/.config/al1. Pass --keep to reuse the existing scratch database.
+# Never touches ~/.config/doit. Pass --keep to reuse the existing scratch database.
 set -e
 ROOT=${0:A:h:h}
-export AL1_BIN=${AL1_BIN:-$ROOT/target/debug/al1}
-export AL1_DB=$ROOT/scratch/dev.db
-export AL1_TODAY=${AL1_TODAY:-2026-11-24}
+export DOIT_BIN=${DOIT_BIN:-$ROOT/target/debug/doit}
+export DOIT_DB=$ROOT/scratch/dev.db
+export DOIT_TODAY=${DOIT_TODAY:-2026-11-24}
 
 [[ -n $SKIP_CARGO ]] || (cd $ROOT && cargo build)
 
 if [[ $1 != --keep ]]; then
   mkdir -p $ROOT/scratch
-  rm -f $AL1_DB $AL1_DB-wal $AL1_DB-shm
+  rm -f $DOIT_DB $DOIT_DB-wal $DOIT_DB-shm
   python3 -I - <<'PY'
 import json, os, subprocess
 
-p = subprocess.Popen([os.environ["AL1_BIN"], "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+p = subprocess.Popen([os.environ["DOIT_BIN"], "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 n = 0
 
 def call(cmd, **args):
@@ -37,7 +37,7 @@ for name, letter, pinned in [("work", "w", True), ("personal", "p", False), ("co
 def add(title, date=None, tags=()):
     return call("todo.add", text=title, date=date, tags=list(tags), parse=False)["id"]
 
-# Invented data. Dates are relative to AL1_TODAY.
+# Invented data. Dates are relative to DOIT_TODAY.
 c1 = add("Send Dana the harbor contract", "2026-11-24", ["work"])
 c2 = add("Reboot the office router", "2026-11-24")
 c3 = add("Draft the newsletter intro", "2026-11-24", ["work"])

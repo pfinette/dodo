@@ -1,5 +1,5 @@
-use al1::dates::Date;
-use al1::repeat::{describe, first_on_or_after, next, validate, Mode};
+use doit::dates::Date;
+use doit::repeat::{describe, first_on_or_after, next, validate, Mode};
 
 fn d(s: &str) -> Date {
     Date::parse_iso(s).unwrap()

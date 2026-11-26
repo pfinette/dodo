@@ -2,17 +2,17 @@
 
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU64, Ordering};
-use al1::cmd::{dispatch, Ctx};
+use doit::cmd::{dispatch, Ctx};
 
 static N: AtomicU64 = AtomicU64::new(0);
 
 #[test]
 fn imports_todos_notes_and_logbook() {
-    std::env::set_var("AL1_TODAY", "2026-11-24");
-    std::env::set_var("AL1_NO_FETCH", "1");
-    let dir = std::env::temp_dir().join(format!("al1-things-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
+    std::env::set_var("DOIT_TODAY", "2026-11-24");
+    std::env::set_var("DOIT_NO_FETCH", "1");
+    let dir = std::env::temp_dir().join(format!("doit-things-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
     let _ = std::fs::remove_dir_all(&dir);
-    let mut c = al1::db::open(&dir.join("al1.db")).unwrap();
+    let mut c = doit::db::open(&dir.join("doit.db")).unwrap();
     let fixture = json!({
         "todos": [
             {"title": "Call plumber tomorrow #x", "notes": "ask about the pipe", "list": "upcoming", "area": "Work", "tags": ["Home Office"], "when": "2026-12-01", "created": "2026-10-01T10:00:00.000Z", "kind": "todo"},

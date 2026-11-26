@@ -1,6 +1,6 @@
-use al1::dates::Date;
-use al1::parse::{parse, parse_date, parse_repeat, Span};
-use al1::repeat::Mode;
+use doit::dates::Date;
+use doit::parse::{parse, parse_date, parse_repeat, Span};
+use doit::repeat::Mode;
 
 fn d(s: &str) -> Date {
     Date::parse_iso(s).unwrap()

@@ -92,7 +92,7 @@ enum Dates {
         return f
     }()
 
-    private static let pinned = ProcessInfo.processInfo.environment["AL1_TODAY"]
+    private static let pinned = ProcessInfo.processInfo.environment["DOIT_TODAY"]
     static var today: String { pinned ?? iso.string(from: Date()) }
 
     /// "Wed 25 Nov 2027" for a date in another year.
@@ -289,7 +289,7 @@ final class Store: ObservableObject {
 
     private var pulling = false
 
-    /// Runs `al1 capture pull` as its own process, so a slow Storage Box never stalls `serve`.
+    /// Runs `doit capture pull` as its own process, so a slow Storage Box never stalls `serve`.
     /// Imports reach the views through serve's change event. Switching back to the app pulls at most
     /// once a minute.
     func pull() {

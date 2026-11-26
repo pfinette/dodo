@@ -6,7 +6,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use al1::cmd::{dispatch, Ctx};
+use doit::cmd::{dispatch, Ctx};
 
 static N: AtomicU64 = AtomicU64::new(0);
 
@@ -76,12 +76,12 @@ struct T {
 
 impl T {
     fn new() -> T {
-        std::env::set_var("AL1_TODAY", "2026-11-24");
-        std::env::set_var("AL1_NO_FETCH", "1");
-        std::env::set_var("AL1_CAPTURE_PASSWORD", "p\"w\\d s3cret");
-        let dir = std::env::temp_dir().join(format!("al1-cap-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
+        std::env::set_var("DOIT_TODAY", "2026-11-24");
+        std::env::set_var("DOIT_NO_FETCH", "1");
+        std::env::set_var("DOIT_CAPTURE_PASSWORD", "p\"w\\d s3cret");
+        let dir = std::env::temp_dir().join(format!("doit-cap-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
         let _ = std::fs::remove_dir_all(&dir);
-        let mut t = T { conn: al1::db::open(&dir.join("al1.db")).unwrap(), dav: Arc::default() };
+        let mut t = T { conn: doit::db::open(&dir.join("doit.db")).unwrap(), dav: Arc::default() };
         let url = serve(t.dav.clone());
         t.run("capture.config", json!({ "url": url, "user": "phone" })).unwrap();
         t

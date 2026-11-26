@@ -207,15 +207,15 @@ final class PlanSession: NSObject, NSWindowDelegate {
     private var model: PlanModel?
     private var monitor: Any?
 
-    /// Wires the PLAN button and ⌘⇧I. `AL1_OPEN=plan` opens it at launch, for screenshots, and
-    /// `AL1_PLAN=today` makes it plan today.
+    /// Wires the PLAN button and ⌘⇧I. `DOIT_OPEN=plan` opens it at launch, for screenshots, and
+    /// `DOIT_PLAN=today` makes it plan today.
     func install() {
         Store.shared.onPlan = { [weak self] in self?.show() }
         startPromptTimer()
-        if ProcessInfo.processInfo.environment["AL1_OPEN"] == "plan" {
+        if ProcessInfo.processInfo.environment["DOIT_OPEN"] == "plan" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                self.show(today: ProcessInfo.processInfo.environment["AL1_PLAN"] == "today")
-                NSLog("AL 1 plan window id \(self.window?.windowNumber ?? -1)")
+                self.show(today: ProcessInfo.processInfo.environment["DOIT_PLAN"] == "today")
+                NSLog("do plan window id \(self.window?.windowNumber ?? -1)")
             }
         }
     }
@@ -413,7 +413,7 @@ struct PlanView: View {
         let n = model.picked.count
         let left = model.undecided.count
         return HStack(spacing: 14) {
-            Text("AL 1").font(.din(15)).tracking(3).foregroundStyle(Color(Theme.ink))
+            Text("DO").font(.din(15)).tracking(3).foregroundStyle(Color(Theme.ink))
             Text("Planning \(Dates.day(model.date))")
                 .font(.din(10)).tracking(1.2).textCase(.uppercase).foregroundStyle(Color(Theme.dimLabel))
             Spacer()

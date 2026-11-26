@@ -4,14 +4,14 @@ use std::process::Command;
 
 const TITLE_MAX: usize = 300;
 
-/// The page's `<title>`, or None when the page can't be fetched. `$AL1_NO_FETCH` skips the network.
+/// The page's `<title>`, or None when the page can't be fetched. `$DOIT_NO_FETCH` skips the network.
 pub fn title(url: &str) -> Option<String> {
-    if std::env::var_os("AL1_NO_FETCH").is_some() {
+    if std::env::var_os("DOIT_NO_FETCH").is_some() {
         return None;
     }
     let out = Command::new("/usr/bin/curl")
         .args(["-sgL", "--max-time", "4", "--max-filesize", "2000000", "--proto", "=http,https", "--proto-redir", "=http,https"])
-        .args(["-A", "Mozilla/5.0 (Macintosh) AL1", "--", url])
+        .args(["-A", "Mozilla/5.0 (Macintosh) doit", "--", url])
         .output()
         .ok()?;
     extract(&String::from_utf8_lossy(&out.stdout))

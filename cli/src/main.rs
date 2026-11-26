@@ -1,47 +1,47 @@
-// al1: the CLI. Each subcommand builds a protocol request (docs/protocol.md) and calls `cmd::dispatch`,
-// the same function `al1 serve` calls for the app.
+// doit: the CLI. Each subcommand builds a protocol request (docs/protocol.md) and calls `cmd::dispatch`,
+// the same function `doit serve` calls for the app.
 
 use serde_json::{json, Map, Value};
 use std::process::exit;
-use al1::cmd::{dispatch, Ctx};
-use al1::db;
+use doit::cmd::{dispatch, Ctx};
+use doit::db;
 
-const HELP: &str = "al1 — Pascal's todos
+const HELP: &str = "doit — Pascal's todos
 
-  al1 [VIEW]                       list a view: today (default), inbox, scheduled, anytime,
+  doit [VIEW]                       list a view: today (default), inbox, scheduled, anytime,
                                    untagged, logbook, trash, tag:NAME
       --tag T --by ACTOR --q TEXT --limit N
-  al1 add TEXT [--notes N] [--date D] [--tag T]... [--repeat R] [--raw]
-  al1 show ID
-  al1 edit ID [--title T] [--notes N] [--date D|none] [--all]
-  al1 done|reopen|rm ID...
-  al1 date ID... WHEN             WHEN: tomorrow, fri, next week, in 3w, dec 3, none
-  al1 tag ID... +NAME -NAME ~NAME [--all]    add, remove, toggle
-  al1 repeat ID RULE|none          RULE: \"every 2 weeks\", \"every mon after done\"
-  al1 to-note ID...
-  al1 search TEXT
-  al1 counts
-  al1 plan [--date D]              show a day's plan
-  al1 plan set ID... [--date D]    plan a day, default tomorrow
-  al1 plan candidates [--date D]
-  al1 tags                         list tags
-  al1 tags add|edit|rm NAME [--letter L|none] [--pin|--unpin] [--rename N] [--sort N]
-  al1 tags merge NAME INTO         move NAME's todos and notes to INTO, then delete NAME
-  al1 note [list] [--archived] [--q TEXT]
-  al1 note add BODY [--title T] [--tag T]...
-  al1 note edit ID [--title T] [--body B] [--pin|--unpin] [--archive|--unarchive]
-  al1 note rm ID...
-  al1 note todo ID
-  al1 log [--limit N] [--by ACTOR]
-  al1 undo [BATCH] [--force]
-  al1 capture pull | capture config URL USER
-  al1 export [--md]
-  al1 import things FILE
-  al1 parse TEXT
-  al1 raw CMD [JSON]               send any protocol command
-  al1 serve                        JSON lines on stdin/stdout, for the app
+  doit add TEXT [--notes N] [--date D] [--tag T]... [--repeat R] [--raw]
+  doit show ID
+  doit edit ID [--title T] [--notes N] [--date D|none] [--all]
+  doit done|reopen|rm ID...
+  doit date ID... WHEN             WHEN: tomorrow, fri, next week, in 3w, dec 3, none
+  doit tag ID... +NAME -NAME ~NAME [--all]    add, remove, toggle
+  doit repeat ID RULE|none          RULE: \"every 2 weeks\", \"every mon after done\"
+  doit to-note ID...
+  doit search TEXT
+  doit counts
+  doit plan [--date D]              show a day's plan
+  doit plan set ID... [--date D]    plan a day, default tomorrow
+  doit plan candidates [--date D]
+  doit tags                         list tags
+  doit tags add|edit|rm NAME [--letter L|none] [--pin|--unpin] [--rename N] [--sort N]
+  doit tags merge NAME INTO         move NAME's todos and notes to INTO, then delete NAME
+  doit note [list] [--archived] [--q TEXT]
+  doit note add BODY [--title T] [--tag T]...
+  doit note edit ID [--title T] [--body B] [--pin|--unpin] [--archive|--unarchive]
+  doit note rm ID...
+  doit note todo ID
+  doit log [--limit N] [--by ACTOR]
+  doit undo [BATCH] [--force]
+  doit capture pull | capture config URL USER
+  doit export [--md]
+  doit import things FILE
+  doit parse TEXT
+  doit raw CMD [JSON]               send any protocol command
+  doit serve                        JSON lines on stdin/stdout, for the app
 
-Global: --json  --dry-run  --actor A   ($AL1_DB, $AL1_ACTOR, $AL1_TODAY)";
+Global: --json  --dry-run  --actor A   ($DOIT_DB, $DOIT_ACTOR, $DOIT_TODAY)";
 
 const BOOL_FLAGS: &[&str] = &[
     "--json", "--dry-run", "--all", "--raw", "--archived", "--pin", "--unpin", "--force", "--md",
@@ -108,7 +108,7 @@ fn main() {
     match run(argv) {
         Ok(()) => {}
         Err(e) => {
-            eprintln!("al1: {e}");
+            eprintln!("doit: {e}");
             exit(1);
         }
     }
@@ -123,14 +123,14 @@ fn run(argv: Vec<String>) -> Result<(), String> {
     let actor = cli
         .get("--actor")
         .map(String::from)
-        .or_else(|| std::env::var("AL1_ACTOR").ok())
+        .or_else(|| std::env::var("DOIT_ACTOR").ok())
         .unwrap_or_else(|| {
             if std::env::var("CLAUDECODE").as_deref() == Ok("1") { "claude".into() } else { "cli".into() }
         });
     let path = db::default_path();
     if cli.pos.first().map(String::as_str) == Some("serve") {
         let actor = cli.get("--actor").unwrap_or("pascal");
-        return al1::serve::run(&path, actor).map_err(|e| e.0);
+        return doit::serve::run(&path, actor).map_err(|e| e.0);
     }
     let (cmd, mut args) = request(&cli)?;
     if cli.has("--dry-run") {
@@ -186,7 +186,7 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
             let rest = cli.pos.get(1..).unwrap_or(&[]);
             let n = rest.iter().take_while(|p| is_id(p)).count();
             if n == 0 || n == rest.len() {
-                return Err("usage: al1 date ID... WHEN".into());
+                return Err("usage: doit date ID... WHEN".into());
             }
             let when = rest[n..].join(" ");
             args["ids"] = json!(rest[..n]);
@@ -233,7 +233,7 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
         "export" => { args["format"] = json!(if cli.has("--md") { "md" } else { "json" }); "export" }
         "import" => {
             if cli.arg(1, "source")? != "things" {
-                return Err("usage: al1 import things FILE".into());
+                return Err("usage: doit import things FILE".into());
             }
             args["path"] = json!(cli.arg(2, "file")?);
             "import.things"

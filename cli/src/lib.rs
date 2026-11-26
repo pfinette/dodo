@@ -1,4 +1,4 @@
-// AL 1 core. Every rule, query and write lives here. The CLI and `al1 serve` are thin shells over `cmd::dispatch`.
+// do core. Every rule, query and write lives here. The CLI and `doit serve` are thin shells over `cmd::dispatch`.
 
 pub mod capture;
 pub mod cmd;

@@ -38,6 +38,7 @@
 | D32 | 2026-11-26 | `email` and `call` merge into one tag, `contact`, letter C. `tag.merge` does the merge | Both mean "reach a person". One tag, one letter |
 | D33 | 2026-11-26 | One layout: the flat window, all screen, graphite in dark mode. The Classic faceplate is gone (Q26) | Pascal uses only the compact layout |
 | D34 | 2026-11-26 | The daily upkeep drops change-log batches older than 90 days. They can no longer be undone | Old row images kept purged todos alive and grew the file without end. Nobody undoes a three-month-old batch |
+| D35 | 2026-11-26 | The app is do, the CLI `doit`, the Swift target `DoApp`. Data lives in `~/.config/doit/doit.db`, env vars start `DOIT_`, and the bundle ID is `local.do`. The Keychain item and Storage Box folder keep the name `al1-capture`. Supersedes D29's names | Pascal wanted the plainest name. `do` is a reserved word in zsh, bash and Swift, so the CLI and the Swift target need other names. `al1-capture` lives off this Mac, on the phone and the Storage Box |
 
 ## Open
 

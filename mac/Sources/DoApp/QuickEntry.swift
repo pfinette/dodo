@@ -66,7 +66,7 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
         }, 1, &spec, nil, nil)
         let id = EventHotKeyID(signature: OSType(0x574F5052), id: 1)
         let status = RegisterEventHotKey(UInt32(kVK_Space), UInt32(controlKey), id, GetApplicationEventTarget(), 0, &hotKey)
-        if status != noErr { NSLog("AL 1: ⌃Space registration failed (\(status))") }
+        if status != noErr { NSLog("do: ⌃Space registration failed (\(status))") }
     }
 
     func toggle() {

@@ -1,6 +1,6 @@
 import Foundation
 
-// Runs `al1 serve` as a child process and speaks docs/protocol.md over its stdin and stdout.
+// Runs `doit serve` as a child process and speaks docs/protocol.md over its stdin and stdout.
 
 extension Notification.Name {
     /// Another process wrote to the database, or this app's own write finished.
@@ -124,7 +124,7 @@ final class Bus: ObservableObject {
             // A restarted core may have missed changes, so every view refetches.
             NotificationCenter.default.post(name: .coreChanged, object: nil)
         } catch {
-            NSLog("AL 1: can't start core at \(p.executableURL?.path ?? "?"): \(error)")
+            NSLog("do: can't start core at \(p.executableURL?.path ?? "?"): \(error)")
             scheduleRestart()
         }
     }
@@ -172,14 +172,14 @@ final class Bus: ObservableObject {
         }
     }
 
-    /// `$AL1_BIN`, then the copy inside the app bundle, then `~/.local/bin/al1`.
+    /// `$DOIT_BIN`, then the copy inside the app bundle, then `~/.local/bin/doit`.
     static func binary() -> URL {
-        if let env = ProcessInfo.processInfo.environment["AL1_BIN"] {
+        if let env = ProcessInfo.processInfo.environment["DOIT_BIN"] {
             return URL(fileURLWithPath: env)
         }
-        if let bundled = Bundle.main.url(forResource: "al1", withExtension: nil) {
+        if let bundled = Bundle.main.url(forResource: "doit", withExtension: nil) {
             return bundled
         }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin/al1")
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin/doit")
     }
 }

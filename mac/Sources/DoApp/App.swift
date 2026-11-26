@@ -6,13 +6,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
-        // Dev aid: AL1_APPEARANCE=dark|light pins the appearance, for screenshots.
-        switch ProcessInfo.processInfo.environment["AL1_APPEARANCE"] {
+        // Dev aid: DOIT_APPEARANCE=dark|light pins the appearance, for screenshots.
+        switch ProcessInfo.processInfo.environment["DOIT_APPEARANCE"] {
         case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
         case "light": NSApp.appearance = NSAppearance(named: .aqua)
         default: break
         }
-        // `swift run` has no bundle, so the Dock would show the generic icon. The installed app uses AL 1.icns.
+        // `swift run` has no bundle, so the Dock would show the generic icon. The installed app uses do.icns.
         if Bundle.main.bundleIdentifier == nil {
             let png = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../assets/icon.png")
             NSApp.applicationIconImage = NSImage(contentsOf: png.standardized)
@@ -48,14 +48,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct AL1App: App {
+struct DoMain: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     /// A write to a core that just exited would otherwise kill the app. Bus catches the error instead.
     init() { signal(SIGPIPE, SIG_IGN) }
 
     var body: some Scene {
-        Window("AL 1", id: "main") { MainWindow() }
+        Window("do", id: "main") { MainWindow() }
             .windowStyle(.hiddenTitleBar)
             .defaultSize(width: 760, height: 560)
             .commands {

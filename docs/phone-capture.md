@@ -1,6 +1,6 @@
 # Phone capture setup
 
-One-time setup for SPEC 3.2. The phone PUTs one text file per capture into a Storage Box folder over WebDAV. AL 1 pulls the folder every 5 minutes and when it becomes active, imports each file into the Inbox, and deletes it.
+One-time setup for SPEC 3.2. The phone PUTs one text file per capture into a Storage Box folder over WebDAV. The app pulls the folder every 5 minutes and when it becomes active, imports each file into the Inbox, and deletes it.
 
 ## 1. Storage Box sub-account
 
@@ -18,28 +18,28 @@ Store the password in the Keychain. The command prompts for it, so it never land
 security add-generic-password -s al1-capture -a uXXXXXX-subN -w
 ```
 
-Tell AL 1 where to look:
+Tell the app where to look:
 
 ```bash
-al1 capture config https://uXXXXXX-subN.your-storagebox.de/ uXXXXXX-subN
+doit capture config https://uXXXXXX-subN.your-storagebox.de/ uXXXXXX-subN
 ```
 
 Check it:
 
 ```bash
-al1 capture pull
+doit capture pull
 ```
 
 ## 3. The iOS Shortcut
 
-Create a Shortcut named "AL 1" with these actions:
+Create a Shortcut named "Do it" with these actions. Siri needs two words to recognize it:
 
 | # | Action | Setting |
 |---|---|---|
 | 1 | If | Shortcut Input has any value |
 | 2 | Set Variable | `Text` to Shortcut Input |
 | 3 | Otherwise | |
-| 4 | Ask for Input | Text, prompt "AL 1" |
+| 4 | Ask for Input | Text, prompt "Do it" |
 | 5 | Set Variable | `Text` to Provided Input |
 | 6 | End If | |
 | 7 | Copy to Clipboard | `Text`. A failed upload leaves the capture here (3.28) |
@@ -56,13 +56,13 @@ Action 10:
 
 The Shortcut holds the sub-account's password in that header. That's why the sub-account sees only its own folder.
 
-The file name carries the capture time with its offset, such as `2026-11-24T08:31:05-08:00-417.txt`. AL 1 uses it as the todo's creation time, so ages count from the capture.
+The file name carries the capture time with its offset, such as `2026-11-24T08:31:05-08:00-417.txt`. The app uses it as the todo's creation time, so ages count from the capture.
 
 Entry points (3.23):
 
-- **Action Button.** Settings → Action Button → Shortcut → AL 1.
+- **Action Button.** Settings → Action Button → Shortcut → Do it.
 - **Widget.** Add a Shortcuts widget to the home or lock screen.
 - **Share sheet.** In the Shortcut's details, turn on Show in Share Sheet and accept Text and URLs. A shared link arrives as a `#read` todo with the page's title.
-- **Siri.** "Hey Siri, AL 1".
+- **Siri.** "Hey Siri, do it".
 
 Inline syntax works as on the Mac: `#buy milk`, `call Becky fri`.

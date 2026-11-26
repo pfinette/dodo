@@ -1,4 +1,4 @@
-// Every command in docs/protocol.md. The CLI and `al1 serve` both call `dispatch`, so they can't drift.
+// Every command in docs/protocol.md. The CLI and `doit serve` both call `dispatch`, so they can't drift.
 
 use crate::dates::Date;
 use crate::db::{self, err, Error, Res};

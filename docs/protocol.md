@@ -1,10 +1,10 @@
-# AL 1 core protocol
+# do core protocol
 
-The contract between the Rust core (`cli/`) and its two clients, the `al1` CLI and AL 1.app. The app speaks it through `al1 serve`. The CLI builds the same requests from argv.
+The contract between the Rust core (`cli/`) and its two clients, the `doit` CLI and do.app. The app speaks it through `doit serve`. The CLI builds the same requests from argv.
 
 ## Transport
 
-- `al1 serve` reads one JSON request per line on stdin and writes one JSON line per response on stdout.
+- `doit serve` reads one JSON request per line on stdin and writes one JSON line per response on stdout.
 - Request: `{"id":7,"cmd":"todo.complete","args":{"id":"k3f9qa"}}`
 - Success: `{"id":7,"ok":<result>}`
 - Failure: `{"id":7,"err":"no todo k3f9qa"}`
@@ -18,8 +18,8 @@ The contract between the Rust core (`cli/`) and its two clients, the `al1` CLI a
 
 - Ids are 6 lowercase Crockford base32 characters (`k3f9qa`).
 - Dates are civil `YYYY-MM-DD` strings. Timestamps are Unix milliseconds.
-- "Today" is the local date. `$AL1_TODAY=YYYY-MM-DD` overrides it for tests and screenshots.
-- `$AL1_DB` overrides the database path.
+- "Today" is the local date. `$DOIT_TODAY=YYYY-MM-DD` overrides it for tests and screenshots.
+- `$DOIT_DB` overrides the database path.
 - A date argument takes either `YYYY-MM-DD` or a phrase the parser knows (`tomorrow`, `fri`, `next week`, `in 3w`, `dec 3`). `null` clears it.
 - Commands that act on todos take `"ids":[...]`. A single `"id"` also works.
 - Every write returns `"batch"`, the change-log batch number, so a client can undo it.

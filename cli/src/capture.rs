@@ -13,7 +13,7 @@ use std::process::{Command, Stdio};
 /// Imports every capture file on the WebDAV folder as an Inbox todo, then deletes the files.
 pub fn pull(conn: &mut Connection, dry_run: bool) -> Res<Value> {
     let (Some(url), Some(user)) = (meta_get(conn, "capture_url")?, meta_get(conn, "capture_user")?) else {
-        return err("capture isn't configured. Run: al1 capture config URL USER");
+        return err("capture isn't configured. Run: doit capture config URL USER");
     };
     let auth = format!("{user}:{}", password()?);
     let base = if url.ends_with('/') { url } else { format!("{url}/") };
@@ -110,9 +110,9 @@ fn clip(s: &str, max: usize) -> String {
     }
 }
 
-/// The Keychain password. `$AL1_CAPTURE_PASSWORD`, when set, replaces the Keychain lookup (tests only).
+/// The Keychain password. `$DOIT_CAPTURE_PASSWORD`, when set, replaces the Keychain lookup (tests only).
 fn password() -> Res<String> {
-    if let Ok(p) = std::env::var("AL1_CAPTURE_PASSWORD") {
+    if let Ok(p) = std::env::var("DOIT_CAPTURE_PASSWORD") {
         return Ok(p);
     }
     let out = Command::new("/usr/bin/security").args(["find-generic-password", "-s", "al1-capture", "-w"]).output()?;
