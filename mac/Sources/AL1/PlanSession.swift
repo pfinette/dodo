@@ -31,6 +31,8 @@ final class PlanModel: ObservableObject {
     /// Index of the highlighted reschedule choice while that menu is open.
     @Published var menu: Int?
     @Published var error: String?
+    /// The latest load has landed. Until then `date` and `picked` may be empty or from the other day.
+    @Published private(set) var loaded = false
     var dragging: String?
     var onClose: () -> Void = {}
 
@@ -47,7 +49,7 @@ final class PlanModel: ObservableObject {
     var pickedIDs: Set<String> { Set(picked.map(\.id)) }
     var overdue: [Todo] { groups.first { $0.key == "overdue" }?.todos ?? [] }
     var undecided: [Todo] { overdue.filter { decided[$0.id] == nil && !pickedIDs.contains($0.id) } }
-    var ready: Bool { undecided.isEmpty }
+    var ready: Bool { loaded && undecided.isEmpty }
     func canDecide(_ t: Todo) -> Bool { overdue.contains { $0.id == t.id } }
     var cursorTodo: Todo? { rows.first { $0.id == cursor } }
 
@@ -55,6 +57,7 @@ final class PlanModel: ObservableObject {
 
     func load(today: Bool) {
         forToday = today
+        loaded = false
         generation += 1
         let gen = generation
         Task {
@@ -69,6 +72,7 @@ final class PlanModel: ObservableObject {
                 doneIDs = items.filter(\.isDone).map(\.id)
                 planCursor = 0
                 if cursor == nil || !rows.contains(where: { $0.id == cursor }) { cursor = rows.first?.id }
+                loaded = true
             } catch { flash(error.localizedDescription) }
         }
     }
@@ -241,7 +245,7 @@ final class PlanSession: NSObject, NSWindowDelegate {
         Task {
             guard let plan = try? await Bus.shared.call("plan.show", ["date": Dates.iso.string(from: next)], as: Plan.self),
                   window == nil else { return }
-            if plan.items.isEmpty { show() } else { UserDefaults.standard.set(day, forKey: Self.promptedKey) }
+            if plan.items.isEmpty { show(prompt: true) } else { UserDefaults.standard.set(day, forKey: Self.promptedKey) }
         }
     }
 
@@ -255,7 +259,8 @@ final class PlanSession: NSObject, NSWindowDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.checkPrompt() }
     }
 
-    func show(today: Bool = false) {
+    /// A `prompt` opens without taking focus, so keys typed in another app can't act on todos.
+    func show(today: Bool = false, prompt: Bool = false) {
         // Any planning for tomorrow counts as tonight's prompt, so cancelling it doesn't bring it back.
         if !today { UserDefaults.standard.set(Dates.today, forKey: Self.promptedKey) }
         if let window, let model {
@@ -277,8 +282,13 @@ final class PlanSession: NSObject, NSWindowDelegate {
         w.contentView = NSHostingView(rootView: PlanView(model: m, letters: Store.shared.letters))
         w.delegate = self
         w.center()
-        w.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        if prompt {
+            w.orderFrontRegardless()
+            NSApp.requestUserAttention(.informationalRequest)
+        } else {
+            w.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        }
         window = w
         model = m
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in

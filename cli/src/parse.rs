@@ -104,15 +104,17 @@ fn add_unit(t: Date, n: i64, u: char) -> Date {
 fn month_day(today: Date, m: u32, d: u32, y: Option<i32>) -> Option<Date> {
     match y {
         Some(y) => Date::new(y, m, d),
-        None => Date::new(today.y, m, d).filter(|x| *x >= today).or_else(|| Date::new(today.y + 1, m, d)),
+        // Feb 29 can be up to four years out.
+        None => Date::new(today.y, m, d).filter(|x| *x >= today).or_else(|| (1..=4).find_map(|k| Date::new(today.y + k, m, d))),
     }
 }
 
 /// Matches a lowercase phrase of 1 to 3 words. The flag marks phrases that need context in prose.
 /// `inline` is false for `parse_date`, which also takes "tod" and bare "3d".
+/// Dates past 9999 are refused, since they don't fit `YYYY-MM-DD`.
 fn date_phrase(w: &[&str], today: Date, inline: bool) -> Option<(Date, bool)> {
     let next_wd = |wd: u32| today.add_days(((wd + 6 - today.weekday()) % 7 + 1) as i64);
-    match *w {
+    let found = match *w {
         [a] => {
             if a == "today" || (!inline && a == "tod") {
                 Some((today, false))
@@ -159,7 +161,8 @@ fn date_phrase(w: &[&str], today: Date, inline: bool) -> Option<(Date, bool)> {
             }
         }
         _ => None,
-    }
+    };
+    found.filter(|(d, _)| d.y <= 9999)
 }
 
 /// A whole phrase as a date, for reschedule.

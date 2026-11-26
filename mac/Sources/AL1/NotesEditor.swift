@@ -116,6 +116,18 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
 
     private static let detector = try? NSDataDetector(
         types: NSTextCheckingResult.CheckingType.link.rawValue | NSTextCheckingResult.CheckingType.phoneNumber.rawValue)
+    static let dotted = NSUnderlineStyle.single.union(.patternDot).rawValue
+
+    /// URLs, emails and phone numbers in `text`, with the URL each opens (SPEC 3.33).
+    static func links(in text: String) -> [(range: NSRange, url: URL)] {
+        let full = NSRange(location: 0, length: (text as NSString).length)
+        return (detector?.matches(in: text, range: full) ?? []).compactMap { m in
+            let url = m.resultType == .phoneNumber
+                ? m.phoneNumber.flatMap { URL(string: "tel:" + $0.filter { $0.isNumber || $0 == "+" }) }
+                : m.url
+            return url.map { (m.range, $0) }
+        }
+    }
     private static let heading = re("^(#{1,2}) ", .anchorsMatchLines)
     private static let list = re("^[ \\t]*(- )", .anchorsMatchLines)
     private static let quote = re("^(> )", .anchorsMatchLines)
@@ -202,16 +214,8 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
         }
 
         // Data detector: URLs, emails and phone numbers, dotted.
-        let dotted = NSUnderlineStyle.single.union(.patternDot).rawValue
-        for m in Self.detector?.matches(in: text, range: full) ?? [] where free(m.range) {
-            let url: URL?
-            if m.resultType == .phoneNumber, let phone = m.phoneNumber {
-                url = URL(string: "tel:" + phone.filter { $0.isNumber || $0 == "+" })
-            } else {
-                url = m.url
-            }
-            guard let url else { continue }
-            s.addAttributes([.underlineStyle: dotted, .underlineColor: Theme.screenDim, .linkURL: url], range: m.range)
+        for (range, url) in Self.links(in: text) where free(range) {
+            s.addAttributes([.underlineStyle: Self.dotted, .underlineColor: Theme.screenDim, .linkURL: url], range: range)
         }
 
         // Resetting attributes drops the fallback fonts AppKit chose, so emoji vanish until it picks them again.

@@ -184,10 +184,10 @@ pub fn key(id: &str) -> [(&'static str, Value); 1] {
     [("id", json!(id))]
 }
 
-/// Normalizes a tag name: lowercase, no leading `#`, no spaces.
+/// Normalizes a tag name: lowercase, no leading `#`, no spaces or control characters.
 pub fn tag_name(raw: &str) -> Res<String> {
     let name = raw.trim().trim_start_matches('#').to_lowercase();
-    if name.is_empty() || name.contains(char::is_whitespace) {
+    if name.is_empty() || name.contains(|c: char| c.is_whitespace() || c.is_control()) {
         return err(format!("bad tag name '{raw}'"));
     }
     Ok(name)

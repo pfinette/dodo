@@ -14,8 +14,11 @@ pub fn run(path: &Path, actor: &str) -> Res<()> {
     let watch = Arc::new(Mutex::new(Watch::open(path)?));
     spawn_watch(watch.clone(), out.clone());
     let ctx = Ctx { actor: actor.into() };
-    for line in std::io::stdin().lock().lines() {
-        let line = line?;
+    for bytes in std::io::stdin().lock().split(b'\n') {
+        let Ok(line) = String::from_utf8(bytes?) else {
+            send(&out, &json!({ "id": null, "err": "bad request: not UTF-8" }));
+            continue;
+        };
         if line.trim().is_empty() {
             continue;
         }
@@ -31,7 +34,11 @@ pub fn run(path: &Path, actor: &str) -> Res<()> {
                 if cmd == "todo.add" && args["text"].as_str().is_some_and(|t| t.contains("://")) {
                     let (path, ctx, out) = (path.to_owned(), ctx.clone(), out.clone());
                     std::thread::spawn(move || {
-                        let res = db::open(&path).and_then(|mut c| dispatch(&mut c, &ctx, "todo.add", &args));
+                        // A panic still answers, or the app would wait out its timeout.
+                        let res = std::panic::catch_unwind(|| {
+                            db::open(&path).and_then(|mut c| dispatch(&mut c, &ctx, "todo.add", &args))
+                        })
+                        .unwrap_or_else(|_| Err(db::Error("internal error".into())));
                         send(&out, &reply_json(id, res));
                     });
                     continue;

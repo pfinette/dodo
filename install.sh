@@ -60,37 +60,10 @@ echo "==> Assembled $APP"
 [[ "${1:-}" == "--build-only" ]] && exit 0
 
 # A running copy would keep the old app talking to the new core, and would hold the database open.
-quit_app() {
-  if pgrep -xq "$1"; then
-    osascript -e "quit app \"$2\""
-    while pgrep -xq "$1"; do sleep 0.2; done
-  fi
-}
-quit_app AL1 "AL 1"
-quit_app WOPR WOPR
-
-# One-time move from the WOPR install: data, settings, binary and app. Safe to rerun.
-OLD="$HOME/.config/wopr"
-NEW="$HOME/.config/al1"
-if [[ -d "$OLD" && ! -e "$NEW" ]]; then
-  mv "$OLD" "$NEW"
-  for f in "$NEW"/wopr.db*; do [[ -e "$f" ]] && mv "$f" "$NEW/al1.db${f##*/wopr.db}"; done
-  for f in "$NEW"/backups/wopr-*.db; do [[ -e "$f" ]] && mv "$f" "$NEW/backups/al1-${f##*/wopr-}"; done
-  echo "==> Moved $OLD to $NEW"
-
-  # Settings move with the data, once. A deleted domain can still read as empty, and importing
-  # that would wipe AL 1's settings.
-  if defaults export local.wopr - >/dev/null 2>&1; then
-    defaults export local.wopr - | defaults import local.al1 -
-    defaults delete local.wopr || true
-    echo "==> Moved app settings to local.al1"
-  fi
-fi
-rm -f "$HOME/.local/bin/wopr"
-rm -rf "/Applications/WOPR.app"
-if security find-generic-password -s wopr-capture >/dev/null 2>&1 && ! security find-generic-password -s al1-capture >/dev/null 2>&1; then
-  echo "==> Phone capture needs its password under the new Keychain name:"
-  echo "    security add-generic-password -s al1-capture -a USER -w"
+if pgrep -xq AL1; then
+  osascript -e 'quit app "AL 1"'
+  for _ in {1..50}; do pgrep -xq AL1 || break; sleep 0.2; done
+  if pgrep -xq AL1; then echo "AL 1 didn't quit. Quit it and rerun." >&2; exit 1; fi
 fi
 
 BIN_DIR="$HOME/.local/bin"

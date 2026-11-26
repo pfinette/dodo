@@ -1,6 +1,9 @@
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Opens the main window, or brings it forward. MainWindow sets it once it appears.
+    @MainActor static var openMain: () -> Void = {}
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         // Dev aid: AL1_APPEARANCE=dark|light pins the appearance, for screenshots.
@@ -21,11 +24,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    /// The app outlives its window, so the quick-entry hotkey and the phone pull keep running.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    /// A Dock click brings the window back after it was closed.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        Self.openMain()
+        return true
+    }
 
     /// Ending editing commits the open card. Quit then waits up to 2 s for its write to land.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        NSApp.keyWindow?.makeFirstResponder(nil)
+        NSApp.windows.forEach { $0.makeFirstResponder(nil) }
         Task { @MainActor in
             // The commit starts on SwiftUI's next turn, so give it a moment before checking.
             try? await Task.sleep(nanoseconds: 200_000_000)
@@ -40,6 +50,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @main
 struct AL1App: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+
+    /// A write to a core that just exited would otherwise kill the app. Bus catches the error instead.
+    init() { signal(SIGPIPE, SIG_IGN) }
 
     var body: some Scene {
         Window("AL 1", id: "main") { MainWindow() }

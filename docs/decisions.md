@@ -49,5 +49,6 @@ Calls made during the build. Each is implemented as stated, and confirming it mo
 | Q23 | How does an AI propose a plan (3.810)? | Claude writes the plan with `plan.set`. The planning session opens pre-filled with it, and Pascal's commit replaces it. There is no "proposed" state |
 | Q24 | Should D23's spikes be throwaway code? | No. Each spike became the production component, and all three risks are retired (plan §1.5) |
 | Q25 | What does closing quick entry by clicking away do? | Saves non-empty text, as Things does. Esc discards |
+| Q27 | Does closing the window quit AL 1? | No. The app keeps running for the ⌃Space hotkey and the phone pull. A Dock click reopens the window, and ⌘Q quits |
 
 Proposals and their reasoning are in `docs/plan.md`.

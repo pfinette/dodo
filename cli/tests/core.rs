@@ -311,6 +311,33 @@ fn moving_one_fixed_instance_keeps_the_schedule() {
     };
     assert_eq!(next(&mut t, "Pay rent every month", "2026-11-15", "2026-11-30"), "2026-12-15");
     assert_eq!(next(&mut t, "Standup every week", "2026-11-23", "2026-11-25"), "2026-11-30");
+    assert_eq!(next(&mut t, "Bins every 2 weeks", "2026-11-24", "2026-12-01"), "2026-12-08");
+    assert_eq!(next(&mut t, "Gutters every 3 months", "2026-11-24", "2026-12-20"), "2027-02-24");
+}
+
+#[test]
+fn opening_a_version_1_database_anchors_its_series() {
+    let mut t = T::new();
+    let id = t.ok("todo.add", json!({ "text": "Bins every 2 weeks", "date": "2026-11-24" }))["id"].as_str().unwrap().to_string();
+    let path = t.conn.path().unwrap().to_string();
+    t.conn.execute("UPDATE series SET rule = 'FREQ=WEEKLY;INTERVAL=2;BYDAY=TU'", []).unwrap();
+    t.conn.execute("UPDATE meta SET value = '1' WHERE key = 'schema_version'", []).unwrap();
+    t.conn = al1::db::open(std::path::Path::new(&path)).unwrap();
+    let rule: String = t.conn.query_row("SELECT rule FROM series", [], |r| r.get(0)).unwrap();
+    assert_eq!(rule, "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU;DTSTART=2026-11-24");
+    t.ok("todo.date", json!({ "ids": [id], "date": "2026-12-01" }));
+    assert_eq!(t.ok("todo.complete", json!({ "ids": [id] }))["next"][0]["date"], "2026-12-08");
+}
+
+#[test]
+fn bad_args_change_nothing() {
+    let mut t = T::new();
+    let id = t.add("Idea z every week");
+    assert!(t.err("todo.repeat", json!({ "id": id, "repeat": 5 })).contains("rule text or null"));
+    assert_eq!(t.ok("todo.show", json!({ "id": id }))["series"]["active"], true);
+    assert_eq!(t.ok("todo.to_note", json!({ "ids": [id] }))["notes"].as_array().unwrap().len(), 1);
+    assert_eq!(t.ok("todo.to_note", json!({ "ids": [id] }))["notes"], json!([]));
+    assert!(t.err("tag.add", json!({ "name": "a\u{1f}b" })).contains("bad tag name"));
 }
 
 #[test]

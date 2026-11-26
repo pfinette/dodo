@@ -86,3 +86,12 @@ fn a_link_add_answers_beside_other_requests() {
     assert_eq!(a["id"].as_i64().unwrap() + b["id"].as_i64().unwrap(), 3);
     assert_eq!(add["ok"]["tags"], json!([]));
 }
+
+#[test]
+fn a_bad_line_gets_an_error_and_serve_keeps_going() {
+    let mut s = Serve::start("bad-line");
+    s.stdin.write_all(b"\xff\xfe\n").unwrap();
+    s.send(1, "counts", json!({}));
+    assert!(s.wait(|v| v["id"].is_null() && v["err"].is_string()).is_some());
+    assert!(s.wait(|v| v["id"] == 1 && v["ok"].is_object()).is_some());
+}

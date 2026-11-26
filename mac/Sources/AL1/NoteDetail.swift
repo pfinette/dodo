@@ -35,8 +35,9 @@ struct NoteDetailHost: View {
         self.model = model
         self.onHeight = onHeight
         let n = model.note
-        _title = State(initialValue: n.title)
-        _body_ = State(initialValue: n.body)
+        let kept = Store.shared.takeUnsaved(n.id)
+        _title = State(initialValue: kept?.title ?? n.title)
+        _body_ = State(initialValue: kept?.body ?? n.body)
         _tags = State(initialValue: n.tags)
         _baseTitle = State(initialValue: n.title)
         _baseBody = State(initialValue: n.body)
@@ -129,8 +130,12 @@ struct NoteDetailHost: View {
 
     // MARK: Writes
 
-    /// Errors go to the window's status line, which outlives a card that closed mid-write.
-    private func fail(_ e: Error) { Store.shared.flash(e.localizedDescription) }
+    /// Errors go to the window's status line, which outlives a card that closed mid-write. Text the
+    /// closed card couldn't save goes back to the Store, which reopens the card with it.
+    private func fail(_ e: Error, id: String = "", title: String? = nil, body: String? = nil) {
+        Store.shared.flash(e.localizedDescription)
+        if store.detailID != id, title != nil || body != nil { store.keepUnsaved(id, title: title, body: body) }
+    }
 
     /// Saves changed fields. A draft is created once it has a title or body.
     private func save() {
@@ -152,7 +157,7 @@ struct NoteDetailHost: View {
                     store.reload()
                     writes -= 1; defer { writes += 1 }
                     save()
-                } catch { fail(error) }
+                } catch { fail(error, id: Store.draftID, title: t, body: b) }
             }
             return
         }
@@ -161,7 +166,8 @@ struct NoteDetailHost: View {
         if b != baseBody { args["body"] = b }
         if tg != baseTags { args["tags"] = tg }
         guard !args.isEmpty, !gone else { return }
-        args["id"] = note.id
+        let id = note.id
+        args["id"] = id
         writes += 1
         Task {
             defer { writes -= 1 }
@@ -170,7 +176,7 @@ struct NoteDetailHost: View {
                 if args["title"] != nil { baseTitle = t; title = t }
                 if args["body"] != nil { baseBody = b }
                 if args["tags"] != nil { baseTags = tg }
-            } catch { fail(error) }
+            } catch { fail(error, id: id, title: args["title"] as? String, body: args["body"] as? String) }
         }
     }
 

@@ -6,7 +6,7 @@ use std::fmt;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 const SNAPSHOTS_KEPT: usize = 14;
 const TRASH_DAYS: i64 = 30;
 const LOGBOOK_DAYS: i64 = 90;
@@ -144,6 +144,34 @@ fn migrate(conn: &Connection) -> Res<()> {
         "INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', ?1)",
         [SCHEMA_VERSION.to_string()],
     )?;
+    let version: i64 = meta_get(conn, "schema_version")?.and_then(|v| v.parse().ok()).unwrap_or(0);
+    if version < 2 {
+        anchor_series(conn)?;
+    }
+    Ok(())
+}
+
+/// Version 2 anchors fixed series with an interval above 1 on a `DTSTART`, taken from the open
+/// instance, else the latest one.
+fn anchor_series(conn: &Connection) -> Res<()> {
+    let tx = conn.unchecked_transaction()?;
+    let rows: Vec<(String, String, Option<String>)> = tx
+        .prepare(
+            "SELECT s.id, s.rule, (SELECT date FROM todo t WHERE t.series_id = s.id AND date IS NOT NULL
+                                   ORDER BY t.state = 'open' DESC, t.date DESC LIMIT 1)
+             FROM series s WHERE s.mode = 'fixed' AND s.rule NOT LIKE '%DTSTART=%'",
+        )?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<Result<_, _>>()?;
+    for (id, rule, date) in rows {
+        let Some(date) = date.as_deref().and_then(Date::parse_iso) else { continue };
+        let pinned = crate::repeat::pin_day(&rule, date, crate::repeat::Mode::Fixed);
+        if pinned != rule {
+            tx.execute("UPDATE series SET rule = ?1 WHERE id = ?2", [&pinned, &id])?;
+        }
+    }
+    tx.execute("UPDATE meta SET value = ?1 WHERE key = 'schema_version'", [SCHEMA_VERSION.to_string()])?;
+    tx.commit()?;
     Ok(())
 }
 

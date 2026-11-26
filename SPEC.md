@@ -41,7 +41,7 @@ Doit replaces Things. How Things was actually used shaped the concept list: no p
 - 3.12 New todos land in the Inbox unless the entry sets a date or tag.
 - 3.13 The title parses inline dates and tags ("tomorrow", "fri", "dec 3", "in 3w", `#work`). The entry shows what it understood before saving. Parsed tags and dates are stripped from the title.
 - 3.14 A pasted or dropped URL fetches the page title as the todo title and puts the URL in notes.
-- 3.15 A todo closed with an empty title and empty notes is discarded. If only the title is empty, the first line of notes fills it in.
+- 3.15 A todo closed with an empty title and empty notes is discarded. If only the title is empty, the first line of notes fills it in. A failed save puts the text back in the entry with the error. A failed save from a closed card reopens the card with the typed text.
 - 3.16 Capture also works from the CLI and from AI.
 
 ### 3.2 Capture on the iPhone
@@ -75,7 +75,7 @@ Doit replaces Things. How Things was actually used shaped the concept list: no p
 
 ### 3.5 Repeats
 
-- 3.51 Fixed schedule: every N days / weeks / months / years, specific weekdays, nth weekday of a month, last day of a month. A fixed series keeps the weekday or day of month of its first instance, so moving one instance doesn't move the ones after it.
+- 3.51 Fixed schedule: every N days / weeks / months / years, specific weekdays, nth weekday of a month, last day of a month. A fixed series keeps the weekday or day of month of its first instance, so moving one instance doesn't move the ones after it. A series with an interval above 1 also keeps its first instance's date (`DTSTART` in the rule), so "every 2 weeks" stays on its original weeks.
 - 3.52 After-completion mode: the next todo lands one interval after the completion date. Example: weekly todo dated Monday, completed Wednesday, next one lands the following Wednesday.
 - 3.53 Only the next instance appears in views. Templates never show up as todos.
 - 3.54 Missed fixed repeats don't pile up. One open instance exists at a time, so a missed daily todo shows once, not twice.
@@ -115,7 +115,7 @@ There is no Someday. Parked ideas go to Notes. Parked todos stay in Anytime.
 The method: at the end of each day, pick up to six todos for tomorrow, rank them, work them in order, carry the unfinished ones forward.
 
 - 3.81 Planning is for tomorrow by default. A TODAY | TOMORROW switch in the planning window plans today instead.
-- 3.82 Planning for tomorrow opens at a set time, or on demand. The time is the `planTime` default ("HH:mm", default 20:00). AL 1 opens it once a day if it is running and tomorrow has no plan, and does not reopen it after Pascal cancels.
+- 3.82 Planning for tomorrow opens at a set time, or on demand. The time is the `planTime` default ("HH:mm", default 20:00). AL 1 opens it once a day if it is running and tomorrow has no plan, and does not reopen it after Pascal cancels. The timed prompt comes to the front without taking the keyboard, and the Dock icon bounces.
 - 3.83 Candidates are listed in this order: unfinished plan items from today, todos dated tomorrow, overdue todos, Inbox, then every other open todo, then search across everything.
 - 3.84 Pascal picks and drags to rank. The cap is a soft 6. A seventh pick works but shows a warning.
 - 3.85 Picking a todo for the plan leaves its date unchanged.
@@ -124,6 +124,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 - 3.88 The planning session doubles as a daily review. Each overdue todo needs a decision: today, reschedule, move to Notes, or delete.
 - 3.89 Plan vs done is kept per day, so the history is queryable.
 - 3.810 AI can propose a plan through the CLI. Pascal confirms it.
+- 3.811 Commit works only once the candidates and the plan have loaded.
 
 ### 3.9 Notes (stickies)
 
@@ -158,6 +159,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 - 3.122 Command palette for every action.
 - 3.123 Multi-select with bulk actions (tag, reschedule, complete, delete).
 - 3.124 ⌘/ opens a sheet that lists every keyboard shortcut, including each tag's letter. The Help menu and the palette open it too, and Esc closes it.
+- 3.125 ⌘Z undoes the last batch and names what it undid in the status line.
 
 ### 3.13 Data
 
@@ -178,6 +180,9 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
   - Each view opens with a bold title. Today's title carries the date and the plan bars, and other titles carry their count.
   - The list's footer holds NEW, SEARCH and PLAN on the right, with PLAN in green.
   - Status words show top right only when they have something to say: core offline, focus, overdue, and the plan when Today isn't showing.
+  - Dates read "Wed 25 Nov", with the year added for dates outside the current year.
+- 3.142 Closing the window leaves AL 1 running, so the hotkey and the phone pull keep working. A Dock click reopens the window (Q27).
+- 3.143 A core that misses two replies in a row is restarted. A core that keeps exiting waits longer before each restart, up to 30 s.
 
 ---
 

@@ -196,16 +196,14 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
         "todo.repeat" => {
             let id = a.str("id")?;
             let t = store::todo(tx, today, id)?;
-            if a.0.get("repeat").is_none() {
-                return err("missing 'repeat' (a rule, or null to end the series)");
-            }
-            match a.opt_str("repeat") {
-                None => {
+            match a.0.get("repeat") {
+                None => return err("missing 'repeat' (a rule, or null to end the series)"),
+                Some(Value::Null) => {
                     if let Some(s) = &t.series {
                         tx.update("series", &key(&s.id), row(vec![("active", json!(0))]))?;
                     }
                 }
-                Some(text) => {
+                Some(Value::String(text)) => {
                     let r = repeat_arg(text)?;
                     match &t.series {
                         Some(s) => {
@@ -225,6 +223,7 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
                         }
                     }
                 }
+                Some(_) => return err("'repeat' must be rule text or null"),
             }
             let t = store::todo(tx, today, id)?;
             let what = t.series.as_ref().filter(|s| s.active).map(|s| s.text.clone()).unwrap_or("no repeat".into());
@@ -234,10 +233,13 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
             let (mut todos, mut notes) = (vec![], vec![]);
             for id in a.ids()? {
                 let t = store::todo(tx, today, &id)?;
+                if t.state != "open" {
+                    continue;
+                }
                 let note = insert_note(tx, &t.title, &t.notes, &t.tags)?;
                 let now = tx.now;
                 store::update_todo(tx, &id, row(vec![("state", json!("deleted")), ("deleted_at", json!(now))]))?;
-                if let Some(s) = t.series.as_ref().filter(|s| s.active && t.state == "open") {
+                if let Some(s) = t.series.as_ref().filter(|s| s.active) {
                     store::spawn_next(tx, &s.id, t.date.as_deref().and_then(Date::parse_iso))?;
                 }
                 notes.push(store::note(tx, &note)?);

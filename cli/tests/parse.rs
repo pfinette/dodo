@@ -57,7 +57,7 @@ fn parse_date_phrases() {
 
 #[test]
 fn parse_date_rejects() {
-    for s in ["", "banana", "dec", "feb 30", "dec 32", "in 3", "next", "2026-13-01", "fri sat", "in 99999d"] {
+    for s in ["", "banana", "dec", "feb 30", "dec 32", "in 3", "next", "2026-13-01", "fri sat", "in 99999d", "in 9999y", "9000y"] {
         assert_eq!(parse_date(s, today()), None, "{s}");
     }
 }
@@ -68,6 +68,7 @@ fn parse_date_year_end() {
     assert_eq!(parse_date("next week", d("2026-11-23")), Some(d("2026-11-30")));
     assert_eq!(parse_date("in 1m", d("2026-01-31")), Some(d("2026-02-28")));
     assert_eq!(parse_date("feb 29", d("2027-03-01")), Some(d("2028-02-29")));
+    assert_eq!(parse_date("feb 29", d("2026-03-01")), Some(d("2028-02-29")));
 }
 
 #[test]

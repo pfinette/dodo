@@ -134,7 +134,8 @@ fn run(argv: Vec<String>) -> Result<(), String> {
     }
     let (cmd, mut args) = request(&cli)?;
     if cli.has("--dry-run") {
-        args["dry_run"] = json!(true);
+        let Some(m) = args.as_object_mut() else { return Err("args must be a JSON object".into()) };
+        m.insert("dry_run".into(), json!(true));
     }
     let mut conn = db::open(&path).map_err(|e| e.0)?;
     let out = dispatch(&mut conn, &Ctx { actor }, &cmd, &args).map_err(|e| e.0)?;

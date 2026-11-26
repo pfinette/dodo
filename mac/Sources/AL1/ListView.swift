@@ -151,7 +151,7 @@ struct ListView: NSViewRepresentable {
 
             // A tag's own view doesn't repeat its box on every row.
             var newLetters = store.letters
-            newLetters[store.current.name.replacingOccurrences(of: "tag:", with: "")] = nil
+            if case .tag(let t) = store.current { newLetters[t] = nil }
             let hadDetail = detailIndex(rows) != nil
             defer {
                 // Closing the card hands the keys back to the list.

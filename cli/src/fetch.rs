@@ -2,26 +2,38 @@
 
 use std::process::Command;
 
+const TITLE_MAX: usize = 300;
+
 /// The page's `<title>`, or None when the page can't be fetched. `$AL1_NO_FETCH` skips the network.
 pub fn title(url: &str) -> Option<String> {
     if std::env::var_os("AL1_NO_FETCH").is_some() {
         return None;
     }
     let out = Command::new("/usr/bin/curl")
-        .args(["-sgL", "--max-time", "4", "--max-filesize", "2000000", "-A", "Mozilla/5.0 (Macintosh) AL1", "--", url])
+        .args(["-sgL", "--max-time", "4", "--max-filesize", "2000000", "--proto", "=http,https", "--proto-redir", "=http,https"])
+        .args(["-A", "Mozilla/5.0 (Macintosh) AL1", "--", url])
         .output()
         .ok()?;
     extract(&String::from_utf8_lossy(&out.stdout))
 }
 
+/// The decoded title on one line, without control or bidi characters, at most `TITLE_MAX` characters.
 pub fn extract(html: &str) -> Option<String> {
     let lower = html.to_ascii_lowercase();
     let open = lower.find("<title")?;
     let start = open + lower[open..].find('>')? + 1;
     let end = start + lower[start..].find("</title")?;
     let raw = html.get(start..end)?;
-    let text = decode(&raw.split_whitespace().collect::<Vec<_>>().join(" "));
-    (!text.is_empty()).then_some(text)
+    let text: String = decode(raw)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .filter(|c| !c.is_control() && !matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}'))
+        .take(TITLE_MAX)
+        .collect();
+    let text = text.trim();
+    (!text.is_empty()).then(|| text.to_string())
 }
 
 fn decode(s: &str) -> String {
@@ -30,7 +42,7 @@ fn decode(s: &str) -> String {
     while let Some(i) = rest.find('&') {
         out.push_str(&rest[..i]);
         rest = &rest[i..];
-        let Some(semi) = rest[..rest.len().min(10)].find(';') else {
+        let Some(semi) = rest.bytes().take(10).position(|b| b == b';') else {
             out.push('&');
             rest = &rest[1..];
             continue;
@@ -75,5 +87,14 @@ mod tests {
             Some("Tide Tables — Preview & more's")
         );
         assert_eq!(super::extract("<p>no title</p>"), None);
+    }
+
+    #[test]
+    fn survives_hostile_titles() {
+        assert_eq!(super::extract("<title>AT&T 日本語テスト</title>").as_deref(), Some("AT&T 日本語テスト"));
+        assert_eq!(super::extract("<title>a&#0;b\u{1b}[31m &#10;c\u{202E}d</title>").as_deref(), Some("ab[31m cd"));
+        let long = format!("<title>{}</title>", "é".repeat(1000));
+        assert_eq!(super::extract(&long).map(|t| t.chars().count()), Some(super::TITLE_MAX));
+        assert!(super::extract(&format!("<title>{}</title>", "&".repeat(200_000))).is_some());
     }
 }

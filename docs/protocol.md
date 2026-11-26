@@ -8,6 +8,7 @@ The contract between the Rust core (`cli/`) and its two clients, the `al1` CLI a
 - Request: `{"id":7,"cmd":"todo.complete","args":{"id":"k3f9qa"}}`
 - Success: `{"id":7,"ok":<result>}`
 - Failure: `{"id":7,"err":"no todo k3f9qa"}`
+- A line that isn't UTF-8 or JSON gets `{"id":null,"err":"bad request: …"}`, and `serve` reads on.
 - Event: `{"event":"changed"}`, sent within about 250 ms of a commit by another process, such as the CLI or a phone pull. `serve`'s own commits raise none, since the app refetches after each write. The app refetches what it shows.
 - Replies carry the request's `id` and can arrive out of order. A `todo.add` whose text holds a link runs beside other requests, since its title lookup can take seconds, and its commit raises a change event.
 - `serve` writes as actor `pascal` unless started with `--actor`.
@@ -49,6 +50,7 @@ The contract between the Rust core (`cli/`) and its two clients, the `al1` CLI a
 
 - `state` is `open`, `done` or `deleted`.
 - `series` is `null` for a todo that doesn't repeat.
+- A fixed `rule` with an interval above 1 carries `DTSTART=YYYY-MM-DD`, its first instance. Every later instance falls on that grid.
 - `source` is the actor that created it: `pascal`, `claude`, `cli`, `phone` or `things`.
 - `overdue_days` is today minus `date` when positive, else 0.
 - `carried` counts the day plans before its latest one that held this todo.
@@ -98,8 +100,8 @@ The contract between the Rust core (`cli/`) and its two clients, the `al1` CLI a
 | `todo.delete` | `ids` | `{"todos":[Todo], "next":[Todo]}`. Deleting a repeat instance skips to the next one |
 | `todo.date` | `ids`, `date` | `{"todos":[Todo]}` |
 | `todo.tag` | `ids`, `add?`, `remove?`, `toggle?` (tag names), `scope?` | `{"todos":[Todo]}`. Unknown names create the tag. Toggle removes the tag when every todo has it, else adds it to all |
-| `todo.repeat` | `id`, `repeat` (rule text such as `every 2 weeks`, or `null` to end the series) | Todo |
-| `todo.to_note` | `ids` | `{"notes":[Note]}` |
+| `todo.repeat` | `id`, `repeat` (rule text such as `every 2 weeks`, or `null` to end the series). Any other value is an error | Todo |
+| `todo.to_note` | `ids` | `{"notes":[Note]}`. Todos that aren't open are skipped |
 
 `todo.add` with `parse` on runs the quick-entry parser over `text`. Parsed tokens are removed from the title. An explicit `date` or `repeat` arg wins over a parsed one, and explicit `tags` are added to parsed ones. A title that is only a URL takes the page title as its title and the URL as its notes. An empty title takes the first line of the notes. An empty title with empty notes is an error and saves nothing.
 
@@ -111,7 +113,7 @@ The contract between the Rust core (`cli/`) and its two clients, the `al1` CLI a
 |---|---|---|
 | `view` | `name`, `tags?` (focus filter, any of), `source?`, `q?`, `limit?` | `{"name":…, "todos":[Todo], "plan":[PlanItem]?}` |
 | `counts` | `tags?` | `{"inbox":2, "today":7, "overdue":3, "scheduled":31, "anytime":14, "untagged":6, "notes":12, "plan_done":2, "plan_total":6, "tags":{"work":5}}` |
-| `search` | `q` | `{"todos":[Todo], "notes":[Note]}` across every state |
+| `search` | `q` | `{"todos":[Todo], "notes":[Note]}`. Open and done todos, open first, at most 100. Deleted todos are left out |
 
 View names:
 

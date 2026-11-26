@@ -28,6 +28,12 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
     private var busy = false
     private var dismissing = false
 
+    /// A failed save's message. The readout keeps it until the text changes.
+    private var error: String?
+
+    /// Entries whose save failed while another was typed. Each comes back once the panel closes.
+    private var failed: [(text: String, notes: String, error: String)] = []
+
     private override init() {
         super.init()
         panel.contentView = face
@@ -64,7 +70,7 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
     }
 
     func toggle() {
-        panel.isVisible ? dismiss(waitForFetch: false) : show()
+        panel.isVisible ? save(waitForFetch: false) : show()
     }
 
     // MARK: Show and hide
@@ -74,6 +80,7 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
         if panel.isVisible, text.isEmpty, notes.isEmpty { return panel.makeKeyAndOrderFront(nil) }
         titleView.string = text
         notesView.string = notes
+        error = nil
         setReadout(nil)
         busy = false
         titleView.isEditable = true
@@ -98,16 +105,28 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
         titleView.string = ""
         notesView.string = ""
         lastParse = nil
+        error = nil
+        if !failed.isEmpty {
+            let f = failed.removeFirst()
+            DispatchQueue.main.async { self.restore(f.text, f.notes, f.error) }
+        }
     }
 
-    /// Clicking away saves a non-empty entry (SPEC 3.15). Esc always discards.
-    private func dismiss(waitForFetch: Bool) {
-        save(waitForFetch: waitForFetch)
+    /// Puts a failed entry back with its error. It waits its turn if another entry is being typed.
+    private func restore(_ text: String, _ notes: String, _ message: String) {
+        if panel.isVisible, !(titleView.string.isEmpty && notesView.string.isEmpty) {
+            failed.append((text, notes, message))
+            return
+        }
+        show(text: text, notes: notes)
+        error = message
+        setReadout(lastParse)
     }
 
     func windowDidResignKey(_ notification: Notification) {
+        // Clicking away saves a non-empty entry (SPEC 3.15). Esc discards.
         guard panel.isVisible, !dismissing, !busy else { return }
-        dismiss(waitForFetch: false)
+        save(waitForFetch: false)
     }
 
     // MARK: Save
@@ -136,17 +155,15 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
                     busy = false
                     titleView.isEditable = true
                     notesView.isEditable = true
-                    lcd.set("ERR " + error.localizedDescription, error: true)
+                    self.error = error.localizedDescription
+                    setReadout(lastParse)
                 }
             }
         } else {
             hide()
             Task {
-                do { try await Bus.shared.write("todo.add", args) } catch {
-                    // Put the text back so a failed save loses nothing.
-                    show(text: title, notes: notes)
-                    lcd.set("ERR " + error.localizedDescription, error: true)
-                }
+                // A failed save puts the text back, so it loses nothing.
+                do { try await Bus.shared.write("todo.add", args) } catch { restore(title, notes, error.localizedDescription) }
             }
         }
     }
@@ -156,7 +173,7 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
     private func titleKey(_ e: NSEvent) -> Bool {
         let flags = e.modifierFlags.intersection(.deviceIndependentFlagsMask)
         switch e.keyCode {
-        case 53: hide()
+        case 53: if !busy { hide() }
         case 36, 76:
             if flags.contains(.command) { focusNotes() } else { save(waitForFetch: true) }
         case 48 where flags.isEmpty: focusNotes()
@@ -168,7 +185,7 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
     private func notesKey(_ e: NSEvent) -> Bool {
         let flags = e.modifierFlags.intersection(.deviceIndependentFlagsMask)
         switch e.keyCode {
-        case 53: hide()
+        case 53: if !busy { hide() }
         case 36 where flags.contains(.command), 76 where flags.contains(.command): save(waitForFetch: true)
         case 48 where flags == .shift:
             panel.makeFirstResponder(titleView)
@@ -206,6 +223,10 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
 
     func textDidChange(_ n: Notification) {
         layout()
+        if error != nil {
+            error = nil
+            setReadout(lastParse)
+        }
         if (n.object as? NSTextView) === titleView {
             titleView.typingAttributes = Self.titleAttributes
             scheduleParse()
@@ -252,6 +273,7 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
     }
 
     private func setReadout(_ p: ParseResult?) {
+        if let error { return lcd.set("ERR " + error, error: true) }
         var parts: [String] = []
         if let d = p?.date { parts.append(Dates.day(d)) }
         parts += p?.tags ?? []

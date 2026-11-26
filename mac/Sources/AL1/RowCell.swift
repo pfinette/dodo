@@ -29,18 +29,30 @@ final class RowCell: NSView {
     var onToggle: (() -> Void)?
     private var checkRect: NSRect = .zero
 
+    /// Where each link in the title was drawn. A click there opens it instead of selecting the row.
+    private var linkRects: [(rect: NSRect, url: URL)] = []
+
     override var isFlipped: Bool { true }
     override func viewDidChangeEffectiveAppearance() { needsDisplay = true }
 
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
-        if !checkRect.isEmpty, checkRect.insetBy(dx: -6, dy: -8).contains(p) { onToggle?() } else { super.mouseDown(with: event) }
+        if !checkRect.isEmpty, checkRect.insetBy(dx: -6, dy: -8).contains(p) { onToggle?() }
+        else if let link = linkRects.first(where: { $0.rect.contains(p) }) { NSWorkspace.shared.open(link.url) }
+        else { super.mouseDown(with: event) }
+    }
+
+    override func resetCursorRects() {
+        for l in linkRects { addCursorRect(l.rect, cursor: .pointingHand) }
     }
 
     // MARK: Drawing
 
     override func draw(_ dirty: NSRect) {
         checkRect = .zero
+        let hadLinks = !linkRects.isEmpty
+        linkRects = []
+        defer { if hadLinks || !linkRects.isEmpty { window?.invalidateCursorRects(for: self) } }
         switch row {
         case .head(let title, let sub, let done, let total): drawHead(title, sub, done, total)
         case .header(let title, let right): drawHeader(title, right)
@@ -220,8 +232,15 @@ final class RowCell: NSView {
         if !t.tags.compactMap({ letters[$0] }).isEmpty { rx -= 7 }
 
         let title = NSMutableAttributedString(attributedString: attr(t.title, Theme.sans(14), done ? Theme.screenDim : Theme.screenText))
+        let maxX = rx - 4
+        for (range, url) in MarkdownStyler.links(in: t.title) {
+            title.addAttributes([.underlineStyle: MarkdownStyler.dotted, .underlineColor: Theme.screenDim], range: range)
+            let left = x + width(title.attributedSubstring(from: NSRange(location: 0, length: range.location)))
+            let right = min(left + width(title.attributedSubstring(from: range)), maxX)
+            if right > left { linkRects.append((NSRect(x: left, y: 0, width: right - left, height: bounds.height), url)) }
+        }
         if t.series != nil { title.append(attr("  ↻", Theme.sans(12), Theme.screenDim)) }
-        put(title, x: x, maxX: rx - 4)
+        put(title, x: x, maxX: maxX)
 
         Theme.rowLine.setFill()
         NSRect(x: 0, y: bounds.height - 1, width: bounds.width, height: 1).fill()

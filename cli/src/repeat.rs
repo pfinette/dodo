@@ -40,6 +40,8 @@ struct Rule {
     byday: Vec<(i32, u32)>,
     monthday: Option<i32>,
     month: Option<u32>,
+    /// First instance of a fixed rule with an interval above 1. Its grid stays put when one instance moves.
+    start: Option<Date>,
 }
 
 const DAYS: [&str; 7] = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
@@ -47,7 +49,7 @@ const NAMES: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 fn parse_rule(s: &str) -> Option<Rule> {
     let mut freq = None;
-    let mut r = Rule { freq: Freq::Day, interval: 1, byday: vec![], monthday: None, month: None };
+    let mut r = Rule { freq: Freq::Day, interval: 1, byday: vec![], monthday: None, month: None, start: None };
     for part in s.split(';') {
         let (k, v) = part.split_once('=')?;
         match k {
@@ -74,6 +76,7 @@ fn parse_rule(s: &str) -> Option<Rule> {
             }
             "BYMONTHDAY" => r.monthday = Some(v.parse().ok().filter(|d| (1..=31).contains(d) || *d == -1)?),
             "BYMONTH" => r.month = Some(v.parse().ok().filter(|m| (1..=12).contains(m))?),
+            "DTSTART" => r.start = Some(Date::parse_iso(v)?),
             _ => return None,
         }
     }
@@ -91,22 +94,29 @@ fn parse_rule(s: &str) -> Option<Rule> {
     ok.then_some(r)
 }
 
-/// Writes the first instance's weekday or day of month into a fixed rule that has none.
-/// Moving one instance then leaves the schedule alone, and the month-end clamp
-/// (Jan 31 → Feb 28) doesn't drag later instances to the 28th. After-completion rules stay
-/// as they are, since they count from each completion.
+/// Writes the first instance's weekday or day of month into a fixed rule that has none, and its
+/// date as `DTSTART` when the interval is above 1. Moving one instance then leaves the schedule
+/// alone, and the month-end clamp (Jan 31 → Feb 28) doesn't drag later instances to the 28th.
+/// After-completion rules stay as they are, since they count from each completion.
 pub fn pin_day(rule: &str, anchor: Date, mode: Mode) -> String {
     let Some(r) = parse_rule(rule) else { return rule.to_string() };
-    if mode == Mode::After || !r.byday.is_empty() || r.monthday.is_some() {
+    if mode == Mode::After {
         return rule.to_string();
     }
-    match r.freq {
-        Freq::Week => format!("{rule};BYDAY={}", DAYS[anchor.weekday() as usize]),
-        Freq::Month => format!("{rule};BYMONTHDAY={}", anchor.d),
-        Freq::Year if r.month.is_none() => format!("{rule};BYMONTH={};BYMONTHDAY={}", anchor.m, anchor.d),
-        Freq::Year => format!("{rule};BYMONTHDAY={}", anchor.d),
-        Freq::Day => rule.to_string(),
+    let mut out = rule.to_string();
+    if r.byday.is_empty() && r.monthday.is_none() {
+        match r.freq {
+            Freq::Week => out += &format!(";BYDAY={}", DAYS[anchor.weekday() as usize]),
+            Freq::Month => out += &format!(";BYMONTHDAY={}", anchor.d),
+            Freq::Year if r.month.is_none() => out += &format!(";BYMONTH={};BYMONTHDAY={}", anchor.m, anchor.d),
+            Freq::Year => out += &format!(";BYMONTHDAY={}", anchor.d),
+            Freq::Day => {}
+        }
     }
+    if r.interval > 1 && r.start.is_none() {
+        out += &format!(";DTSTART={anchor}");
+    }
+    out
 }
 
 pub fn validate(rule: &str) -> bool {
@@ -223,15 +233,16 @@ pub fn first_on_or_after(rule: &str, from: Date) -> Option<Date> {
 
 /// Next due date after a completion.
 ///
-/// Fixed: first grid occurrence strictly after max(due, completed_on); the grid is anchored on `due`.
+/// Fixed: first grid occurrence strictly after max(due, completed_on); the grid is anchored on
+/// `DTSTART`, else on `due`.
 /// After: the first occurrence on or after completed_on + one interval, with the grid anchored there
 /// (exactly that date for rules without a BY* part).
 pub fn next(rule: &str, mode: Mode, due: Option<Date>, completed_on: Date) -> Option<Date> {
     let r = parse_rule(rule)?;
     match mode {
         Mode::Fixed => {
-            let anchor = due.unwrap_or(completed_on);
-            next_after(&r, anchor, anchor.max(completed_on))
+            let due = due.unwrap_or(completed_on);
+            next_after(&r, r.start.unwrap_or(due), due.max(completed_on))
         }
         Mode::After => {
             let n = r.interval;

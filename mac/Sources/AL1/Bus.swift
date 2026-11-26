@@ -25,6 +25,12 @@ final class Bus: ObservableObject {
     private var pending: [Int: CheckedContinuation<Data, Error>] = [:]
     private var timeouts: [Int: Task<Void, Never>] = [:]
 
+    /// Timeouts since the last reply. Two in a row mean the core is stuck, so it gets killed.
+    private var missed = 0
+
+    /// Restarts since the last reply. Each one doubles the wait before the next start, up to 30 s.
+    private var failures = 0
+
     /// A request is waiting on the core.
     var busy: Bool { !pending.isEmpty }
 
@@ -58,7 +64,10 @@ final class Bus: ObservableObject {
         let line = try JSONSerialization.data(withJSONObject: ["id": id, "cmd": cmd, "args": args])
         timeouts[id] = Task {
             do { try await Task.sleep(nanoseconds: 30_000_000_000) } catch { return }
-            take(id)?.resume(throwing: CoreError(message: "CORE TIMEOUT"))
+            guard let cont = take(id) else { return }
+            cont.resume(throwing: CoreError(message: "CORE TIMEOUT"))
+            missed += 1
+            if missed >= 2 { process?.terminate() }
         }
         return try await withCheckedThrowingContinuation { cont in
             pending[id] = cont
@@ -129,12 +138,15 @@ final class Bus: ObservableObject {
         pending.removeAll()
         timeouts.values.forEach { $0.cancel() }
         timeouts.removeAll()
+        missed = 0
         for cont in failed.values { cont.resume(throwing: CoreError(message: "CORE OFFLINE")) }
         scheduleRestart()
     }
 
     private func scheduleRestart() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.start() }
+        let delay = min(30, 1 << min(failures, 5))
+        failures += 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(delay)) { [weak self] in self?.start() }
     }
 
     private func receive(_ chunk: Data, from tag: ObjectIdentifier) {
@@ -149,6 +161,8 @@ final class Bus: ObservableObject {
                 NotificationCenter.default.post(name: .coreChanged, object: nil)
                 continue
             }
+            missed = 0
+            failures = 0
             guard let id = obj["id"] as? Int, let cont = take(id) else { continue }
             if let err = obj["err"] as? String {
                 cont.resume(throwing: CoreError(message: err))

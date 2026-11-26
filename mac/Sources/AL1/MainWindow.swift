@@ -7,6 +7,7 @@ import SwiftUI
 struct MainWindow: View {
     @ObservedObject var store = Store.shared
     @ObservedObject var bus = Bus.shared
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         HStack(spacing: 0) {
@@ -32,6 +33,7 @@ struct MainWindow: View {
         .ignoresSafeArea()
         .frame(minWidth: 620, minHeight: 420)
         .sheet(isPresented: $store.showKeys) { KeysSheet(store: store) }
+        .onAppear { AppDelegate.openMain = { [openWindow] in openWindow(id: "main") } }
     }
 }
 

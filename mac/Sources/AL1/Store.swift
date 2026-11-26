@@ -95,13 +95,27 @@ enum Dates {
     private static let pinned = ProcessInfo.processInfo.environment["AL1_TODAY"]
     static var today: String { pinned ?? iso.string(from: Date()) }
 
-    /// "Wed 25 Nov" for an ISO date, or the input if it doesn't parse.
-    static func day(_ s: String) -> String { iso.date(from: s).map(human.string) ?? s }
+    /// "Wed 25 Nov 2027" for a date in another year.
+    static let humanYear: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .autoupdatingCurrent
+        f.dateFormat = "EEE d MMM yyyy"
+        return f
+    }()
+
+    /// "Wed 25 Nov" for an ISO date, with the year when it isn't this year. The input if it doesn't parse.
+    static func day(_ s: String) -> String { iso.date(from: s).map(label) ?? s }
+
+    private static func label(_ d: Date) -> String {
+        let sameYear = iso.date(from: today).map { Calendar.current.isDate($0, equalTo: d, toGranularity: .year) } ?? true
+        return (sameYear ? human : humanYear).string(from: d)
+    }
 
     static func heading(_ s: String) -> String {
         guard let d = iso.date(from: s), let t = iso.date(from: today) else { return s }
         let days = Calendar.current.dateComponents([.day], from: t, to: d).day ?? 0
-        let base = human.string(from: d)
+        let base = label(d)
         switch days {
         case 0: return "Today · \(base)"
         case 1: return "Tomorrow · \(base)"
@@ -160,6 +174,10 @@ final class Store: ObservableObject {
     private var plan: [PlanItem] = []
     private var notes: [Note] = []
     private var lingering: [String: (todo: Todo, index: Int)] = [:]
+
+    /// Card text whose save failed after its card closed, by todo or note id. The card takes it back
+    /// when it opens again. `body` is a todo's notes or a note's body.
+    private var unsaved: [String: (title: String?, body: String?)] = [:]
     private var loading = false
     private var dirty = false
 
@@ -408,11 +426,10 @@ final class Store: ObservableObject {
 
     // MARK: Actions
 
-    private func send(_ cmd: String, _ args: [String: Any], flash text: String? = nil) {
+    private func send(_ cmd: String, _ args: [String: Any]) {
         Task {
             do {
                 try await bus.write(cmd, args)
-                if let text { flash(text) }
             } catch {
                 flash(error.localizedDescription)
             }
@@ -492,13 +509,38 @@ final class Store: ObservableObject {
         reload()
     }
 
-    func undo() { send("undo", [:], flash: "Undone") }
+    /// ⌘Z undoes the last batch, which may be hours old, so the flash names it.
+    func undo() {
+        struct Undone: Decodable { let summary: String }
+        Task {
+            do {
+                let u = try await bus.write("undo", [:], as: Undone.self)
+                let what = u.summary.split(separator: ":", maxSplits: 1).last ?? Substring(u.summary)
+                flash("Undid " + what.trimmingCharacters(in: .whitespaces))
+            } catch {
+                flash(error.localizedDescription)
+            }
+        }
+    }
 
     func openDetail() {
         guard selection.count == 1, let id = selection.first else { return }
         detailID = detailID == id ? nil : id
         rebuild()
     }
+
+    /// Keeps text a closed card failed to save and reopens that card, unless another one is open.
+    func keepUnsaved(_ id: String, title: String? = nil, body: String? = nil) {
+        let kept = unsaved[id]
+        unsaved[id] = (title ?? kept?.title, body ?? kept?.body)
+        let shown = id == Self.draftID ? current == .notes : rowIDs.contains(id)
+        guard detailID == nil, shown else { return }
+        selection = id == Self.draftID ? [] : [id]
+        detailID = id
+        rebuild()
+    }
+
+    func takeUnsaved(_ id: String) -> (title: String?, body: String?)? { unsaved.removeValue(forKey: id) }
 
     func closeDetail() -> Bool {
         guard detailID != nil else { return false }

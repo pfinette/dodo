@@ -89,8 +89,9 @@ struct DetailHost: View {
         self.model = model
         self.onHeight = onHeight
         let t = model.todo
-        _title = State(initialValue: t.title)
-        _notes = State(initialValue: t.notes)
+        let kept = Store.shared.takeUnsaved(t.id)
+        _title = State(initialValue: kept?.title ?? t.title)
+        _notes = State(initialValue: kept?.body ?? t.notes)
         _baseTitle = State(initialValue: t.title)
         _baseNotes = State(initialValue: t.notes)
         _repeatText = State(initialValue: Self.seriesText(t))
@@ -283,20 +284,26 @@ struct DetailHost: View {
         let value = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard value != baseTitle else { return }
         if value.isEmpty { title = baseTitle; return }
-        let old = baseTitle
+        let (old, id) = (baseTitle, todo.id)
         baseTitle = value
         title = value
-        send("todo.edit", ["id": todo.id, "title": value].merging(scopeArg) { a, _ in a },
-             failed: { baseTitle = old })
+        send("todo.edit", ["id": id, "title": value].merging(scopeArg) { a, _ in a },
+             failed: {
+                 baseTitle = old
+                 if store.detailID != id { store.keepUnsaved(id, title: value) }
+             })
     }
 
     private func commitNotes() {
         let value = notes
         guard value != baseNotes else { return }
-        let old = baseNotes
+        let (old, id) = (baseNotes, todo.id)
         baseNotes = value
-        send("todo.edit", ["id": todo.id, "notes": value].merging(scopeArg) { a, _ in a },
-             failed: { baseNotes = old })
+        send("todo.edit", ["id": id, "notes": value].merging(scopeArg) { a, _ in a },
+             failed: {
+                 baseNotes = old
+                 if store.detailID != id { store.keepUnsaved(id, body: value) }
+             })
     }
 
     private func commitRepeat() {
