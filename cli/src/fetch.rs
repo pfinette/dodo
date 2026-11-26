@@ -11,7 +11,7 @@ pub fn title(url: &str) -> Option<String> {
     }
     let out = Command::new("/usr/bin/curl")
         .args(["-sgL", "--max-time", "4", "--max-filesize", "2000000", "--proto", "=http,https", "--proto-redir", "=http,https"])
-        .args(["-A", "Mozilla/5.0 (Macintosh) doit", "--", url])
+        .args(["-A", "Mozilla/5.0 (Macintosh) Doit", "--", url])
         .output()
         .ok()?;
     extract(&String::from_utf8_lossy(&out.stdout))

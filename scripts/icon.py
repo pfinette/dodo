@@ -1,4 +1,4 @@
-"""do's app icon, after hardware-ui's device_icon.py.
+"""Doit's app icon, after hardware-ui's device_icon.py.
 
 `keys` (the default, the shipped icon) is the day plan as six round keys on a Braun-style face:
 two done and lit green, the next ringed in green, three blank.

@@ -1,6 +1,6 @@
-# do core protocol
+# Doit core protocol
 
-The contract between the Rust core (`cli/`) and its two clients, the `doit` CLI and do.app. The app speaks it through `doit serve`. The CLI builds the same requests from argv.
+The contract between the Rust core (`cli/`) and its two clients, the `doit` CLI and Doit.app. The app speaks it through `doit serve`. The CLI builds the same requests from argv.
 
 ## Transport
 

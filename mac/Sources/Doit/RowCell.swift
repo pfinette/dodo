@@ -1,6 +1,6 @@
 import AppKit
 
-// One painted line of the list. Layout follows the Today device in docs/mockups/do.html.
+// One painted line of the list. Layout follows the Today device in docs/mockups/doit.html.
 
 enum Layout {
     static let rowHeight: CGFloat = 32

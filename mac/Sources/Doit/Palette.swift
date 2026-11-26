@@ -212,7 +212,7 @@ final class Palette: NSObject, NSWindowDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                 self.show(commands: mode == "palette")
                 if let q = env["DOIT_TYPE"] { self.model.query = q }
-                NSLog("do palette window id \(self.panel?.windowNumber ?? -1) key \(self.panel?.isKeyWindow ?? false) fr \(String(describing: self.panel?.firstResponder))")
+                NSLog("Doit palette window id \(self.panel?.windowNumber ?? -1) key \(self.panel?.isKeyWindow ?? false) fr \(String(describing: self.panel?.firstResponder))")
             }
         }
     }

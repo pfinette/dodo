@@ -1,5 +1,5 @@
 import XCTest
-@testable import DoApp
+@testable import Doit
 
 // Decodes real output of the core into the app's Codable mirrors, so a shape change on either side fails here.
 // Needs `cargo build` first. Runs on a temp database.

@@ -12,7 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "light": NSApp.appearance = NSAppearance(named: .aqua)
         default: break
         }
-        // `swift run` has no bundle, so the Dock would show the generic icon. The installed app uses do.icns.
+        // `swift run` has no bundle, so the Dock would show the generic icon. The installed app uses Doit.icns.
         if Bundle.main.bundleIdentifier == nil {
             let png = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../assets/icon.png")
             NSApp.applicationIconImage = NSImage(contentsOf: png.standardized)
@@ -48,14 +48,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct DoMain: App {
+struct DoitApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     /// A write to a core that just exited would otherwise kill the app. Bus catches the error instead.
     init() { signal(SIGPIPE, SIG_IGN) }
 
     var body: some Scene {
-        Window("do", id: "main") { MainWindow() }
+        Window("Doit", id: "main") { MainWindow() }
             .windowStyle(.hiddenTitleBar)
             .defaultSize(width: 760, height: 560)
             .commands {

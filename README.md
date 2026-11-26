@@ -1,4 +1,4 @@
-# do
+# Doit
 
 A personal todo app for one user, meant to replace Things. Fast and calm, keyboard first, with an Ivy Lee daily plan and full CLI access for AI.
 
@@ -12,7 +12,7 @@ Status: V1 build. The core (`cli/`) and the Mac app (`mac/`) both run. Start wit
 ./install.sh
 ```
 
-This builds both parts and installs `~/.local/bin/doit` and `/Applications/Werkzeuge/do.app`. The database lives at `~/.config/doit/doit.db`.
+This builds both parts and installs `~/.local/bin/doit` and `/Applications/Werkzeuge/Doit.app`. The database lives at `~/.config/doit/doit.db`.
 
 ## Develop
 

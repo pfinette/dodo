@@ -1,4 +1,4 @@
-// `doit serve`: JSON lines on stdin and stdout for do.app (docs/protocol.md).
+// `doit serve`: JSON lines on stdin and stdout for Doit.app (docs/protocol.md).
 
 use crate::cmd::{dispatch, Ctx};
 use crate::db::{self, Res};

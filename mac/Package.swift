@@ -3,13 +3,13 @@
 import PackageDescription
 
 let package = Package(
-    name: "DoApp",
+    name: "Doit",
     platforms: [.macOS(.v15)],
     targets: [
         .executableTarget(
-            name: "DoApp",
-            path: "Sources/DoApp"
+            name: "Doit",
+            path: "Sources/Doit"
         ),
-        .testTarget(name: "DoAppTests", dependencies: ["DoApp"], path: "Tests"),
+        .testTarget(name: "DoitTests", dependencies: ["Doit"], path: "Tests"),
     ]
 )

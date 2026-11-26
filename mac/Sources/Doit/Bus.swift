@@ -124,7 +124,7 @@ final class Bus: ObservableObject {
             // A restarted core may have missed changes, so every view refetches.
             NotificationCenter.default.post(name: .coreChanged, object: nil)
         } catch {
-            NSLog("do: can't start core at \(p.executableURL?.path ?? "?"): \(error)")
+            NSLog("Doit: can't start core at \(p.executableURL?.path ?? "?"): \(error)")
             scheduleRestart()
         }
     }

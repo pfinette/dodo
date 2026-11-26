@@ -215,7 +215,7 @@ final class PlanSession: NSObject, NSWindowDelegate {
         if ProcessInfo.processInfo.environment["DOIT_OPEN"] == "plan" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                 self.show(today: ProcessInfo.processInfo.environment["DOIT_PLAN"] == "today")
-                NSLog("do plan window id \(self.window?.windowNumber ?? -1)")
+                NSLog("Doit plan window id \(self.window?.windowNumber ?? -1)")
             }
         }
     }
@@ -413,7 +413,7 @@ struct PlanView: View {
         let n = model.picked.count
         let left = model.undecided.count
         return HStack(spacing: 14) {
-            Text("DO").font(.din(15)).tracking(3).foregroundStyle(Color(Theme.ink))
+            Text("DOIT").font(.din(15)).tracking(3).foregroundStyle(Color(Theme.ink))
             Text("Planning \(Dates.day(model.date))")
                 .font(.din(10)).tracking(1.2).textCase(.uppercase).foregroundStyle(Color(Theme.dimLabel))
             Spacer()

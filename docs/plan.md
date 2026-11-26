@@ -1,6 +1,6 @@
-# do — Stack, architecture and design proposal
+# Doit — Stack, architecture and design proposal
 
-Proposal for review. Approved parts move to `docs/decisions.md` and `SPEC.md`. Everything here is approved (D20–D26). Mockups are in `docs/mockups/do.html`.
+Proposal for review. Approved parts move to `docs/decisions.md` and `SPEC.md`. Everything here is approved (D20–D26). Mockups are in `docs/mockups/doit.html`.
 
 ---
 
@@ -35,7 +35,7 @@ Swift app on a Rust core.
 - **Hand-mirrored types.** Swift `Codable` structs copy the Rust JSON shapes, and drift shows up as a runtime decode error. Shared JSON fixtures, tested on both sides, catch most of it.
 - **SwiftUI on macOS is uneven.** Keyboard focus and inline editing are its weak spots. The list and the notes editor will be AppKit views wrapped for SwiftUI, which is more code than the SwiftUI version would suggest.
 - **The look is all custom.** Native controls give behavior, not the hardware look. Every switch, LCD and lamp gets drawn again in SwiftUI `Canvas`.
-- **erg's painting code doesn't carry over.** `erg/desk/src/paint.rs` is egui. The skill's SwiftUI notes are thin, so do becomes the SwiftUI reference for hardware-ui.
+- **erg's painting code doesn't carry over.** `erg/desk/src/paint.rs` is egui. The skill's SwiftUI notes are thin, so Doit becomes the SwiftUI reference for hardware-ui.
 - **Version coupling.** The app needs a `doit` binary that speaks its protocol. The app bundle carries its own copy, built in the same `install.sh` run as `~/.local/bin/doit`.
 
 ### 1.4 Runners-up
@@ -81,9 +81,9 @@ doit/
     src/export.rs   JSON and Markdown export
     src/things.rs   one-time Things import
     tests/
-  mac/              Swift package, do.app; draws only
+  mac/              Swift package, Doit.app; draws only
     Package.swift
-    Sources/DoApp/
+    Sources/Doit/
       App.swift         lifecycle, windows, menus, keys
       Bus.swift         runs `doit serve`, sends requests, receives events
       Model.swift       Codable mirrors of the core's JSON
@@ -96,7 +96,7 @@ doit/
       PlanSession.swift
       Palette.swift     ⌘P command palette
     Tests/          decodes the shared fixtures in cli/tests/fixtures/json
-  install.sh        builds both, installs `doit` and do.app together
+  install.sh        builds both, installs `doit` and Doit.app together
 ```
 
 ### 2.2 How the app talks to the core
@@ -200,7 +200,7 @@ meta      (key PRIMARY KEY, value)                 -- schema version, settings
 - **Capture time.** File names carry the phone's UTC timestamp (`2026-11-24T08-31-05Z-x7.txt`), which becomes `created_at`, so ages count from capture.
 - **Links.** A body that is only a URL becomes a todo, and `fetch.rs` fills the title.
 - **When.** The app pulls every 5 minutes and when it becomes active. `doit capture pull` does the same from the shell.
-- **App closed.** Captures wait on the Storage Box until do next runs (3.26).
+- **App closed.** Captures wait on the Storage Box until Doit next runs (3.26).
 
 ### 2.9 Quick-entry parser
 
@@ -247,15 +247,15 @@ hardware-ui, drawn flat. The window is all screen, with no faceplate, bezels, LC
 
 Adjustments, each a deliberate break from the skill:
 
-- **The screen is light in light mode.** The skill keeps screens dark in both themes. That suits erg and JPEGmicro, which show data in short looks. do is different, because it is read and typed in all day.
+- **The screen is light in light mode.** The skill keeps screens dark in both themes. That suits erg and JPEGmicro, which show data in short looks. Doit is read and typed in all day.
 - **No faceplate.** Controls are words: a switch is its positions with the selected one in ink, and a button is its legend. The skill's bezels and outlines add chrome to a window opened all day.
-- **Overdue uses the skill's error red.** The skill reserves that red for error words. With no reminders (D8), overdue is do's only alarm, so it gets the one color that already means "something is wrong".
+- **Overdue uses the skill's error red.** The skill reserves that red for error words. With no reminders (D8), overdue is Doit's only alarm, so it gets the one color that already means "something is wrong".
 - **Todo titles use SF Pro, not mono.** The skill puts short lines in mono. A screen of 40 mono titles reads like a log file, and titles are language Pascal reads all day. Ages, dates, counts and tag boxes stay mono.
 - **Rows are 32 pt, not 26.** Titles at 14 pt need the room, and Things sits near this height.
 
 ### 3.2 Main window
 
-SPEC 3.14 describes it. The code is in `mac/Sources/DoApp/MainWindow.swift`.
+SPEC 3.14 describes it. The code is in `mac/Sources/Doit/MainWindow.swift`.
 
 ### 3.3 Screens in the mockup
 
@@ -270,7 +270,7 @@ The mockup draws the earlier faceplate layout. What each screen holds still appl
 
 ### 3.4 Keys
 
-Shortcuts follow Things wherever do has the same action, so muscle memory carries over.
+Shortcuts follow Things wherever Doit has the same action, so muscle memory carries over.
 
 | Key | Action | Same as Things |
 |---|---|---|

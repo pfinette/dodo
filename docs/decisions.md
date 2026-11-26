@@ -38,7 +38,7 @@
 | D32 | 2026-11-26 | `email` and `call` merge into one tag, `contact`, letter C. `tag.merge` does the merge | Both mean "reach a person". One tag, one letter |
 | D33 | 2026-11-26 | One layout: the flat window, all screen, graphite in dark mode. The Classic faceplate is gone (Q26) | Pascal uses only the compact layout |
 | D34 | 2026-11-26 | The daily upkeep drops change-log batches older than 90 days. They can no longer be undone | Old row images kept purged todos alive and grew the file without end. Nobody undoes a three-month-old batch |
-| D35 | 2026-11-26 | The app is do, the CLI `doit`, the Swift target `DoApp`. Data lives in `~/.config/doit/doit.db`, env vars start `DOIT_`, and the bundle ID is `local.do`. The Keychain item and Storage Box folder keep the name `al1-capture`. Supersedes D29's names | Pascal wanted the plainest name. `do` is a reserved word in zsh, bash and Swift, so the CLI and the Swift target need other names. `al1-capture` lives off this Mac, on the phone and the Storage Box |
+| D35 | 2026-11-26 | The app, the Swift target and the bundle are Doit (`local.doit`). The CLI is `doit`, data lives in `~/.config/doit/doit.db`, and env vars start `DOIT_`. The Keychain item and Storage Box folder keep the name `al1-capture`. Supersedes D29's names | Pascal wanted one plain name. `do` is reserved in zsh, bash and Swift, so Doit it is. `al1-capture` lives off this Mac, on the phone and the Storage Box |
 
 ## Open
 
@@ -50,6 +50,6 @@ Calls made during the build. Each is implemented as stated, and confirming it mo
 | Q23 | How does an AI propose a plan (3.810)? | Claude writes the plan with `plan.set`. The planning session opens pre-filled with it, and Pascal's commit replaces it. There is no "proposed" state |
 | Q24 | Should D23's spikes be throwaway code? | No. Each spike became the production component, and all three risks are retired (plan §1.5) |
 | Q25 | What does closing quick entry by clicking away do? | Saves non-empty text, as Things does. Esc discards |
-| Q27 | Does closing the window quit AL 1? | No. The app keeps running for the ⌃Space hotkey and the phone pull. A Dock click reopens the window, and ⌘Q quits |
+| Q27 | Does closing the window quit Doit? | No. The app keeps running for the ⌃Space hotkey and the phone pull. A Dock click reopens the window, and ⌘Q quits |
 
 Proposals and their reasoning are in `docs/plan.md`.
