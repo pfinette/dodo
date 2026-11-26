@@ -8,8 +8,7 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "AL1",
-            path: "Sources/AL1",
-            swiftSettings: [.swiftLanguageMode(.v5)]
+            path: "Sources/AL1"
         ),
         .testTarget(name: "AL1Tests", dependencies: ["AL1"], path: "Tests"),
     ]

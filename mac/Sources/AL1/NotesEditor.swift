@@ -151,8 +151,11 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
         return [.font: baseFont, .foregroundColor: Theme.screenText, .paragraphStyle: p]
     }
 
+    /// The editors live on the main thread, so their text storage edits arrive there too.
     func textStorage(_ storage: NSTextStorage, didProcessEditing mask: NSTextStorageEditActions, range: NSRange, changeInLength delta: Int) {
-        guard mask.contains(.editedCharacters), textView?.hasMarkedText() != true else { return }
+        guard mask.contains(.editedCharacters) else { return }
+        let tv = textView
+        guard MainActor.assumeIsolated({ tv?.hasMarkedText() }) != true else { return }
         style(storage)
     }
 
