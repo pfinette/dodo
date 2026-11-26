@@ -165,6 +165,29 @@ fn one_bad_file_does_not_block_the_others() {
 }
 
 #[test]
+fn oversized_or_multiline_captures_are_not_parsed() {
+    let mut t = T::new();
+    let html = format!("<!DOCTYPE html><style>a {{ color: #cccccc }} #popuptitle {{ }}</style> every day fri {}", "x".repeat(20_000));
+    t.put("2026-11-24T08-00-00Z-a.txt", &html);
+    t.put("2026-11-24T08-01-00Z-b.txt", "Article title #read\nhttps://example.com/a fri");
+    let out = t.run("capture.pull", json!({})).unwrap();
+    let todos = out["todos"].as_array().unwrap();
+
+    let page = &todos[0];
+    assert_eq!(page["tags"], json!([]));
+    assert!(page["date"].is_null() && page["series"].is_null());
+    assert_eq!(page["title"].as_str().unwrap().chars().count(), 201, "200 characters and an ellipsis");
+    assert!(page["notes"].as_str().unwrap().ends_with("[cut at 10000 characters]"));
+
+    let shared = &todos[1];
+    assert_eq!(shared["title"], "Article title #read");
+    assert_eq!(shared["tags"], json!([]));
+    assert_eq!(shared["notes"], "Article title #read\nhttps://example.com/a fri");
+    let tags: i64 = t.conn.query_row("SELECT count(*) FROM tag", [], |r| r.get(0)).unwrap();
+    assert_eq!(tags, 0);
+}
+
+#[test]
 fn plain_http_only_for_a_local_host() {
     let mut t = T::new();
     for url in ["http://localhost.example.com/dav/", "http://127.0.0.1.example.com/dav/", "http://example.com/dav/", "https://u:p@example.com/dav/"] {

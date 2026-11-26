@@ -51,6 +51,7 @@ Doit replaces Things. How Things was actually used shaped the concept list: no p
 - 3.23 Entry points: Action Button, home or lock-screen widget, share sheet, Siri.
 - 3.24 A link shared from Safari or any app arrives in the Inbox as a link todo (3.14).
 - 3.25 The same inline syntax works (`milk #personal`, `call Becky fri`). The Mac parses it on arrival.
+  - Only a one-line capture of at most 1,000 characters is parsed. A longer or multi-line one arrives with no tags, date or repeat. Its first line, cut to 200 characters, is the title, and its text, cut to 10,000 characters, is the notes.
 - 3.26 Items arrive when the Mac next picks them up. The Mac does not need to be awake when the phone captures.
 - 3.27 Transport:
   - a dedicated Storage Box sub-account, writable, WebDAV on, with its own folder

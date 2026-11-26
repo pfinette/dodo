@@ -33,8 +33,12 @@ pub fn pull(conn: &mut Connection, dry_run: bool) -> Res<Value> {
         // A file that can't be fetched waits for the next pull instead of blocking the others.
         let Ok(body) = curl(&auth, &[], &format!("{base}{}", encode(name))) else { continue };
         let body = String::from_utf8_lossy(&body);
-        // A body the parser empties (only "#foo") keeps its raw text as the title.
-        let spec = prepare_text(&body, "", today, true).or_else(|_| prepare_text(&body, "", today, false)).ok();
+        let spec = if is_quick_entry(&body) {
+            // A body the parser empties (only "#foo") keeps its raw text as the title.
+            prepare_text(&body, "", today, true).or_else(|_| prepare_text(&body, "", today, false)).ok()
+        } else {
+            unparsed(&body, today)
+        };
         let spec = spec.map(|mut s| {
             s.todo.created_at = timestamp_ms(name);
             s
@@ -72,6 +76,38 @@ pub fn pull(conn: &mut Connection, dry_run: bool) -> Res<Value> {
     }
     let todos = ids.iter().map(|id| store::todo(conn, today, id)).collect::<Res<Vec<_>>>()?;
     Ok(json!({ "imported": todos.len(), "todos": todos, "delete_failed": failed }))
+}
+
+const PARSE_MAX: usize = 1000;
+const TITLE_MAX: usize = 200;
+const NOTES_MAX: usize = 10_000;
+
+/// A capture is parsed only when it looks like quick entry: one line, at most `PARSE_MAX` characters.
+/// Anything bigger, such as a shared page's HTML, would turn its `#` colors and ids into tags.
+fn is_quick_entry(body: &str) -> bool {
+    let body = body.trim();
+    !body.contains('\n') && body.chars().count() <= PARSE_MAX
+}
+
+/// An oversized capture lands with no tags, date or repeat.
+/// Its first line, clipped, is the title, and the body, clipped, is the notes.
+fn unparsed(body: &str, today: Date) -> Option<NewAdd> {
+    let body = body.trim();
+    let first = body.lines().map(str::trim).find(|l| !l.is_empty())?;
+    let notes = if body.chars().count() > NOTES_MAX {
+        format!("{}\n\n[cut at {NOTES_MAX} characters]", clip(body, NOTES_MAX))
+    } else {
+        body.to_string()
+    };
+    prepare_text(&clip(first, TITLE_MAX), &notes, today, false).ok()
+}
+
+/// The first `max` characters of `s`, with an ellipsis when it was longer.
+fn clip(s: &str, max: usize) -> String {
+    match s.char_indices().nth(max) {
+        Some((i, _)) => format!("{}…", &s[..i]),
+        None => s.to_string(),
+    }
 }
 
 /// The Keychain password. `$AL1_CAPTURE_PASSWORD`, when set, replaces the Keychain lookup (tests only).

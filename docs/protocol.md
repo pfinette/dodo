@@ -177,7 +177,7 @@ Undo refuses when a row in the batch has changed since. `force` overrides. A tag
 | cmd | args | ok |
 |---|---|---|
 | `parse` | `text` | Parse result. Reads nothing, writes nothing |
-| `capture.pull` | | `{"imported":2, "todos":[Todo], "delete_failed":0}`. A file that fails to download waits for the next pull |
+| `capture.pull` | | `{"imported":2, "todos":[Todo], "delete_failed":0}`. A file that fails to download waits for the next pull. A capture longer than one line or 1,000 characters is imported unparsed (SPEC 3.25) |
 | `capture.config` | `url` (https), `user` | `{}`. The password lives in the Keychain item `al1-capture` |
 | `export` | `format` (`json` or `md`) | `{"text":…}` |
 | `import.things` | `path` | `{"todos":n, "notes":n, "skipped":n}` |

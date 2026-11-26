@@ -6,7 +6,7 @@ One-time setup for SPEC 3.2. The phone PUTs one text file per capture into a Sto
 
 - In Hetzner Robot, open the Storage Box and add a sub-account.
 - Set its base directory to a new folder, such as `/al1-capture`.
-- Turn on WebDAV and writes. Leave Samba, SSH and external reachability off unless you need them.
+- Turn on WebDAV, writes and external reachability. The phone and the Mac sit outside Hetzner's network, so without external reachability neither can connect. Leave Samba and SSH off.
 - Note the sub-account's user (`uXXXXXX-subN`) and password.
 - The WebDAV URL is `https://uXXXXXX-subN.your-storagebox.de/`.
 
