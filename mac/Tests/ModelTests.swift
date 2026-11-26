@@ -37,7 +37,7 @@ final class ModelTests: XCTestCase {
     func testCoreShapesDecode() throws {
         let todo = try Bus.decoder.decode(Todo.self, from: raw("todo.add", #"{"text":"Water the plants every day #call","date":"2026-11-20"}"#))
         XCTAssertEqual(todo.series?.text, "every day")
-        _ = try raw("plan.set", #"{"ids":["\#(todo.id)"],"session":"morning"}"#)
+        _ = try raw("plan.set", #"{"ids":["\#(todo.id)"],"date":"today"}"#)
         _ = try raw("note.add", #"{"body":"Boat names"}"#)
 
         let today = try Bus.decoder.decode(ViewResult.self, from: raw("view", #"{"name":"today"}"#))
@@ -46,7 +46,7 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(counts.planTotal, 1)
         _ = try Bus.decoder.decode([Tag].self, from: raw("tag.list"))
         _ = try Bus.decoder.decode([Note].self, from: raw("note.list"))
-        _ = try Bus.decoder.decode(Candidates.self, from: raw("plan.candidates", #"{"session":"evening"}"#))
+        _ = try Bus.decoder.decode(Candidates.self, from: raw("plan.candidates", #"{}"#))
         _ = try Bus.decoder.decode(Plan.self, from: raw("plan.show"))
         _ = try Bus.decoder.decode(SearchResult.self, from: raw("search", #"{"q":"dad"}"#))
         let parsed = try Bus.decoder.decode(ParseResult.self, from: raw("parse", #"{"text":"call Becky fri #call"}"#))

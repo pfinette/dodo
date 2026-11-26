@@ -1,150 +1,183 @@
 import SwiftUI
 
-// The window: title strip, VIEWS side screen, main screen and the control row.
+// The main window. The whole window is the screen, so there are no boxes, rules or LCDs.
+// Views sit on a slightly darker panel on the left with their ⌘-number and FOCUS. The list fills
+// the rest, with three text keys in its footer.
 
 struct MainWindow: View {
     @ObservedObject var store = Store.shared
     @ObservedObject var bus = Bus.shared
 
     var body: some View {
-        VStack(spacing: 0) {
-            TitleStrip(store: store, bus: bus)
-            HStack(spacing: 10) {
-                Sidebar(store: store).frame(width: 210)
-                ScreenBox { ListView(store: store) }
+        HStack(spacing: 0) {
+            VStack(spacing: 0) {
+                Color.clear.frame(height: 34)
+                Sidebar(store: store).frame(maxHeight: .infinity)
+                HStack {
+                    TextKey(title: "Focus \(store.focus ?? "off")", help: "Show one tag's todos only") { store.showFocusMenu() }
+                    Spacer(minLength: 0)
+                }
+                .padding(.leading, 20)
+                .frame(height: 40)
             }
-            .padding(.horizontal, 12)
-            ControlRow(store: store)
+            .frame(width: 172)
+            .background(Color(Theme.face))
+            VStack(spacing: 0) {
+                StatusStrip(store: store, bus: bus)
+                ListView(store: store).padding(.leading, 8)
+                Footer(store: store)
+            }
         }
-        .background(Color(Theme.face))
+        .background(Color(Theme.screen))
         .ignoresSafeArea()
-        .frame(minWidth: 940, minHeight: 520)
+        .frame(minWidth: 620, minHeight: 420)
         .sheet(isPresented: $store.showKeys) { KeysSheet(store: store) }
     }
 }
 
-struct TitleStrip: View {
+/// A tracked uppercase word, as printed on the device.
+private struct Word: View {
+    let text: String
+    var color = Theme.screenDim
+    init(_ text: String, _ color: NSColor = Theme.screenDim) {
+        self.text = text
+        self.color = color
+    }
+
+    var body: some View {
+        Text(text).font(.din(10)).tracking(1.2).textCase(.uppercase).foregroundStyle(Color(color)).lineLimit(1)
+    }
+}
+
+/// Status on the right of the title bar. Each word shows only when it has something to say.
+private struct StatusStrip: View {
     @ObservedObject var store: Store
     @ObservedObject var bus: Bus
 
     var body: some View {
         let counts = store.counts
-        HStack(spacing: 14) {
-            Text("AL 1").font(.din(15)).tracking(3).foregroundStyle(Color(Theme.ink))
-            if let f = store.focus {
-                Text("FOCUS \(f)").font(.din(10)).tracking(1.2).textCase(.uppercase).foregroundStyle(Color(Theme.dimLabel))
-            }
+        HStack(spacing: 18) {
             Spacer()
             if !bus.online {
-                LCD { Text("Core offline").foregroundStyle(Color(Theme.overdueText)) }
+                Word("Core offline", Theme.overdueText)
             } else if let s = store.status {
-                LCD { Text(s) }.frame(maxWidth: 360)
+                Word(s).frame(maxWidth: 280, alignment: .trailing)
             }
-            let done = counts?.planDone ?? 0, total = counts?.planTotal ?? 0
-            LCD { Text("Plan"); Text("\(done)/\(total)").foregroundStyle(Color(total > 0 ? Theme.accentText : Theme.screenDim)) }
-            let over = counts?.overdue ?? 0
-            LCD {
-                Text("Overdue")
-                if over > 0 { Lamp() }
-                Text("\(over)").foregroundStyle(Color(over > 0 ? Theme.overdueText : Theme.screenDim))
+            if let f = store.focus { Word("Focus \(f)", Theme.screenText) }
+            if let over = counts?.overdue, over > 0 { Word("\(over) overdue", Theme.overdueText) }
+            // Today's title row shows the plan itself.
+            if let total = counts?.planTotal, total > 0, store.current != .today {
+                Word("Plan \(counts?.planDone ?? 0)/\(total)", Theme.accentText)
             }
         }
-        .padding(.leading, 80)
-        .padding(.trailing, 12)
-        .frame(height: 32)
+        .padding(.leading, 24)
+        .padding(.trailing, 20)
+        .frame(height: 34)
     }
 }
 
-struct Sidebar: View {
+private struct Sidebar: View {
     @ObservedObject var store: Store
 
     var body: some View {
-        ScreenBox {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Cap("Views")
-                    ForEach(ViewKind.builtins, id: \.self) { kind in
-                        NavItem(store: store, kind: kind)
-                    }
-                    if !store.pinnedTags.isEmpty {
-                        Divider().overlay(Color(Theme.rowLine)).padding(.horizontal, 14).padding(.vertical, 8)
-                        Cap("Tags")
-                        ForEach(store.pinnedTags) { tag in NavItem(store: store, kind: .tag(tag.name)) }
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(ViewKind.builtins.enumerated()), id: \.offset) { i, kind in
+                    NavItem(store: store, kind: kind, key: ViewKind.key(i))
                 }
-                .padding(.vertical, 10)
+                if !store.pinnedTags.isEmpty {
+                    Color.clear.frame(height: 16)
+                    ForEach(store.pinnedTags) { tag in NavItem(store: store, kind: .tag(tag.name), key: nil) }
+                }
             }
+            .padding(.top, 12)
+            .padding(.bottom, 8)
         }
+        .scrollIndicators(.never)
     }
 }
 
-struct Cap: View {
-    let text: String
-    init(_ text: String) { self.text = text }
-    var body: some View {
-        Text(text).font(.mono(10, .medium)).tracking(1.4).textCase(.uppercase)
-            .foregroundStyle(Color(Theme.screenDim))
-            .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 6)
-    }
-}
-
-struct NavItem: View {
+/// One view: its ⌘-number (or tag letter), its name and its count. The current one is set bold.
+private struct NavItem: View {
     @ObservedObject var store: Store
     let kind: ViewKind
+    let key: String?
 
     var body: some View {
         let selected = store.current == kind
         HStack(spacing: 10) {
-            if case .tag(let name) = kind {
-                if let l = store.letters[name] { TagLetterBox(letter: l) } else { Color.clear.frame(width: 14, height: 14) }
-            } else {
-                Text(kind.glyph).font(.mono(11)).foregroundStyle(Color(Theme.screenDim)).frame(width: 14)
+            Group {
+                if case .tag(let name) = kind {
+                    if let l = store.letters[name] { TagLetterBox(letter: l) }
+                } else if let key {
+                    Text(key).font(.mono(11, selected ? .bold : .regular))
+                        .foregroundStyle(Color(selected ? Theme.screenText : Theme.screenFaint))
+                }
             }
-            Text(kind.title).font(.system(size: 13)).foregroundStyle(Color(Theme.screenText)).lineLimit(1)
+            .frame(width: 14, alignment: .leading)
+            Text(kind.title).font(.system(size: 13, weight: selected ? .semibold : .regular))
+                .foregroundStyle(Color(Theme.screenText)).lineLimit(1)
             Spacer(minLength: 0)
-            if let n = store.count(for: kind) {
-                Text("\(n)").font(.mono(11, .medium)).foregroundStyle(Color(Theme.screenDim))
+            if let n = store.count(for: kind), n > 0 {
+                Text("\(n)").font(.mono(11)).foregroundStyle(Color(Theme.screenDim))
             }
         }
-        .padding(.horizontal, 14)
-        .frame(height: 28)
-        .background(selected ? Color(Theme.rowSel) : .clear)
-        .overlay(alignment: .leading) { if selected { Rectangle().fill(Color(Theme.screenText)).frame(width: 2) } }
+        .padding(.leading, 20)
+        .padding(.trailing, 14)
+        .frame(height: 26)
         .contentShape(Rectangle())
         .onTapGesture { store.current = kind }
+        .help(key.map { "⌘\($0)" } ?? "")
         .accessibilityLabel(kind.title)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 }
 
-struct ControlRow: View {
+private struct Footer: View {
     @ObservedObject var store: Store
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 22) {
-            Printed("Focus") {
-                PositionSwitch(options: ["Off", store.focus ?? "Tag ▾"], selected: store.focus == nil ? 0 : 1) { i in
-                    if i == 0 { store.setFocus(nil) } else { store.showFocusMenu() }
-                }
+        HStack(spacing: 22) {
+            if store.lastPull != nil {
+                TimelineView(.periodic(from: .now, by: 20)) { _ in Word("Phone \(pullText)") }
             }
-            Printed("⌘N") { HWButton(title: "New") { store.newItem() } }
-            Printed("⌘F") { HWButton(title: "Search") { store.onSearch() } }
             Spacer()
-            Printed("Phone pull") {
-                TimelineView(.periodic(from: .now, by: 20)) { _ in
-                    LCD(height: 24, minWidth: 64) { Text(pullText) }
-                }
-            }
-            Printed("Inbox") {
-                let n = store.counts?.inbox ?? 0
-                LCD(height: 24, minWidth: 64) { Text("\(n)").foregroundStyle(Color(n > 0 ? Theme.screenText : Theme.screenDim)) }
-            }
-            Printed("⌘⇧I") { HWButton(title: "Plan", signal: true) { store.onPlan() } }
+            TextKey(title: "New", help: "⌘N") { store.newItem() }
+            TextKey(title: "Search", help: "⌘F") { store.onSearch() }
+            TextKey(title: "Plan", help: "⌘⇧I", signal: true) { store.onPlan() }
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 10)
-        .frame(height: 76, alignment: .bottom)
+        .padding(.leading, 24)
+        .padding(.trailing, 20)
+        .frame(height: 40)
     }
 
-    private var pullText: String { store.minutesSincePull.map { $0 < 1 ? "Now" : "\($0) min" } ?? "Off" }
+    private var pullText: String { store.minutesSincePull.map { $0 < 1 ? "now" : "\($0) min" } ?? "" }
+}
+
+/// A word that works as a button. Plan is the one key that carries the signal color.
+struct TextKey: View {
+    let title: String
+    let help: String
+    var signal = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { Text(title) }
+            .buttonStyle(TextKeyStyle(color: signal ? Theme.accentText : Theme.screenText))
+            .help(help)
+    }
+}
+
+private struct TextKeyStyle: ButtonStyle {
+    let color: NSColor
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.din(11))
+            .tracking(1.2)
+            .textCase(.uppercase)
+            .foregroundStyle(Color(color).opacity(configuration.isPressed ? 0.5 : 1))
+            .frame(minHeight: 28)
+            .contentShape(Rectangle())
+    }
 }

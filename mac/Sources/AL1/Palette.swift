@@ -172,8 +172,8 @@ final class PaletteModel: ObservableObject {
         }
         add("New Todo", "+") { s.onNewTodo() }
         add("New Note", "✎", "⌘N") { s.current = .notes; s.newItem() }
-        add("Plan Tomorrow", "★", "⌘⇧I") { PlanSession.shared.show(session: "evening") }
-        add("Plan Today", "★") { PlanSession.shared.show(session: "morning") }
+        add("Plan Tomorrow", "★", "⌘⇧I") { PlanSession.shared.show() }
+        add("Plan Today", "★") { PlanSession.shared.show(today: true) }
         for (i, k) in ViewKind.builtins.enumerated() { add("Go to \(k.title)", k.glyph, "⌘\(ViewKind.key(i))") { s.current = k } }
         for t in s.pinnedTags { add("Go to \(t.name)", "#", "TAG") { s.current = .tag(t.name) } }
         if s.focus != nil { add("Focus off", "◎") { s.setFocus(nil) } }

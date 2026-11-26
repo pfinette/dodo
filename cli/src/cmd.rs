@@ -26,7 +26,7 @@ pub fn dispatch(conn: &mut Connection, ctx: &Ctx, cmd: &str, args: &Value) -> Re
         "counts" => return views::counts(conn, today, &a.filter()?),
         "search" => return views::search(conn, today, a.str("q")?),
         "plan.show" => return plan::show(conn, today, a.date("date", today)?.flatten().unwrap_or(today)),
-        "plan.candidates" => return plan::candidates(conn, today, a.opt_str("session").unwrap_or("evening")),
+        "plan.candidates" => return plan::candidates(conn, today, plan_date(&a, today)?),
         "tag.list" => return store::tags(conn),
         "note.list" => {
             let mut sql = String::from("n.archived = ?1");
@@ -239,16 +239,12 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
             (format!("to note {}", t.title), json!(store::note(tx, &note)?))
         }
         "plan.set" => {
-            let session = a.opt_str("session").unwrap_or("evening");
-            let date = match a.date("date", today)? {
-                Some(Some(d)) => d,
-                _ => plan::session_date(session, today)?,
-            };
+            let date = plan_date(a, today)?;
             let ids = a.strs("ids")?;
             if ids.iter().any(|id| ids.iter().filter(|x| *x == id).count() > 1) {
                 return err("a todo can be in the plan only once");
             }
-            plan::set(tx, date, &ids, session)?;
+            plan::set(tx, date, &ids)?;
             (format!("plan {date}: {} items", ids.len()), plan::show(tx, today, date)?)
         }
         "tag.add" => {
@@ -273,6 +269,31 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
             }
             tag_fields(tx, &id, a)?;
             (format!("tag edit {name}"), store::tag_json(tx, &final_name)?)
+        }
+        "tag.merge" => {
+            let name = store::tag_name(a.str("name")?)?;
+            let into = store::tag_name(a.str("into")?)?;
+            let Some(id) = store::tag_id(tx, &name)? else { return err(format!("no tag {name}")) };
+            let Some(into_id) = store::tag_id(tx, &into)? else { return err(format!("no tag {into}")) };
+            if id == into_id {
+                return err("a tag can't merge into itself");
+            }
+
+            // Every todo, note and series with `name` gets `into`, then `name` goes.
+            for (link, col) in [("todo_tag", "todo_id"), ("note_tag", "note_id"), ("series_tag", "series_id")] {
+                let owners: Vec<String> = tx
+                    .prepare(&format!("SELECT {col} FROM {link} WHERE tag_id = ?1"))?
+                    .query_map([&id], |r| r.get(0))?
+                    .collect::<Result<_, _>>()?;
+                for o in owners {
+                    tx.delete(link, &[(col, json!(o)), ("tag_id", json!(id))])?;
+                    if tx.get(link, &[(col, json!(o)), ("tag_id", json!(into_id))])?.is_none() {
+                        tx.insert(link, row(vec![(col, json!(o)), ("tag_id", json!(into_id))]))?;
+                    }
+                }
+            }
+            tx.delete("tag", &key(&id))?;
+            (format!("tag merge {name} into {into}"), store::tag_json(tx, &into)?)
         }
         "tag.delete" => {
             let name = store::tag_name(a.str("name")?)?;
@@ -424,6 +445,11 @@ pub fn insert_note(tx: &mut Tx, title: &str, body: &str, tags: &[String]) -> Res
         store::set_tag(tx, "note_tag", "note_id", &id, t, true)?;
     }
     Ok(id)
+}
+
+/// The day a plan command works on: `date`, default tomorrow (SPEC 3.81).
+fn plan_date(a: &Args, today: Date) -> Res<Date> {
+    Ok(a.date("date", today)?.flatten().unwrap_or(today.add_days(1)))
 }
 
 fn tag_fields(tx: &mut Tx, id: &str, a: &Args) -> Res<()> {

@@ -512,7 +512,7 @@ final class Store: ObservableObject {
                 var rest = ids[...]
                 let full = cur.items.sorted { $0.rank < $1.rank }.map(\.todo.id)
                     .map { shown.contains($0) ? rest.popFirst() ?? $0 : $0 } + rest
-                try await bus.write("plan.set", ["date": cur.date, "ids": full, "session": cur.session ?? "evening"])
+                try await bus.write("plan.set", ["date": cur.date, "ids": full])
             } catch {
                 flash(error.localizedDescription)
                 reload()

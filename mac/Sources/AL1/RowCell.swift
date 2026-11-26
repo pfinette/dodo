@@ -4,20 +4,16 @@ import AppKit
 
 enum Layout {
     static let rowHeight: CGFloat = 32
-    static let headHeight: CGFloat = 44
     static let headerHeight: CGFloat = 36
     static let messageHeight: CGFloat = 96
     static let detailHeight: CGFloat = 170
     static let noteHeight: CGFloat = 48
 
-    /// The compact layout is the default. View › Classic Layout switches back.
-    static var compact: Bool { !UserDefaults.standard.bool(forKey: "classicLayout") }
-
     static func height(_ row: Row) -> CGFloat {
         switch row {
-        case .head(_, let sub, _, _) where compact: return sub.flatMap(Int.init) == nil && sub != nil ? 66 : 52
-        case .noteHead where compact: return 52
-        case .head, .noteHead: return headHeight
+        // A title with a date under it (Today) takes a second line.
+        case .head(_, let sub, _, _): return sub.flatMap(Int.init) == nil && sub != nil ? 66 : 52
+        case .noteHead: return 52
         case .note: return noteHeight
         case .header: return headerHeight
         case .message: return messageHeight
@@ -89,13 +85,8 @@ final class RowCell: NSView {
     }
 
     private func drawHead(_ title: String, _ sub: String?, _ done: Int, _ total: Int) {
-        let midY: CGFloat = Layout.compact ? 26 : 24
-        if Layout.compact {
-            compactTitle(title, sub)
-        } else {
-            let w = put(attr(title.uppercased(), Theme.mono(13, .medium), Theme.screenText, kern: 2), x: 16, midY: midY)
-            if let sub { put(attr(sub, Theme.mono(11, .medium), Theme.screenDim), x: 16 + w + 12, midY: midY) }
-        }
+        let midY: CGFloat = 26
+        drawTitle(title, sub)
         guard total > 0 else { return }
         var rx = bounds.width - 16
         let tally = attr("\(done)/\(total)", Theme.mono(11, .medium), done > 0 ? Theme.accentText : Theme.screenDim)
@@ -109,7 +100,7 @@ final class RowCell: NSView {
     }
 
     /// A bold title. A count sits beside it, any other line (Today's date) under it.
-    private func compactTitle(_ title: String, _ sub: String?) {
+    private func drawTitle(_ title: String, _ sub: String?) {
         let w = put(attr(title, Theme.sans(22, .bold), Theme.screenText), x: 16, midY: 26)
         guard let sub, sub != "0" else { return }
         if Int(sub) != nil {
@@ -243,25 +234,10 @@ final class RowCell: NSView {
     }
 
     private func drawNoteHead(_ count: Int, _ archived: Bool) {
-        if Layout.compact {
-            compactTitle("Notes", "\(count)")
-            let label = attr("ARCHIVED", Theme.din(11), archived ? Theme.screenText : Theme.screenDim, kern: 1.2)
-            let w = put(label, x: bounds.width - 16, midY: 26, right: true)
-            checkRect = NSRect(x: bounds.width - 16 - w, y: 16, width: w, height: 20)
-            return
-        }
-        let midY: CGFloat = 24
-        let w = put(attr("NOTES", Theme.mono(13, .medium), Theme.screenText, kern: 2), x: 16, midY: midY)
-        put(attr("\(count)", Theme.mono(11, .medium), Theme.screenDim), x: 16 + w + 12, midY: midY)
-        let label = attr("ARCHIVED", Theme.mono(10, .medium), archived ? Theme.screenText : Theme.screenDim, kern: 1.2)
-        let box = NSRect(x: bounds.width - 16 - width(label) - 16, y: midY - 11, width: width(label) + 16, height: 22)
-        if archived {
-            Theme.rowHi.setFill()
-            NSBezierPath(roundedRect: box, xRadius: 3, yRadius: 3).fill()
-        }
-        stroke(box, radius: 3, color: archived ? Theme.segLit : Theme.chipEdge)
-        put(label, x: box.minX + 8, midY: midY)
-        checkRect = box
+        drawTitle("Notes", "\(count)")
+        let label = attr("ARCHIVED", Theme.din(11), archived ? Theme.screenText : Theme.screenDim, kern: 1.2)
+        let w = put(label, x: bounds.width - 16, midY: 26, right: true)
+        checkRect = NSRect(x: bounds.width - 16 - w, y: 16, width: w, height: 20)
     }
 
     /// "3D", "5H" or "NOW" for a millisecond timestamp.

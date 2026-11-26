@@ -40,13 +40,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @main
 struct AL1App: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @AppStorage("classicLayout") private var classic = false
 
     var body: some Scene {
-        Window("AL 1", id: "main") {
-            Group { if classic { MainWindow() } else { CompactWindow() } }
-                .onChange(of: classic) { _, on in fitWindow(classic: on) }
-        }
+        Window("AL 1", id: "main") { MainWindow() }
             .windowStyle(.hiddenTitleBar)
             .defaultSize(width: 760, height: 560)
             .commands {
@@ -62,8 +58,6 @@ struct AL1App: App {
                     Button("Keyboard Shortcuts") { Store.shared.showKeys.toggle() }.keyboardShortcut("/")
                 }
                 CommandGroup(after: .sidebar) {
-                    Toggle("Classic Layout", isOn: $classic).keyboardShortcut("l", modifiers: [.command, .option])
-                    Divider()
                     ForEach(Array(ViewKind.builtins.enumerated()), id: \.offset) { i, kind in
                         Button(kind.title) { Store.shared.current = kind }
                             .keyboardShortcut(KeyEquivalent(Character(ViewKind.key(i))), modifiers: .command)
@@ -71,14 +65,4 @@ struct AL1App: App {
                 }
             }
     }
-}
-
-/// Gives the main window its layout's default size, keeping the top-left corner in place.
-@MainActor func fitWindow(classic: Bool) {
-    guard let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) else { return }
-    let size = classic ? NSSize(width: 1180, height: 700) : NSSize(width: 760, height: 560)
-    let top = w.frame.maxY
-    var frame = w.frameRect(forContentRect: NSRect(origin: .zero, size: size))
-    frame.origin = NSPoint(x: w.frame.minX, y: top - frame.height)
-    w.setFrame(frame, display: true, animate: false)
 }

@@ -159,11 +159,11 @@ fn plans_rank_and_candidates_follow_3_83() {
     let b = t.ok("todo.add", json!({ "text": "Ship it", "date": "2026-11-25" }))["id"].as_str().unwrap().to_string();
     let c = t.ok("todo.add", json!({ "text": "Overdue", "date": "2026-11-01" }))["id"].as_str().unwrap().to_string();
     let d = t.add("In the inbox");
-    t.ok("plan.set", json!({ "ids": [a, c], "session": "morning" }));
+    t.ok("plan.set", json!({ "ids": [a, c], "date": "today" }));
     let today = t.ok("view", json!({ "name": "today" }));
     assert_eq!(today["plan"][0]["todo"]["id"], json!(a));
     assert_eq!(today["todos"], json!([]), "plan items leave the rest of Today");
-    let groups = t.ok("plan.candidates", json!({ "session": "evening" }))["groups"].clone();
+    let groups = t.ok("plan.candidates", json!({}))["groups"].clone();
     let keys: Vec<(String, Vec<String>)> = groups
         .as_array()
         .unwrap()
@@ -182,7 +182,7 @@ fn plans_rank_and_candidates_follow_3_83() {
             ("inbox".to_string(), vec![d.clone()]),
         ]
     );
-    let plan = t.ok("plan.set", json!({ "ids": [b, a], "session": "evening" }));
+    let plan = t.ok("plan.set", json!({ "ids": [b, a] }));
     assert_eq!(plan["date"], "2026-11-25");
     assert_eq!(plan["items"][1]["todo"]["carried"], 1);
     assert!(t.err("plan.set", json!({ "ids": [d, d] })).contains("once"));
@@ -231,7 +231,7 @@ fn search_finds_todos_notes_and_tags() {
 fn undoing_an_add_that_a_plan_holds_keeps_today_working() {
     let mut t = T::new();
     let id = t.add("Short-lived");
-    t.ok("plan.set", json!({ "ids": [id], "session": "morning" }));
+    t.ok("plan.set", json!({ "ids": [id], "date": "today" }));
     t.ok("undo", json!({ "batch": 1, "force": true }));
     assert_eq!(t.ok("view", json!({ "name": "today" }))["plan"], json!([]));
     assert_eq!(t.ok("counts", json!({}))["plan_total"], 0);
@@ -319,7 +319,7 @@ fn focus_narrows_the_plan_too() {
     let mut t = T::new();
     let w = t.add("Work thing #work");
     let p = t.add("Home thing #home");
-    t.ok("plan.set", json!({ "ids": [w, p], "session": "morning" }));
+    t.ok("plan.set", json!({ "ids": [w, p], "date": "today" }));
     let today = t.ok("view", json!({ "name": "today", "tags": ["work"] }));
     assert_eq!(today["plan"].as_array().unwrap().len(), 1);
     assert_eq!(t.ok("counts", json!({ "tags": ["work"] }))["plan_total"], 1);
@@ -368,4 +368,21 @@ fn daily_upkeep_purges_old_trash_and_logbook() {
     t.add("trigger");
     assert_eq!(t.titles("logbook"), ["New done"]);
     assert_eq!(t.titles("trash"), ["New trash"]);
+}
+
+#[test]
+fn merging_a_tag_moves_its_todos_and_notes() {
+    let mut t = T::new();
+    let mail = t.add("Reply to Priya #email");
+    let both = t.add("Ping Max #email #call");
+    t.add("Call the dentist #call");
+    t.ok("note.add", json!({ "body": "Numbers", "tags": ["email"] }));
+    t.ok("tag.edit", json!({ "name": "call", "letter": "c", "pinned": true }));
+    let tag = t.ok("tag.merge", json!({ "name": "email", "into": "call" }));
+    assert_eq!((tag["name"].as_str(), tag["letter"].as_str(), tag["count"].as_i64()), (Some("call"), Some("c"), Some(3)));
+    assert_eq!(t.ok("todo.show", json!({ "id": mail }))["tags"], json!(["call"]));
+    assert_eq!(t.ok("todo.show", json!({ "id": both }))["tags"], json!(["call"]));
+    assert_eq!(t.ok("note.list", json!({}))[0]["tags"], json!(["call"]));
+    assert!(t.err("tag.merge", json!({ "name": "email", "into": "call" })).contains("no tag email"));
+    assert!(t.err("tag.merge", json!({ "name": "call", "into": "call" })).contains("itself"));
 }

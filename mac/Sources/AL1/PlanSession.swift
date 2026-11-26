@@ -16,7 +16,8 @@ private let rescheduleOptions: [(String, String?)] = [
 final class PlanModel: ObservableObject {
     enum Pane { case candidates, plan, search }
 
-    @Published var session = "evening"
+    /// Plans today when true, tomorrow otherwise (3.81).
+    @Published var forToday = false
     @Published var date = ""
     @Published var groups: [CandidateGroup] = []
     @Published var picked: [Todo] = []
@@ -52,13 +53,13 @@ final class PlanModel: ObservableObject {
 
     // MARK: Loading
 
-    func load(_ s: String) {
-        session = s
+    func load(today: Bool) {
+        forToday = today
         generation += 1
         let gen = generation
         Task {
             do {
-                let c = try await bus.call("plan.candidates", ["session": s], as: Candidates.self)
+                let c = try await bus.call("plan.candidates", ["date": today ? "today" : "tomorrow"], as: Candidates.self)
                 let p = try await bus.call("plan.show", ["date": c.date], as: Plan.self)
                 guard gen == generation else { return }
                 date = c.date
@@ -184,7 +185,7 @@ final class PlanModel: ObservableObject {
         guard ready else { return }
         Task {
             do {
-                try await bus.write("plan.set", ["date": date, "ids": doneIDs + picked.map(\.id), "session": session])
+                try await bus.write("plan.set", ["date": date, "ids": doneIDs + picked.map(\.id)])
                 onClose()
             } catch { flash(error.localizedDescription) }
         }
@@ -202,19 +203,20 @@ final class PlanSession: NSObject, NSWindowDelegate {
     private var model: PlanModel?
     private var monitor: Any?
 
-    /// Wires the PLAN button and ⌘⇧I. `AL1_OPEN=plan` opens it at launch, for screenshots.
+    /// Wires the PLAN button and ⌘⇧I. `AL1_OPEN=plan` opens it at launch, for screenshots, and
+    /// `AL1_PLAN=today` makes it plan today.
     func install() {
         Store.shared.onPlan = { [weak self] in self?.show() }
         startPromptTimer()
         if ProcessInfo.processInfo.environment["AL1_OPEN"] == "plan" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                self.show(session: ProcessInfo.processInfo.environment["AL1_SESSION"] ?? "evening")
+                self.show(today: ProcessInfo.processInfo.environment["AL1_PLAN"] == "today")
                 NSLog("AL 1 plan window id \(self.window?.windowNumber ?? -1)")
             }
         }
     }
 
-    // MARK: Evening prompt (3.82)
+    // MARK: Daily prompt (3.82)
 
     private static let promptedKey = "planPromptedDay"
 
@@ -226,7 +228,7 @@ final class PlanSession: NSObject, NSWindowDelegate {
         return parts[0] * 60 + parts[1]
     }
 
-    /// Opens the evening session once a day after `planTime`, if tomorrow has no plan. A timer and the
+    /// Opens planning for tomorrow once a day after `planTime`, if tomorrow has no plan. A timer and the
     /// wake notification both call this, so sleep never skips the prompt.
     func checkPrompt() {
         let day = Dates.today
@@ -252,26 +254,25 @@ final class PlanSession: NSObject, NSWindowDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.checkPrompt() }
     }
 
-    func show(session: String = "evening") {
-        // Any evening session counts as tonight's prompt, so cancelling it doesn't bring it back.
-        if session == "evening" { UserDefaults.standard.set(Dates.today, forKey: Self.promptedKey) }
+    func show(today: Bool = false) {
+        // Any planning for tomorrow counts as tonight's prompt, so cancelling it doesn't bring it back.
+        if !today { UserDefaults.standard.set(Dates.today, forKey: Self.promptedKey) }
         if let window, let model {
-            if model.session != session { model.load(session) }
+            if model.forToday != today { model.load(today: today) }
             window.makeKeyAndOrderFront(nil)
             return
         }
         let m = PlanModel()
         m.onClose = { [weak self] in self?.close() }
-        m.load(session)
-        let size = Layout.compact ? NSSize(width: 860, height: 580) : NSSize(width: 1060, height: 680)
-        let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
+        m.load(today: today)
+        let w = NSWindow(contentRect: NSRect(origin: .zero, size: NSSize(width: 860, height: 580)),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                          backing: .buffered, defer: false)
         w.titleVisibility = .hidden
         w.titlebarAppearsTransparent = true
         w.isMovableByWindowBackground = true
         w.isReleasedWhenClosed = false
-        w.minSize = Layout.compact ? NSSize(width: 720, height: 480) : NSSize(width: 900, height: 560)
+        w.minSize = NSSize(width: 720, height: 480)
         w.contentView = NSHostingView(rootView: PlanView(model: m, letters: Store.shared.letters))
         w.delegate = self
         w.center()
@@ -423,12 +424,9 @@ struct PlanView: View {
 
     private var controls: some View {
         HStack(alignment: .bottom, spacing: 22) {
-            Printed("Session") {
-                PositionSwitch(options: ["Evening", "Morning"], selected: model.session == "evening" ? 0 : 1) {
-                    model.load($0 == 0 ? "evening" : "morning")
-                }
+            Printed("Plans for") {
+                PositionSwitch(options: ["Today", "Tomorrow"], selected: model.forToday ? 0 : 1) { model.load(today: $0 == 0) }
             }
-            Printed("Plans for") { LCD(height: 24, minWidth: 80) { Text(model.session == "evening" ? "Tomorrow" : "Today") } }
             Spacer()
             Printed("Esc") { HWButton(title: "Cancel") { model.onClose() } }
             Printed("⌘↩") { HWButton(title: "Commit", signal: model.ready, enabled: model.ready) { model.commit() } }
@@ -515,7 +513,7 @@ struct CandidatesScreen: View {
     ]
 
     private func name(_ key: String) -> String {
-        key == "carried" ? (m.session == "evening" ? "Unfinished today" : "Carried over") : (Self.names[key] ?? key)
+        key == "carried" ? (m.forToday ? "Carried over" : "Unfinished today") : (Self.names[key] ?? key)
     }
 
     var body: some View {

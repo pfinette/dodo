@@ -1,11 +1,11 @@
 // Ivy Lee day plans (SPEC 3.8).
 
 use crate::dates::Date;
-use crate::db::{err, Res};
+use crate::db::Res;
 use crate::log::Tx;
 use crate::store::{self, row, Todo};
 use rusqlite::types::Value as Sql;
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::HashSet;
@@ -30,24 +30,12 @@ pub fn items(conn: &Connection, today: Date, date: Date) -> Res<Vec<PlanItem>> {
 }
 
 pub fn show(conn: &Connection, today: Date, date: Date) -> Res<Value> {
-    let session: Option<String> = conn
-        .query_row("SELECT session FROM plan WHERE date = ?1", [date.to_string()], |r| r.get(0))
-        .optional()?;
-    Ok(json!({ "date": date.to_string(), "session": session, "items": items(conn, today, date)? }))
+    Ok(json!({ "date": date.to_string(), "items": items(conn, today, date)? }))
 }
 
-/// The day a session plans: tomorrow in the evening, today in the morning.
-pub fn session_date(session: &str, today: Date) -> Res<Date> {
-    match session {
-        "evening" => Ok(today.add_days(1)),
-        "morning" => Ok(today),
-        _ => err(format!("session must be evening or morning, not '{session}'")),
-    }
-}
-
-/// Candidates in the order of SPEC 3.83. Each todo shows up in the first group that holds it.
-pub fn candidates(conn: &Connection, today: Date, session: &str) -> Res<Value> {
-    let date = session_date(session, today)?;
+/// Candidates for planning `date`, in the order of SPEC 3.83. Each todo shows up in the first group
+/// that holds it.
+pub fn candidates(conn: &Connection, today: Date, date: Date) -> Res<Value> {
     let d = Sql::Text(date.to_string());
     let carried = "t.state = 'open' AND t.id IN (SELECT todo_id FROM plan_item WHERE date = (SELECT max(date) FROM plan WHERE date < ?1))";
     let groups: [(&str, &str, &str); 4] = [
@@ -74,7 +62,7 @@ pub fn candidates(conn: &Connection, today: Date, session: &str) -> Res<Value> {
 }
 
 /// Replaces the plan for `date` with `ids` in rank order.
-pub fn set(tx: &mut Tx, date: Date, ids: &[String], session: &str) -> Res<()> {
+pub fn set(tx: &mut Tx, date: Date, ids: &[String]) -> Res<()> {
     let ds = date.to_string();
     for id in ids {
         store::todo(tx, tx.today, id)?;
@@ -95,12 +83,10 @@ pub fn set(tx: &mut Tx, date: Date, ids: &[String], session: &str) -> Res<()> {
             tx.insert("plan_item", row(vec![("date", json!(ds)), ("todo_id", json!(id)), ("rank", rank)]))?;
         }
     }
-    let key = [("date", json!(ds))];
-    if tx.get("plan", &key)?.is_some() {
-        tx.update("plan", &key, row(vec![("session", json!(session))]))?;
-    } else {
+    // `plan.session` is unused. It stays in the schema so older change-log images still restore.
+    if tx.get("plan", &[("date", json!(ds))])?.is_none() {
         let now = tx.now;
-        tx.insert("plan", row(vec![("date", json!(ds)), ("session", json!(session)), ("created_at", json!(now))]))?;
+        tx.insert("plan", row(vec![("date", json!(ds)), ("session", json!("")), ("created_at", json!(now))]))?;
     }
     Ok(())
 }

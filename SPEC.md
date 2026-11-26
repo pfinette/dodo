@@ -90,7 +90,7 @@ Doit replaces Things. How Things was actually used shaped the concept list: no p
 - 3.63 Pinned tags appear as sidebar views.
 - 3.64 Any view can filter by one or more tags.
 - 3.65 Focus mode sets a tag filter across every view ("only Work" until switched off).
-- 3.66 Starting set, from current areas: `work`, `personal`, `email`, `call`. Pseudo-projects become tags (`#rewire`, `#960`).
+- 3.66 Starting set, from current areas: `work`, `personal`, `contact`. `contact` covers emails and calls (D32). Pseudo-projects become tags (`#rewire`, `#960`).
 
 ### 3.7 Views
 
@@ -114,13 +114,13 @@ There is no Someday. Parked ideas go to Notes. Parked todos stay in Anytime.
 
 The method: at the end of each day, pick up to six todos for tomorrow, rank them, work them in order, carry the unfinished ones forward.
 
-- 3.81 Planning happens in the evening for tomorrow by default. A morning session for today is also available.
-- 3.82 The evening session opens at a set time, or on demand. The time is the `planTime` default ("HH:mm", default 20:00). AL 1 opens it once a day if it is running and tomorrow has no plan, and does not reopen it after Pascal cancels.
+- 3.81 Planning is for tomorrow by default. A TODAY | TOMORROW switch in the planning window plans today instead.
+- 3.82 Planning for tomorrow opens at a set time, or on demand. The time is the `planTime` default ("HH:mm", default 20:00). AL 1 opens it once a day if it is running and tomorrow has no plan, and does not reopen it after Pascal cancels.
 - 3.83 Candidates are listed in this order: unfinished plan items from today, todos dated tomorrow, overdue todos, Inbox, then search across everything.
 - 3.84 Pascal picks and drags to rank. The cap is a soft 6. A seventh pick works but shows a warning.
 - 3.85 Picking a todo for the plan leaves its date unchanged.
 - 3.86 Today shows the plan numbered and prominent, with the next unfinished item highlighted. Other todos for today sit below.
-- 3.87 Unfinished plan items carry into the next session with a "carried 2×" count.
+- 3.87 Unfinished plan items carry into the next plan with a "carried 2×" count.
 - 3.88 The planning session doubles as a daily review. Each overdue todo needs a decision: today, reschedule, move to Notes, or delete.
 - 3.89 Plan vs done is kept per day, so the history is queryable.
 - 3.810 AI can propose a plan through the CLI. Pascal confirms it.
@@ -173,12 +173,11 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 
 ### 3.14 Window
 
-- 3.141 Compact is the default layout. The window opens at 760×560 and the whole of it is the screen, with no boxes or LCDs.
+- 3.141 The window opens at 760×560 and the whole of it is the screen, with no boxes or LCDs (D33).
   - Views run down a slightly darker panel on the left with their ⌘-numbers, the current one in bold. Pinned tags follow with their letters, and FOCUS sits at the panel's foot.
   - Each view opens with a bold title. Today's title carries the date and the plan bars, and other titles carry their count.
   - The list's footer holds NEW, SEARCH and PLAN on the right, with PLAN in green.
   - Status words show top right only when they have something to say: core offline, focus, overdue, and the plan when Today isn't showing.
-- 3.142 Classic is the hardware-ui faceplate with screens, LCDs and printed controls (D25). View › Classic Layout (⌘⌥L) switches between the two, and the window takes that layout's size.
 
 ---
 
@@ -228,7 +227,7 @@ None.
 | Core | Rust crate `al1` in `cli/`: library and CLI, all logic (D20) |
 | App | Swift, in `mac/`. Draws only, and talks to `al1 serve` over stdin/stdout (D20) |
 | Core dependencies | `rusqlite`, `serde`, `serde_json`. `curl` and `security` as subprocesses (D21) |
-| Look | hardware-ui. Paper screen in light mode, backlit screen in dark mode. Green for the plan, red for overdue (D25, D26) |
+| Look | hardware-ui, drawn flat with no faceplate. Paper in light mode, graphite in dark mode. Green for the plan, red for overdue (D25, D26, D33) |
 | Protocol | `docs/protocol.md` |
 
 Layout, schema, change log, repeat engine and importer are in `docs/plan.md` §2.

@@ -43,7 +43,6 @@ struct ViewResult: Codable {
 
 struct Plan: Codable {
     let date: String
-    let session: String?
     let items: [PlanItem]
 }
 

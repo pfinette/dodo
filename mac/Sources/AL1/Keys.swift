@@ -59,39 +59,22 @@ private let planning: Section = ("Planning", [
     ("Esc", "Clear search, or close"),
 ])
 
+/// A section caption on the sheet.
+struct Cap: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text).font(.mono(10, .medium)).tracking(1.4).textCase(.uppercase)
+            .foregroundStyle(Color(Theme.screenDim))
+            .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 6)
+    }
+}
+
 struct KeysSheet: View {
     @ObservedObject var store: Store
 
+    /// The sheet is all screen, like the window.
     var body: some View {
-        if Layout.compact { compact } else { classic }
-    }
-
-    private var columns: some View {
-        HStack(alignment: .top, spacing: 28) {
-            column { group(anywhere); group(list); tagGroup }
-            column { group(card); group(quickEntry); group(palette) }
-            column { group(planning) }
-        }
-    }
-
-    private var classic: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("KEYBOARD").font(.din(15)).tracking(3).foregroundStyle(Color(Theme.ink))
-            ScreenBox { columns.padding(.horizontal, 6).padding(.vertical, 12) }
-            HStack {
-                Spacer()
-                Printed("Esc") {
-                    HWButton(title: "Close") { store.showKeys = false }.keyboardShortcut(.cancelAction)
-                }
-            }
-        }
-        .padding(16)
-        .frame(width: 860)
-        .background(Color(Theme.face))
-    }
-
-    /// The compact sheet is all screen, like its window.
-    private var compact: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Keyboard").font(.system(size: 22, weight: .bold)).foregroundStyle(Color(Theme.screenText))
                 .padding(.horizontal, 14)
@@ -106,6 +89,14 @@ struct KeysSheet: View {
         .padding(.vertical, 18)
         .frame(width: 820)
         .background(Color(Theme.screen))
+    }
+
+    private var columns: some View {
+        HStack(alignment: .top, spacing: 28) {
+            column { group(anywhere); group(list); tagGroup }
+            column { group(card); group(quickEntry); group(palette) }
+            column { group(planning) }
+        }
     }
 
     private func column(@ViewBuilder _ content: () -> some View) -> some View {

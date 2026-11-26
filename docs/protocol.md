@@ -133,9 +133,9 @@ PlanItem is `{"rank":1, "todo":Todo}`.
 
 | cmd | args | ok |
 |---|---|---|
-| `plan.show` | `date?` (default today) | `{"date":…, "session":…, "items":[PlanItem]}` |
-| `plan.candidates` | `session` (`evening` plans tomorrow, `morning` plans today) | `{"date":…, "groups":[{"key":"carried","todos":[Todo]}, …]}` |
-| `plan.set` | `date`, `ids` (ranked), `session` | the plan, as `plan.show` returns it |
+| `plan.show` | `date?` (default today) | `{"date":…, "items":[PlanItem]}` |
+| `plan.candidates` | `date?` (default tomorrow) | `{"date":…, "groups":[{"key":"carried","todos":[Todo]}, …]}` |
+| `plan.set` | `date?` (default tomorrow), `ids` (ranked) | the plan, as `plan.show` returns it |
 
 - Candidate groups come in the order of SPEC 3.83: `carried`, `dated`, `overdue`, `inbox`. A todo appears in the first group that holds it.
 - `carried` holds the open items of the latest earlier plan. `dated` holds todos dated on the plan's date. `overdue` holds todos dated before the plan's date.
@@ -148,6 +148,7 @@ PlanItem is `{"rank":1, "todo":Todo}`.
 | `tag.list` | | `[Tag]` |
 | `tag.add` | `name`, `letter?`, `pinned?` | Tag |
 | `tag.edit` | `name`, `rename?`, `letter?` (`null` clears), `pinned?`, `sort?` | Tag |
+| `tag.merge` | `name`, `into` | Tag `into`. Every todo, note and series with `name` gets `into`, then `name` is deleted |
 | `tag.delete` | `name` | `{}` |
 
 ### Notes

@@ -30,8 +30,8 @@ def call(cmd, **args):
                 raise SystemExit(f"{cmd}: {r['err']}")
             return r["ok"]
 
-for name, letter, pinned in [("work", "w", True), ("personal", "p", False), ("email", "e", False),
-                             ("call", "c", True), ("rewire", "r", True)]:
+for name, letter, pinned in [("work", "w", True), ("personal", "p", False), ("contact", "c", True),
+                             ("rewire", "r", True)]:
     call("tag.add", name=name, letter=letter, pinned=pinned)
 
 def add(title, date=None, tags=()):
@@ -41,24 +41,24 @@ def add(title, date=None, tags=()):
 c1 = add("Send Dana the harbor contract", "2026-11-24", ["work"])
 c2 = add("Reboot the office router", "2026-11-24")
 c3 = add("Draft the newsletter intro", "2026-11-24", ["work"])
-c4 = add("Ping Uncle Max", "2026-11-24", ["call"])
+c4 = add("Ping Uncle Max", "2026-11-24", ["contact"])
 c5 = add("Renew the boat registration", "2026-12-03")
 c6 = add("Review the backup prune results", "2026-11-24", ["work"])
 add("Descale the kettle", "2026-11-24")
 add("Replace the furnace filter", "2026-11-20")
-add("Reply to Priya about the demo token", "2026-11-23", ["email", "work"])
+add("Reply to Priya about the demo token", "2026-11-23", ["contact", "work"])
 add("Sketch the chapter 3 outline", "2026-11-12", ["rewire", "work"])
 add("Buy lemons and tonic", None, ["personal"])
 add("Read the tide tables paper", None, ["work"])
 add("Fix the garage door sensor", None, ["personal"])
-add("Call the dentist", "2026-11-28", ["call", "personal"])
+add("Call the dentist", "2026-11-28", ["contact", "personal"])
 add("Renew passport", "2027-02-01")
 add("Pick up the parcel")
 add("Look into a standing desk")
 
 # Yesterday's plan carries c3 and c4 into today's.
-call("plan.set", date="2026-11-23", ids=[c3, c4, c2], session="evening")
-call("plan.set", date="2026-11-24", ids=[c1, c2, c3, c4, c5, c6], session="evening")
+call("plan.set", date="2026-11-23", ids=[c3, c4, c2])
+call("plan.set", date="2026-11-24", ids=[c1, c2, c3, c4, c5, c6])
 call("todo.complete", ids=[c1, c2])
 call("note.add", title="Boat names", body="Brainstorm\n- Lemon Squeezy\n- Second Wind", tags=[])
 call("note.add", title="", body="Ask the landlord about the porch light", tags=[])

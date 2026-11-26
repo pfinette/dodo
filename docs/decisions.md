@@ -9,7 +9,7 @@
 | D3 | 2026-11-24 | iPhone capture, write-only (Q2) | Capture happens on the phone; reviewing happens on the Mac |
 | D4 | 2026-11-24 | Drop Someday (Q3) | Notes hold parked ideas; parked todos stay in Anytime |
 | D5 | 2026-11-24 | Ivy Lee cap is a soft 6 (Q4) | A seventh pick warns but works |
-| D6 | 2026-11-24 | Ivy Lee planning in evening (default) and morning (Q5) | Classic method plus a fallback |
+| D6 | 2026-11-24 | Ivy Lee planning in evening (default) and morning (Q5). Superseded by D31 | Classic method plus a fallback |
 | D7 | 2026-11-24 | Shopping is a `#buy` tag (Q6). Superseded by D27 | No separate list concept |
 | D8 | 2026-11-24 | No reminders or notifications (Q7) | Overdue todos show prominently instead |
 | D9 | 2026-11-24 | No calendar in Today for V1 (Q8) | V2 candidate |
@@ -28,12 +28,15 @@
 | D22 | 2026-11-24 | Database at `~/.config/wopr/wopr.db`, with a daily `VACUUM INTO` snapshot, 14 kept (Q18) | `~/.config` links into `~/dotfiles`, which restic backs up daily. Snapshots stay consistent when restic catches the live file mid-write |
 | D23 | 2026-11-24 | One day of throwaway spikes before the build: quick-entry panel, notes editor, `serve` round trip (Q21) | Retires the three biggest risks first |
 | D24 | 2026-11-24 | No launchd agent for phone pulls. A batch records only `undoes`, not `undone_by` | Nobody asked for the agent. One link direction is enough |
-| D25 | 2026-11-24 | hardware-ui, with Paper in light mode: a near-white screen (`#F8F8F5`) one step lighter than its face (`#DCD9D1`). Dark mode keeps the backlit screen (Q19) | A dark screen in a light window tires the eye in an app read all day. Paper beat a tinted daylight LCD |
+| D25 | 2026-11-24 | hardware-ui, with Paper in light mode (dark mode and the faceplate superseded by D33): a near-white screen (`#F8F8F5`) one step lighter than its face (`#DCD9D1`). Dark mode keeps the backlit screen (Q19) | A dark screen in a light window tires the eye in an app read all day. Paper beat a tinted daylight LCD |
 | D26 | 2026-11-24 | LED green for the plan, red for overdue. Darker values on Paper: green text `#2A7434`, red `#B5342B` (Q20) | One hue each across themes. Text stays above 4.5:1 on either screen |
 | D27 | 2026-11-25 | No Buy or Read views. `buy` and `read` are ordinary tags, Anytime shows every tagged undated todo, and links land in the Inbox untagged | Pascal doesn't use them. They cluttered the sidebar |
 | D28 | 2026-11-25 | The Logbook keeps done todos 90 days. Trash keeps 30. The daily upkeep purges both | The Logbook was kept forever. Old done todos are noise, and the daily snapshots cover recovery |
 | D29 | 2026-11-25 | The app is AL 1, the CLI `al1`. Data lives in `~/.config/al1`, env vars start `AL1_`, and the Keychain item is `al1-capture`. `install.sh` moves a WOPR install over once | A Braun-style model code: AL for Aufgabenliste (task list), 1 for the first. Rams named products by function and number. WOPR was a costume. Every identifier is the name without its space, since "AL" alone names a family, not a product, and can't be searched |
 | D30 | 2026-11-25 | The icon is six round keys on the warm grey face: two lit green, the next ringed in green, three blank. `scripts/icon.py` draws it | The day plan as a Braun keypad. It still reads at 16 px, where the plan-screen device turned to mush |
+| D31 | 2026-11-26 | Planning has one TODAY \| TOMORROW switch, default tomorrow. Plan commands take a `date`, not a session (supersedes D6) | Evening/morning and today/tomorrow said the same thing twice |
+| D32 | 2026-11-26 | `email` and `call` merge into one tag, `contact`, letter C. `tag.merge` does the merge | Both mean "reach a person". One tag, one letter |
+| D33 | 2026-11-26 | One layout: the flat window, all screen, graphite in dark mode. The Classic faceplate is gone (Q26) | Pascal uses only the compact layout |
 
 ## Open
 
@@ -45,6 +48,5 @@ Calls made during the build. Each is implemented as stated, and confirming it mo
 | Q23 | How does an AI propose a plan (3.810)? | Claude writes the plan with `plan.set`. The planning session opens pre-filled with it, and Pascal's commit replaces it. There is no "proposed" state |
 | Q24 | Should D23's spikes be throwaway code? | No. Each spike became the production component, and all three risks are retired (plan §1.5) |
 | Q25 | What does closing quick entry by clicking away do? | Saves non-empty text, as Things does. Esc discards |
-| Q26 | Should the compact layout replace the classic one? | On branch `compact-ui`, Compact is the default and Classic is one menu toggle away (3.14). The list, rows, cards and other windows are shared |
 
 Proposals and their reasoning are in `docs/plan.md`.

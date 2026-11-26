@@ -22,10 +22,11 @@ const HELP: &str = "al1 — Pascal's todos
   al1 search TEXT
   al1 counts
   al1 plan [--date D]              show a day's plan
-  al1 plan set ID... [--date D] [--morning]
-  al1 plan candidates [--morning]
+  al1 plan set ID... [--date D]    plan a day, default tomorrow
+  al1 plan candidates [--date D]
   al1 tags                         list tags
   al1 tags add|edit|rm NAME [--letter L|none] [--pin|--unpin] [--rename N] [--sort N]
+  al1 tags merge NAME INTO         move NAME's todos and notes to INTO, then delete NAME
   al1 note [list] [--archived] [--q TEXT]
   al1 note add BODY [--title T] [--tag T]...
   al1 note edit ID [--title T] [--body B] [--pin|--unpin] [--archive|--unarchive]
@@ -42,7 +43,7 @@ const HELP: &str = "al1 — Pascal's todos
 Global: --json  --dry-run  --actor A   ($AL1_DB, $AL1_ACTOR, $AL1_TODAY)";
 
 const BOOL_FLAGS: &[&str] = &[
-    "--json", "--dry-run", "--all", "--raw", "--archived", "--pin", "--unpin", "--morning", "--force", "--md",
+    "--json", "--dry-run", "--all", "--raw", "--archived", "--pin", "--unpin", "--force", "--md",
     "--archive", "--unarchive", "--help",
 ];
 
@@ -247,12 +248,11 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
             }
             Some("set") => {
                 args["ids"] = json!(cli.pos.get(2..).unwrap_or(&[]));
-                args["session"] = json!(if cli.has("--morning") { "morning" } else { "evening" });
                 cli.copy(&mut args, &[("--date", "date")]);
                 "plan.set"
             }
             Some("candidates") => {
-                args["session"] = json!(if cli.has("--morning") { "morning" } else { "evening" });
+                cli.copy(&mut args, &[("--date", "date")]);
                 "plan.candidates"
             }
             Some(other) => return Err(format!("unknown plan command '{other}'")),
@@ -274,6 +274,11 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
                     if sub == "add" { "tag.add" } else { "tag.edit" }
                 }
                 Some("rm") => { args["name"] = json!(cli.arg(2, "tag name")?); "tag.delete" }
+                Some("merge") => {
+                    args["name"] = json!(cli.arg(2, "tag name")?);
+                    args["into"] = json!(cli.arg(3, "tag to merge into")?);
+                    "tag.merge"
+                }
                 Some(other) => return Err(format!("unknown tags command '{other}'")),
             }
         }
@@ -414,7 +419,7 @@ fn print_human(cmd: &str, out: &Value, dry_run: bool) {
             println!("{}  {}", out["id"].as_str().unwrap_or(""), note_label(out));
         }
         "tag.list" => out.as_array().into_iter().flatten().for_each(|t| println!("{}", tag_line(t))),
-        "tag.add" | "tag.edit" => println!("{}", tag_line(out)),
+        "tag.add" | "tag.edit" | "tag.merge" => println!("{}", tag_line(out)),
         "tag.delete" | "note.delete" | "capture.config" => {}
         "log" => {
             for b in out.as_array().into_iter().flatten() {

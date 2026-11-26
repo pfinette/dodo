@@ -155,7 +155,7 @@ note      (id, title, body, pinned, archived, created_at, modified_at, deleted_a
 note_tag  (note_id, tag_id)
 series    (id, rule, mode, title, notes, active)   -- template; mode = fixed | after
 series_tag(series_id, tag_id)
-plan      (date PRIMARY KEY, session, created_at)  -- session = evening | morning
+plan      (date PRIMARY KEY, session, created_at)  -- session is unused, kept so old change-log images restore
 plan_item (date, todo_id, rank)
 batch     (id INTEGER PRIMARY KEY, at, actor, cmd, summary, undoes)
 change    (batch_id, seq, entity, entity_id, before, after)   -- JSON row images
@@ -212,73 +212,58 @@ meta      (key PRIMARY KEY, value)                 -- schema version, settings
 
 ### 3.1 Look
 
-hardware-ui, with four adjustments for a list app used all day. Decided in D25 and D26.
+hardware-ui, drawn flat. The window is all screen, with no faceplate, bezels, LCD boxes or outlined buttons (D33). Labels, status words and keys keep the skill's DIN and mono type. Decided in D25, D26 and D33.
 
 | Choice | Value | Why |
 |---|---|---|
-| Light mode | Paper: a near-white screen one step lighter than its case | A dark screen in a light window is a 13.7:1 jump the eye crosses all day. Paper cuts it to 1.33:1 |
-| Dark mode | The backlit screen, unchanged | Already calm. Face and screen are both dark |
+| Light mode | Paper: a near-white screen, with the views panel one step darker | A dark screen in a light window is a 13.7:1 jump the eye crosses all day. Paper cuts it to 1.33:1 |
+| Dark mode | Graphite, close to Things | Calm for an app read all day |
 | Accent | LED green | The signal is the plan getting done. Green means "complete" in the skill |
-| Signal | The Ivy Lee plan | Plan readout, the next step's outline, done steps and the PLAN button. Nothing else is green |
+| Signal | The Ivy Lee plan | Plan readout, the next step's outline, done steps and the PLAN key. Nothing else is green |
 
 #### Tokens
 
-| Token | Paper | Dark | Check (Paper) |
+| Token | Paper | Dark | Check (Paper / dark) |
 |---|---|---|---|
-| Face | `#DCD9D1` | `#2B2B2A` | |
-| Dim label on face | `#5C5953` | `#9A978F` | 4.95:1 |
-| Screen | `#F8F8F5` | `#17181A` | 1.33:1 against the face |
-| Screen edge | `#ABA79E`, plus a 1 pt inner line at the top | `#0E0E0F` | |
-| Screen text | `#1C1C1B` | `#E6E4DE` | 16.0:1 |
-| Screen dim | `#66645F` | `#828488` | 5.55:1 |
-| Unlit segment | `#E6E5E0` | `#2C2E32` | |
-| Accent fill | `#5CC566` | `#5FD068` | Ink on it 7.9:1 |
-| Accent text | `#2A7434` | `#5FD068` | 5.41:1 on the screen |
-| Overdue text | `#B5342B` | `#FF6B5B` | 5.65:1 on the screen |
+| Panel (`face`) | `#EFEEE9` | `#1F2023` | |
+| Dim label on panel | `#5C5953` | `#9A978F` | 6.0 / 5.6 |
+| Screen | `#F8F8F5` | `#252629` | |
+| Screen text | `#1C1C1B` | `#ECEAE4` | 16.0 / 12.6 |
+| Screen dim | `#66645F` | `#A3A4A8` | 5.6 / 6.1 |
+| Screen faint | `#7A7872` | `#8A8C92` | 4.2 / 4.5, and 3.8 / 4.9 on the panel |
+| Unlit segment | `#E6E5E0` | `#3B3D42` | |
+| Row line, selection, highlight | `#ECEBE6`, `#EEEDE8`, `#E6E5DF` | `#323439`, `#34363B`, `#3C3F44` | |
+| Chip edge, tag edge | `#D6D4CE`, `#A9A7A1` | `#4A4D53`, `#6A6D74` | |
+| Card, card edge | `#FFFFFF`, `#E0DED8` | `#2C2E32`, `#3D4045` | |
+| Accent fill | `#5CC566` | `#5FD068` | |
+| Accent text | `#2A7434` | `#5FD068` | 5.4 / 7.7 on the screen |
+| Overdue text | `#B5342B` | `#FF6B5B` | 5.7 / 5.4 on the screen |
 | Overdue lamp | `#D9473A`, flat | `#FF6B5B`, glowing | |
 
-- The bezel and the face's darker tone mark the screen's edge, not a brightness jump.
-- Every screen and LCD readout follows the theme, including the small LCDs in the title strip and the control row.
 - Green and red keep one hue each across themes. Only their values shift, so text stays above 4.5:1 on either screen.
 - The overdue lamp glows only in dark mode. A glow on near-white reads as a smudge.
-
-The compact layout (SPEC 3.14) is all screen, so its dark mode uses graphite instead of the backlit screen. The values are close to Things, and the contrast figures are measured on the compact screen:
-
-| Token | Compact dark | Check |
-|---|---|---|
-| Screen | `#252629` | |
-| Screen text | `#ECEAE4` | 12.6:1 |
-| Screen dim | `#A3A4A8` | 6.1:1 |
-| Screen faint | `#8A8C92` | 4.5:1 |
-| Sidebar | `#1F2023` | Text 13.5:1, faint 4.9:1 |
-| Unlit segment | `#3B3D42` | |
-| Row line, selection, highlight | `#323439`, `#34363B`, `#3C3F44` | |
-| Chip edge, tag edge | `#4A4D53`, `#6A6D74` | |
-| Card, card edge | `#2C2E32`, `#3D4045` | |
-
-In light mode the compact layout keeps Paper, with two changes. The views panel is `#EFEEE9`, one step darker than the list. Faint text is `#7A7872`, which gives 3.8:1 on the panel and 4.2:1 on the list.
 
 Adjustments, each a deliberate break from the skill:
 
 - **The screen is light in light mode.** The skill keeps screens dark in both themes. That suits erg and JPEGmicro, which show data in short looks. AL 1 is read and typed in all day.
+- **No faceplate.** Controls are words: a switch is its positions with the selected one in ink, and a button is its legend. The skill's bezels and outlines add chrome to a window opened all day.
 - **Overdue uses the skill's error red.** The skill reserves that red for error words. With no reminders (D8), overdue is AL 1's only alarm, so it gets the one color that already means "something is wrong".
 - **Todo titles use SF Pro, not mono.** The skill puts short lines in mono. A screen of 40 mono titles reads like a log file, and titles are language Pascal reads all day. Ages, dates, counts and tag boxes stay mono.
 - **Rows are 32 pt, not 26.** Titles at 14 pt need the room, and Things sits near this height.
 
 ### 3.2 Main window
 
-- The title strip holds the wordmark, the focus legend (`FOCUS WORK`) and two LCDs, `PLAN 2/6` and `OVERDUE 3`.
-- A side screen, VIEWS, lists Inbox, Today, Scheduled, Anytime, Untagged, Notes, Logbook, Trash and pinned tags with counts.
-- The main screen shows the current view.
-- The control row holds a FOCUS switch, the NEW and SEARCH buttons, PHONE and INBOX LCDs and the green PLAN button.
+SPEC 3.14 describes it. The code is in `mac/Sources/AL1/MainWindow.swift`.
 
 ### 3.3 Screens in the mockup
+
+The mockup draws the earlier faceplate layout. What each screen holds still applies.
 
 | Screen | What it shows |
 |---|---|
 | Today | Plan on top, numbered 1–6, done steps lit, the next step marked. "Also today" below, with overdue ages in coral |
 | Quick entry | A floating panel with one field. Recognized tokens are underlined, and an LCD shows the parse: `FRI 28 NOV · CALL` |
-| Evening planning | CANDIDATES on the left, grouped in the 3.83 order. The PLAN for tomorrow on the right, six slots and a warning on a seventh. Overdue todos each need a key: T today, R reschedule, N to Notes, ⌫ delete. COMMIT stays dark until none are left |
+| Planning | CANDIDATES on the left, grouped in the 3.83 order. The PLAN for the day on the right, six slots and a warning on a seventh. Overdue todos each need a key: T today, R reschedule, N to Notes, ⌫ delete. COMMIT stays dark until none are left |
 | Detail | The row opens in place, Things-style. Notes render markdown with live links. A meta strip shows date, repeat, tags, age and actor |
 
 ### 3.4 Keys

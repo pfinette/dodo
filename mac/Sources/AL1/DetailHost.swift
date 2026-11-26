@@ -180,7 +180,7 @@ struct DetailHost: View {
                     CardField("Repeat") { repeatField }
                     if scoped {
                         CardField("Apply to") {
-                            PositionSwitch(options: ["This one", "Whole series"], selected: scope, segmentWidth: 92) { scope = $0 }
+                            PositionSwitch(options: ["This one", "Whole series"], selected: scope) { scope = $0 }
                         }
                     }
                     CardField("Tags") { TagChips(tags: todo.tags, add: addTag, remove: removeTag) }

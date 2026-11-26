@@ -25,7 +25,7 @@ fn fill(c: &mut rusqlite::Connection) -> Vec<String> {
     }
     run(c, "note.add", json!({ "title": "Idea", "body": "line one\nline two", "tags": ["work"] }));
     run(c, "todo.complete", json!({ "ids": [ids[0]] }));
-    run(c, "plan.set", json!({ "date": "2026-11-25", "ids": [ids[2], ids[3]], "session": "evening" }));
+    run(c, "plan.set", json!({ "date": "2026-11-25", "ids": [ids[2], ids[3]] }));
     ids
 }
 
