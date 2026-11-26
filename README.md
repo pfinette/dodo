@@ -12,7 +12,7 @@ Status: V1 build. The core (`cli/`) and the Mac app (`mac/`) both run. Start wit
 ./install.sh
 ```
 
-This builds both parts and installs `~/.local/bin/al1` and `/Applications/AL 1.app`. The database lives at `~/.config/al1/al1.db`.
+This builds both parts and installs `~/.local/bin/al1` and `/Applications/Werkzeuge/AL 1.app`. The database lives at `~/.config/al1/al1.db`.
 
 ## Develop
 

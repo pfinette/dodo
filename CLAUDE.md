@@ -18,7 +18,7 @@ V1 build in progress. The core (`cli/`) and the app (`mac/`) both run, and `inst
 | `cli/` | Rust crate `al1`: library, CLI and `al1 serve`. All logic lives here |
 | `mac/` | Swift package for AL 1.app. Draws only, talks to `al1 serve` |
 | `mac/run-dev.sh` | Seeds `scratch/dev.db` with invented data and runs the app on it |
-| `install.sh` | Builds both and installs `~/.local/bin/al1` and `/Applications/AL 1.app` |
+| `install.sh` | Builds both and installs `~/.local/bin/al1` and `/Applications/Werkzeuge/AL 1.app` |
 | `docs/mockups/` | HTML mockups of the main screens |
 | `scripts/things/` | JXA scripts that read Things. `export.js` feeds `al1 import things` |
 

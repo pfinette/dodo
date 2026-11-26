@@ -3,7 +3,7 @@
 # Build al1 and AL 1.app and install both. The app carries its own copy of al1,
 # so the two always speak the same protocol.
 #   al1       -> ~/.local/bin/al1
-#   AL 1.app  -> /Applications/AL 1.app
+#   AL 1.app  -> /Applications/Werkzeuge/AL 1.app
 # Pass --build-only to stop after assembling target/AL 1.app.
 
 set -euo pipefail
@@ -71,6 +71,8 @@ mkdir -p "$BIN_DIR"
 install -m 755 target/release/al1 "$BIN_DIR/al1"
 echo "==> Installed $BIN_DIR/al1"
 
-rm -rf "/Applications/AL 1.app"
-cp -R "$APP" /Applications/
-echo "==> Installed /Applications/AL 1.app"
+APPS_DIR="${APPS_DIR:-/Applications/Werkzeuge}"
+mkdir -p "$APPS_DIR"
+rm -rf "$APPS_DIR/AL 1.app"
+cp -R "$APP" "$APPS_DIR/"
+echo "==> Installed $APPS_DIR/AL 1.app"
