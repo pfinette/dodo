@@ -1,45 +1,45 @@
-// wopr: the CLI. Each subcommand builds a protocol request (docs/protocol.md) and calls `cmd::dispatch`,
-// the same function `wopr serve` calls for the app.
+// al1: the CLI. Each subcommand builds a protocol request (docs/protocol.md) and calls `cmd::dispatch`,
+// the same function `al1 serve` calls for the app.
 
 use serde_json::{json, Map, Value};
 use std::process::exit;
-use wopr::cmd::{dispatch, Ctx};
-use wopr::db;
+use al1::cmd::{dispatch, Ctx};
+use al1::db;
 
-const HELP: &str = "wopr — Pascal's todos
+const HELP: &str = "al1 — Pascal's todos
 
-  wopr [VIEW]                      list a view: today (default), inbox, scheduled, anytime,
-                                   untagged, buy, read, logbook, trash, tag:NAME
-       --tag T --by ACTOR --q TEXT --limit N
-  wopr add TEXT [--notes N] [--date D] [--tag T]... [--repeat R] [--raw]
-  wopr show ID
-  wopr edit ID [--title T] [--notes N] [--date D|none] [--all]
-  wopr done|reopen|rm ID...
-  wopr date ID... WHEN            WHEN: tomorrow, fri, next week, in 3w, dec 3, none
-  wopr tag ID... +NAME -NAME ~NAME [--all]   add, remove, toggle
-  wopr repeat ID RULE|none         RULE: \"every 2 weeks\", \"every mon after done\"
-  wopr to-note ID
-  wopr search TEXT
-  wopr counts
-  wopr plan [--date D]             show a day's plan
-  wopr plan set ID... [--date D] [--morning]
-  wopr plan candidates [--morning]
-  wopr tags                        list tags
-  wopr tags add|edit|rm NAME [--letter L|none] [--pin|--unpin] [--rename N] [--sort N]
-  wopr note [list] [--archived] [--q TEXT]
-  wopr note add BODY [--title T] [--tag T]...
-  wopr note edit ID [--title T] [--body B] [--pin|--unpin] [--archive|--unarchive]
-  wopr note rm|todo ID
-  wopr log [--limit N] [--by ACTOR]
-  wopr undo [BATCH] [--force]
-  wopr capture pull | capture config URL USER
-  wopr export [--md]
-  wopr import things FILE
-  wopr parse TEXT
-  wopr raw CMD [JSON]              send any protocol command
-  wopr serve                       JSON lines on stdin/stdout, for WOPR.app
+  al1 [VIEW]                       list a view: today (default), inbox, scheduled, anytime,
+                                   untagged, logbook, trash, tag:NAME
+      --tag T --by ACTOR --q TEXT --limit N
+  al1 add TEXT [--notes N] [--date D] [--tag T]... [--repeat R] [--raw]
+  al1 show ID
+  al1 edit ID [--title T] [--notes N] [--date D|none] [--all]
+  al1 done|reopen|rm ID...
+  al1 date ID... WHEN             WHEN: tomorrow, fri, next week, in 3w, dec 3, none
+  al1 tag ID... +NAME -NAME ~NAME [--all]    add, remove, toggle
+  al1 repeat ID RULE|none          RULE: \"every 2 weeks\", \"every mon after done\"
+  al1 to-note ID
+  al1 search TEXT
+  al1 counts
+  al1 plan [--date D]              show a day's plan
+  al1 plan set ID... [--date D] [--morning]
+  al1 plan candidates [--morning]
+  al1 tags                         list tags
+  al1 tags add|edit|rm NAME [--letter L|none] [--pin|--unpin] [--rename N] [--sort N]
+  al1 note [list] [--archived] [--q TEXT]
+  al1 note add BODY [--title T] [--tag T]...
+  al1 note edit ID [--title T] [--body B] [--pin|--unpin] [--archive|--unarchive]
+  al1 note rm|todo ID
+  al1 log [--limit N] [--by ACTOR]
+  al1 undo [BATCH] [--force]
+  al1 capture pull | capture config URL USER
+  al1 export [--md]
+  al1 import things FILE
+  al1 parse TEXT
+  al1 raw CMD [JSON]               send any protocol command
+  al1 serve                        JSON lines on stdin/stdout, for the app
 
-Global: --json  --dry-run  --actor A   ($WOPR_DB, $WOPR_ACTOR, $WOPR_TODAY)";
+Global: --json  --dry-run  --actor A   ($AL1_DB, $AL1_ACTOR, $AL1_TODAY)";
 
 const BOOL_FLAGS: &[&str] = &[
     "--json", "--dry-run", "--all", "--raw", "--archived", "--pin", "--unpin", "--morning", "--force", "--md",
@@ -106,7 +106,7 @@ fn main() {
     match run(argv) {
         Ok(()) => {}
         Err(e) => {
-            eprintln!("wopr: {e}");
+            eprintln!("al1: {e}");
             exit(1);
         }
     }
@@ -121,14 +121,14 @@ fn run(argv: Vec<String>) -> Result<(), String> {
     let actor = cli
         .get("--actor")
         .map(String::from)
-        .or_else(|| std::env::var("WOPR_ACTOR").ok())
+        .or_else(|| std::env::var("AL1_ACTOR").ok())
         .unwrap_or_else(|| {
             if std::env::var("CLAUDECODE").as_deref() == Ok("1") { "claude".into() } else { "cli".into() }
         });
     let path = db::default_path();
     if cli.pos.first().map(String::as_str) == Some("serve") {
         let actor = cli.get("--actor").unwrap_or("pascal");
-        return wopr::serve::run(&path, actor).map_err(|e| e.0);
+        return al1::serve::run(&path, actor).map_err(|e| e.0);
     }
     let (cmd, mut args) = request(&cli)?;
     if cli.has("--dry-run") {
@@ -180,7 +180,7 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
         "rm" => { args["ids"] = ids(1)?; "todo.delete" }
         "date" => {
             if cli.pos.len() < 3 {
-                return Err("usage: wopr date ID... WHEN".into());
+                return Err("usage: al1 date ID... WHEN".into());
             }
             let when = cli.pos.last().unwrap();
             args["ids"] = json!(cli.pos[1..cli.pos.len() - 1]);
@@ -227,7 +227,7 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
         "export" => { args["format"] = json!(if cli.has("--md") { "md" } else { "json" }); "export" }
         "import" => {
             if cli.arg(1, "source")? != "things" {
-                return Err("usage: wopr import things FILE".into());
+                return Err("usage: al1 import things FILE".into());
             }
             args["path"] = json!(cli.arg(2, "file")?);
             "import.things"

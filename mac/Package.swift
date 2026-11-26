@@ -3,14 +3,14 @@
 import PackageDescription
 
 let package = Package(
-    name: "WOPR",
+    name: "AL1",
     platforms: [.macOS(.v15)],
     targets: [
         .executableTarget(
-            name: "WOPR",
-            path: "Sources/WOPR",
+            name: "AL1",
+            path: "Sources/AL1",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
-        .testTarget(name: "WOPRTests", dependencies: ["WOPR"], path: "Tests"),
+        .testTarget(name: "AL1Tests", dependencies: ["AL1"], path: "Tests"),
     ]
 )

@@ -84,8 +84,6 @@ struct Counts: Codable {
     let scheduled: Int
     let anytime: Int
     let untagged: Int
-    let buy: Int
-    let read: Int
     let notes: Int
     let planDone: Int
     let planTotal: Int

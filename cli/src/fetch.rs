@@ -2,13 +2,13 @@
 
 use std::process::Command;
 
-/// The page's `<title>`, or None when the page can't be fetched. `$WOPR_NO_FETCH` skips the network.
+/// The page's `<title>`, or None when the page can't be fetched. `$AL1_NO_FETCH` skips the network.
 pub fn title(url: &str) -> Option<String> {
-    if std::env::var_os("WOPR_NO_FETCH").is_some() {
+    if std::env::var_os("AL1_NO_FETCH").is_some() {
         return None;
     }
     let out = Command::new("/usr/bin/curl")
-        .args(["-sgL", "--max-time", "4", "--max-filesize", "2000000", "-A", "Mozilla/5.0 (Macintosh) WOPR", "--", url])
+        .args(["-sgL", "--max-time", "4", "--max-filesize", "2000000", "-A", "Mozilla/5.0 (Macintosh) AL1", "--", url])
         .output()
         .ok()?;
     extract(&String::from_utf8_lossy(&out.stdout))

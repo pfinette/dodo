@@ -2,7 +2,7 @@
 
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU64, Ordering};
-use wopr::cmd::{dispatch, Ctx};
+use al1::cmd::{dispatch, Ctx};
 
 static N: AtomicU64 = AtomicU64::new(0);
 
@@ -13,12 +13,12 @@ struct T {
 
 impl T {
     fn new() -> T {
-        std::env::set_var("WOPR_TODAY", "2026-11-24");
-        std::env::set_var("WOPR_NO_FETCH", "1");
-        let dir = std::env::temp_dir().join(format!("wopr-test-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
+        std::env::set_var("AL1_TODAY", "2026-11-24");
+        std::env::set_var("AL1_NO_FETCH", "1");
+        let dir = std::env::temp_dir().join(format!("al1-test-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
         let _ = std::fs::remove_dir_all(&dir);
-        let path = dir.join("wopr.db");
-        T { conn: wopr::db::open(&path).unwrap(), ctx: Ctx { actor: "pascal".into() } }
+        let path = dir.join("al1.db");
+        T { conn: al1::db::open(&path).unwrap(), ctx: Ctx { actor: "pascal".into() } }
     }
 
     fn ok(&mut self, cmd: &str, args: Value) -> Value {
@@ -56,8 +56,8 @@ fn add_parses_and_views_sort_todos() {
     t.add("Rewire the shed #rewire");
     t.ok("todo.add", json!({ "text": "Fix the gate", "date": "2026-11-20" }));
     assert_eq!(t.titles("inbox"), ["stray capture"]);
-    assert_eq!(t.titles("anytime"), ["Rewire the shed"]);
-    assert_eq!(t.titles("buy"), ["Milk"]);
+    assert_eq!(t.titles("anytime"), ["Rewire the shed", "Milk"]);
+    assert_eq!(t.titles("tag:buy"), ["Milk"]);
     assert_eq!(t.titles("today"), ["Fix the gate"]);
     assert_eq!(t.titles("scheduled"), ["Fix the gate", "Call Becky"]);
     assert_eq!(t.titles("untagged"), ["stray capture", "Fix the gate"]);
@@ -342,4 +342,30 @@ fn an_emptied_note_does_not_become_a_blank_todo() {
     let id = t.ok("note.add", json!({ "body": "x" }))["id"].clone();
     t.ok("note.edit", json!({ "id": id, "body": "" }));
     assert!(t.err("note.to_todo", json!({ "id": id })).contains("empty note"));
+}
+
+#[test]
+fn daily_upkeep_purges_old_trash_and_logbook() {
+    let mut t = T::new();
+    let old_done = t.add("Old done");
+    let new_done = t.add("New done");
+    let old_trash = t.add("Old trash");
+    let new_trash = t.add("New trash");
+    t.ok("todo.complete", json!({ "ids": [old_done, new_done] }));
+    t.ok("todo.delete", json!({ "ids": [old_trash, new_trash] }));
+    let day = 86_400_000i64;
+    let now = al1::db::now_ms();
+    let set = |t: &T, col: &str, id: &str, at: i64| {
+        t.conn.execute(&format!("UPDATE todo SET {col} = ?1 WHERE id = ?2"), rusqlite::params![at, id]).unwrap();
+    };
+    set(&t, "completed_at", &old_done, now - 91 * day);
+    set(&t, "completed_at", &new_done, now - 89 * day);
+    set(&t, "deleted_at", &old_trash, now - 31 * day);
+    set(&t, "deleted_at", &new_trash, now - 29 * day);
+
+    // The next write is the day's first again.
+    t.conn.execute("DELETE FROM meta WHERE key = 'last_snapshot'", []).unwrap();
+    t.add("trigger");
+    assert_eq!(t.titles("logbook"), ["New done"]);
+    assert_eq!(t.titles("trash"), ["New trash"]);
 }

@@ -1,21 +1,21 @@
 #!/bin/zsh
 # Builds the core, seeds a scratch database with invented todos and runs the app against it.
-# Never touches ~/.config/wopr. Pass --keep to reuse the existing scratch database.
+# Never touches ~/.config/al1. Pass --keep to reuse the existing scratch database.
 set -e
 ROOT=${0:A:h:h}
-export WOPR_BIN=${WOPR_BIN:-$ROOT/target/debug/wopr}
-export WOPR_DB=$ROOT/scratch/dev.db
-export WOPR_TODAY=${WOPR_TODAY:-2026-11-24}
+export AL1_BIN=${AL1_BIN:-$ROOT/target/debug/al1}
+export AL1_DB=$ROOT/scratch/dev.db
+export AL1_TODAY=${AL1_TODAY:-2026-11-24}
 
 [[ -n $SKIP_CARGO ]] || (cd $ROOT && cargo build)
 
 if [[ $1 != --keep ]]; then
   mkdir -p $ROOT/scratch
-  rm -f $WOPR_DB $WOPR_DB-wal $WOPR_DB-shm
+  rm -f $AL1_DB $AL1_DB-wal $AL1_DB-shm
   python3 -I - <<'PY'
 import json, os, subprocess
 
-p = subprocess.Popen([os.environ["WOPR_BIN"], "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+p = subprocess.Popen([os.environ["AL1_BIN"], "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 n = 0
 
 def call(cmd, **args):
@@ -31,13 +31,13 @@ def call(cmd, **args):
             return r["ok"]
 
 for name, letter, pinned in [("work", "w", True), ("personal", "p", False), ("email", "e", False),
-                             ("call", "c", True), ("buy", "b", True), ("read", "l", True), ("rewire", "r", True)]:
+                             ("call", "c", True), ("rewire", "r", True)]:
     call("tag.add", name=name, letter=letter, pinned=pinned)
 
 def add(title, date=None, tags=()):
     return call("todo.add", text=title, date=date, tags=list(tags), parse=False)["id"]
 
-# Invented data. Dates are relative to WOPR_TODAY.
+# Invented data. Dates are relative to AL1_TODAY.
 c1 = add("Send Dana the harbor contract", "2026-11-24", ["work"])
 c2 = add("Reboot the office router", "2026-11-24")
 c3 = add("Draft the newsletter intro", "2026-11-24", ["work"])
@@ -48,8 +48,8 @@ add("Descale the kettle", "2026-11-24")
 add("Replace the furnace filter", "2026-11-20")
 add("Reply to Priya about the demo token", "2026-11-23", ["email", "work"])
 add("Sketch the chapter 3 outline", "2026-11-12", ["rewire", "work"])
-add("Buy lemons and tonic", None, ["buy"])
-add("Read the tide tables paper", None, ["read"])
+add("Buy lemons and tonic", None, ["personal"])
+add("Read the tide tables paper", None, ["work"])
 add("Fix the garage door sensor", None, ["personal"])
 add("Call the dentist", "2026-11-28", ["call", "personal"])
 add("Renew passport", "2027-02-01")

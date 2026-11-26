@@ -1,10 +1,10 @@
 import Foundation
 
-// Runs `wopr serve` as a child process and speaks docs/protocol.md over its stdin and stdout.
+// Runs `al1 serve` as a child process and speaks docs/protocol.md over its stdin and stdout.
 
 extension Notification.Name {
     /// Another process wrote to the database, or this app's own write finished.
-    static let woprChanged = Notification.Name("woprChanged")
+    static let coreChanged = Notification.Name("coreChanged")
 }
 
 struct CoreError: LocalizedError {
@@ -40,7 +40,7 @@ final class Bus: ObservableObject {
     @discardableResult
     func write(_ cmd: String, _ args: [String: Any] = [:]) async throws -> Data {
         let line = try await send(cmd, args)
-        NotificationCenter.default.post(name: .woprChanged, object: nil)
+        NotificationCenter.default.post(name: .coreChanged, object: nil)
         return line
     }
 
@@ -105,9 +105,9 @@ final class Bus: ObservableObject {
             online = true
 
             // A restarted core may have missed changes, so every view refetches.
-            NotificationCenter.default.post(name: .woprChanged, object: nil)
+            NotificationCenter.default.post(name: .coreChanged, object: nil)
         } catch {
-            NSLog("WOPR: can't start core at \(p.executableURL?.path ?? "?"): \(error)")
+            NSLog("AL 1: can't start core at \(p.executableURL?.path ?? "?"): \(error)")
             scheduleRestart()
         }
     }
@@ -136,7 +136,7 @@ final class Bus: ObservableObject {
             buffer.removeSubrange(buffer.startIndex...nl)
             guard let obj = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }
             if obj["event"] != nil {
-                NotificationCenter.default.post(name: .woprChanged, object: nil)
+                NotificationCenter.default.post(name: .coreChanged, object: nil)
                 continue
             }
             guard let id = obj["id"] as? Int, let cont = pending.removeValue(forKey: id) else { continue }
@@ -148,14 +148,14 @@ final class Bus: ObservableObject {
         }
     }
 
-    /// `$WOPR_BIN`, then the copy inside the app bundle, then `~/.local/bin/wopr`.
+    /// `$AL1_BIN`, then the copy inside the app bundle, then `~/.local/bin/al1`.
     static func binary() -> URL {
-        if let env = ProcessInfo.processInfo.environment["WOPR_BIN"] {
+        if let env = ProcessInfo.processInfo.environment["AL1_BIN"] {
             return URL(fileURLWithPath: env)
         }
-        if let bundled = Bundle.main.url(forResource: "wopr", withExtension: nil) {
+        if let bundled = Bundle.main.url(forResource: "al1", withExtension: nil) {
             return bundled
         }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin/wopr")
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin/al1")
     }
 }

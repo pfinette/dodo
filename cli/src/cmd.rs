@@ -1,4 +1,4 @@
-// Every command in docs/protocol.md. The CLI and `wopr serve` both call `dispatch`, so they can't drift.
+// Every command in docs/protocol.md. The CLI and `al1 serve` both call `dispatch`, so they can't drift.
 
 use crate::dates::Date;
 use crate::db::{self, err, Error, Res};
@@ -504,9 +504,6 @@ pub fn prepare_text(text: &str, notes: &str, today: Date, parse_on: bool) -> Res
         if let Some(url) = p.url.filter(|u| title.trim() == u.as_str()) {
             title = fetch::title(&url).unwrap_or_else(|| url.clone());
             notes = if notes.trim().is_empty() { url } else { format!("{url}\n\n{notes}") };
-            if !tags.iter().any(|t| t == "read") {
-                tags.push("read".into());
-            }
         }
     }
     if title.trim().is_empty() {

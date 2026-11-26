@@ -1,4 +1,4 @@
-// `wopr serve`: JSON lines on stdin and stdout for WOPR.app (docs/protocol.md).
+// `al1 serve`: JSON lines on stdin and stdout for AL 1.app (docs/protocol.md).
 
 use crate::cmd::{dispatch, Ctx};
 use crate::db::{self, Res};

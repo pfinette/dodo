@@ -1,4 +1,4 @@
-use wopr::dates::{days_between, days_in_month, Date};
+use al1::dates::{days_between, days_in_month, Date};
 
 fn d(y: i32, m: u32, dd: u32) -> Date {
     Date::new(y, m, dd).unwrap()

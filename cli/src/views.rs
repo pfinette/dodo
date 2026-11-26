@@ -21,7 +21,6 @@ pub struct Filter {
 
 const HAS_TAG: &str = "EXISTS (SELECT 1 FROM todo_tag tt JOIN tag g ON g.id = tt.tag_id WHERE tt.todo_id = t.id AND g.name = ?)";
 const NO_TAGS: &str = "NOT EXISTS (SELECT 1 FROM todo_tag tt WHERE tt.todo_id = t.id)";
-const NOT_BUY_READ: &str = "NOT EXISTS (SELECT 1 FROM todo_tag tt JOIN tag g ON g.id = tt.tag_id WHERE tt.todo_id = t.id AND g.name IN ('buy', 'read'))";
 
 impl Filter {
     fn apply(&self, clauses: &mut Vec<String>, args: &mut Vec<Sql>) {
@@ -66,18 +65,13 @@ fn query(name: &str, today: Date) -> Res<(Vec<String>, Vec<Sql>, &'static str)> 
         "inbox" => (vec![open, "t.date IS NULL".into(), NO_TAGS.into()], vec![], "t.created_at"),
         "scheduled" => (vec![open, "t.date IS NOT NULL".into()], vec![], "t.date, t.created_at"),
         "untagged" => (vec![open, NO_TAGS.into()], vec![], UNDATED_FIRST),
-        "anytime" => (
-            vec![open, "t.date IS NULL".into(), format!("NOT {NO_TAGS}"), NOT_BUY_READ.into()],
-            vec![],
-            "t.created_at DESC",
-        ),
+        "anytime" => (vec![open, "t.date IS NULL".into(), format!("NOT {NO_TAGS}")], vec![], "t.created_at DESC"),
         "logbook" => (vec!["t.state = 'done'".into()], vec![], "t.completed_at DESC"),
         "trash" => (vec!["t.state = 'deleted'".into()], vec![], "t.deleted_at DESC"),
         _ => {
-            let tag = name.strip_prefix("tag:").unwrap_or(name);
-            if name != "buy" && name != "read" && !name.starts_with("tag:") {
+            let Some(tag) = name.strip_prefix("tag:") else {
                 return err(format!("no view '{name}'"));
-            }
+            };
             (vec![open, HAS_TAG.into()], vec![Sql::Text(tag.into())], UNDATED_FIRST)
         }
     })
@@ -128,7 +122,7 @@ fn count(conn: &Connection, today: Date, name: &str, f: &Filter) -> Res<i64> {
 
 pub fn counts(conn: &Connection, today: Date, f: &Filter) -> Res<Value> {
     let mut out = json!({});
-    for name in ["inbox", "scheduled", "anytime", "untagged", "buy", "read"] {
+    for name in ["inbox", "scheduled", "anytime", "untagged"] {
         out[name] = json!(count(conn, today, name, f)?);
     }
     let plan = plan_items(conn, today, f)?;

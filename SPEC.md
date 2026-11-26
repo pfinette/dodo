@@ -1,4 +1,4 @@
-# WOPR — Spec v0.3
+# AL 1 — Spec v0.3
 
 Settled spec. The stack and look are decided (§7), and the V1 build is under way. Decisions and their dates are in `docs/decisions.md`.
 
@@ -40,7 +40,7 @@ Doit replaces Things. How Things was actually used shaped the concept list: no p
 - 3.11 Global hotkey opens quick entry from anywhere on the Mac.
 - 3.12 New todos land in the Inbox unless the entry sets a date or tag.
 - 3.13 The title parses inline dates and tags ("tomorrow", "fri", "dec 3", "in 3w", `#work`). The entry shows what it understood before saving. Parsed tags and dates are stripped from the title.
-- 3.14 A pasted or dropped URL fetches the page title as the todo title, puts the URL in notes, and tags it `#read`.
+- 3.14 A pasted or dropped URL fetches the page title as the todo title and puts the URL in notes.
 - 3.15 A todo closed with an empty title and empty notes is discarded. If only the title is empty, the first line of notes fills it in.
 - 3.16 Capture also works from the CLI and from AI.
 
@@ -49,8 +49,8 @@ Doit replaces Things. How Things was actually used shaped the concept list: no p
 - 3.21 Write-only. The phone never shows lists.
 - 3.22 A quick pop-up takes one line and drops it into the Inbox.
 - 3.23 Entry points: Action Button, home or lock-screen widget, share sheet, Siri.
-- 3.24 A link shared from Safari or any app arrives as a `#read` todo.
-- 3.25 The same inline syntax works (`#buy milk`, `call Becky fri`). The Mac parses it on arrival.
+- 3.24 A link shared from Safari or any app arrives in the Inbox as a link todo (3.14).
+- 3.25 The same inline syntax works (`milk #personal`, `call Becky fri`). The Mac parses it on arrival.
 - 3.26 Items arrive when the Mac next picks them up. The Mac does not need to be awake when the phone captures.
 - 3.27 Transport:
   - a dedicated Storage Box sub-account, writable, WebDAV on, with its own folder
@@ -90,7 +90,7 @@ Doit replaces Things. How Things was actually used shaped the concept list: no p
 - 3.63 Pinned tags appear as sidebar views.
 - 3.64 Any view can filter by one or more tags.
 - 3.65 Focus mode sets a tag filter across every view ("only Work" until switched off).
-- 3.66 Starting set, from current areas and captures: `work`, `personal`, `email`, `call`, `buy`, `read`. Pseudo-projects become tags (`#rewire`, `#960`).
+- 3.66 Starting set, from current areas: `work`, `personal`, `email`, `call`. Pseudo-projects become tags (`#rewire`, `#960`).
 
 ### 3.7 Views
 
@@ -99,15 +99,14 @@ Doit replaces Things. How Things was actually used shaped the concept list: no p
 | Today | Ivy Lee list on top, then everything else dated today or earlier |
 | Inbox | Unprocessed captures |
 | Scheduled | Every todo with a date, grouped by day / week / month |
-| Anytime | Open todos without a date, except `#buy` and `#read` |
+| Anytime | Open tagged todos without a date |
 | Untagged | Every open todo without a tag, dated ones first by date, so nothing escapes filing |
-| Buy | Pinned `#buy` view |
-| Read | Pinned `#read` view |
 | Notes | Stickies |
 | Logbook | Done todos by day, searchable |
-| Tag views | One per other pinned tag |
+| Trash | Deleted todos, newest first |
+| Tag views | One per pinned tag |
 
-Tag views, Buy, Read and Untagged list undated todos first, newest first, since those still need a decision. A SCHEDULED section follows with dated todos by date, then a REPEATING section, each todo showing its date.
+Tag views and Untagged list undated todos first, newest first, since those still need a decision. A SCHEDULED section follows with dated todos by date, then a REPEATING section, each todo showing its date.
 
 There is no Someday. Parked ideas go to Notes. Parked todos stay in Anytime.
 
@@ -116,7 +115,7 @@ There is no Someday. Parked ideas go to Notes. Parked todos stay in Anytime.
 The method: at the end of each day, pick up to six todos for tomorrow, rank them, work them in order, carry the unfinished ones forward.
 
 - 3.81 Planning happens in the evening for tomorrow by default. A morning session for today is also available.
-- 3.82 The evening session opens at a set time, or on demand. The time is the `planTime` default ("HH:mm", default 20:00). WOPR opens it once a day if it is running and tomorrow has no plan, and does not reopen it after Pascal cancels.
+- 3.82 The evening session opens at a set time, or on demand. The time is the `planTime` default ("HH:mm", default 20:00). AL 1 opens it once a day if it is running and tomorrow has no plan, and does not reopen it after Pascal cancels.
 - 3.83 Candidates are listed in this order: unfinished plan items from today, todos dated tomorrow, overdue todos, Inbox, then search across everything.
 - 3.84 Pascal picks and drags to rank. The cap is a soft 6. A seventh pick works but shows a warning.
 - 3.85 Picking a todo for the plan leaves its date unchanged.
@@ -140,7 +139,8 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 - 3.101 A completed todo leaves active views after a short delay, with undo.
 - 3.102 The Logbook groups by day, filters by tag, searches, and can reopen a todo.
 - 3.103 Delete moves to a trash kept 30 days. There is no "canceled" state.
-- 3.104 The Logbook is kept forever.
+- 3.104 The Logbook keeps done todos for 90 days.
+- 3.105 The first write each day purges done todos older than 90 days and trash older than 30 days. A purge is logged like any other write.
 
 ### 3.11 AI and CLI access
 
@@ -161,7 +161,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 
 ### 3.13 Data
 
-- 3.131 One local SQLite file at `~/.config/wopr/wopr.db`, which restic backs up through `~/dotfiles`. The first write each day saves a `VACUUM INTO` snapshot, and 14 are kept.
+- 3.131 One local SQLite file at `~/.config/al1/al1.db`, which restic backs up through `~/dotfiles`. The first write each day saves a `VACUUM INTO` snapshot, and 14 are kept.
 - 3.132 Export to JSON and Markdown.
 - 3.133 One-time import from Things:
   - open todos with notes, dates and areas → tags
@@ -225,8 +225,8 @@ None.
 
 | Part | Choice |
 |---|---|
-| Core | Rust crate `wopr` in `cli/`: library and CLI, all logic (D20) |
-| App | Swift, in `mac/`. Draws only, and talks to `wopr serve` over stdin/stdout (D20) |
+| Core | Rust crate `al1` in `cli/`: library and CLI, all logic (D20) |
+| App | Swift, in `mac/`. Draws only, and talks to `al1 serve` over stdin/stdout (D20) |
 | Core dependencies | `rusqlite`, `serde`, `serde_json`. `curl` and `security` as subprocesses (D21) |
 | Look | hardware-ui. Paper screen in light mode, backlit screen in dark mode. Green for the plan, red for overdue (D25, D26) |
 | Protocol | `docs/protocol.md` |

@@ -1,4 +1,4 @@
-// Prints Things as one JSON document for `wopr import things FILE` (SPEC 3.133).
+// Prints Things as one JSON document for `al1 import things FILE` (SPEC 3.133).
 //   osascript -l JavaScript scripts/things/export.js > scratch/things.json
 //   osascript -l JavaScript scripts/things/export.js --logbook > scratch/things.json
 // Edit "kind" in the output ("todo" or "note") before importing to re-sort Someday items.

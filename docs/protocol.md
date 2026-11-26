@@ -1,10 +1,10 @@
-# WOPR core protocol
+# AL 1 core protocol
 
-The contract between the Rust core (`cli/`) and its two clients, the `wopr` CLI and WOPR.app. The app speaks it through `wopr serve`. The CLI builds the same requests from argv.
+The contract between the Rust core (`cli/`) and its two clients, the `al1` CLI and AL 1.app. The app speaks it through `al1 serve`. The CLI builds the same requests from argv.
 
 ## Transport
 
-- `wopr serve` reads one JSON request per line on stdin and writes one JSON line per response on stdout.
+- `al1 serve` reads one JSON request per line on stdin and writes one JSON line per response on stdout.
 - Request: `{"id":7,"cmd":"todo.complete","args":{"id":"k3f9qa"}}`
 - Success: `{"id":7,"ok":<result>}`
 - Failure: `{"id":7,"err":"no todo k3f9qa"}`
@@ -17,8 +17,8 @@ The contract between the Rust core (`cli/`) and its two clients, the `wopr` CLI 
 
 - Ids are 6 lowercase Crockford base32 characters (`k3f9qa`).
 - Dates are civil `YYYY-MM-DD` strings. Timestamps are Unix milliseconds.
-- "Today" is the local date. `$WOPR_TODAY=YYYY-MM-DD` overrides it for tests and screenshots.
-- `$WOPR_DB` overrides the database path.
+- "Today" is the local date. `$AL1_TODAY=YYYY-MM-DD` overrides it for tests and screenshots.
+- `$AL1_DB` overrides the database path.
 - A date argument takes either `YYYY-MM-DD` or a phrase the parser knows (`tomorrow`, `fri`, `next week`, `in 3w`, `dec 3`). `null` clears it.
 - Commands that act on todos take `"ids":[...]`. A single `"id"` also works.
 - Every write returns `"batch"`, the change-log batch number, so a client can undo it.
@@ -101,7 +101,7 @@ The contract between the Rust core (`cli/`) and its two clients, the `wopr` CLI 
 | `todo.repeat` | `id`, `repeat` (rule text such as `every 2 weeks`, or `null` to end the series) | Todo |
 | `todo.to_note` | `id` | Note |
 
-`todo.add` with `parse` on runs the quick-entry parser over `text`. Parsed tokens are removed from the title. An explicit `date` or `repeat` arg wins over a parsed one, and explicit `tags` are added to parsed ones. A title that is only a URL becomes a `#read` todo, with the page title as its title and the URL as its notes. An empty title takes the first line of the notes. An empty title with empty notes is an error and saves nothing.
+`todo.add` with `parse` on runs the quick-entry parser over `text`. Parsed tokens are removed from the title. An explicit `date` or `repeat` arg wins over a parsed one, and explicit `tags` are added to parsed ones. A title that is only a URL takes the page title as its title and the URL as its notes. An empty title takes the first line of the notes. An empty title with empty notes is an error and saves nothing.
 
 `todo.edit` with `scope` `all` on a repeat instance also edits the series template. `date` is never applied to the template.
 
@@ -110,7 +110,7 @@ The contract between the Rust core (`cli/`) and its two clients, the `wopr` CLI 
 | cmd | args | ok |
 |---|---|---|
 | `view` | `name`, `tags?` (focus filter, any of), `source?`, `q?`, `limit?` | `{"name":…, "todos":[Todo], "plan":[PlanItem]?}` |
-| `counts` | `tags?` | `{"inbox":2, "today":7, "overdue":3, "scheduled":31, "anytime":14, "untagged":6, "buy":4, "read":9, "notes":12, "plan_done":2, "plan_total":6, "tags":{"work":5}}` |
+| `counts` | `tags?` | `{"inbox":2, "today":7, "overdue":3, "scheduled":31, "anytime":14, "untagged":6, "notes":12, "plan_done":2, "plan_total":6, "tags":{"work":5}}` |
 | `search` | `q` | `{"todos":[Todo], "notes":[Note]}` across every state |
 
 View names:
@@ -120,12 +120,11 @@ View names:
 | `today` | open, dated today or earlier and not in today's plan, oldest date first. `plan` holds today's plan |
 | `inbox` | open, no date, no tags |
 | `scheduled` | open with any date, by date |
-| `anytime` | open, no date, at least one tag, not `buy` or `read` |
+| `anytime` | open, no date, at least one tag |
 | `untagged` | open, no tags. Undated newest first, then dated by date |
-| `buy`, `read` | open with that tag. Undated newest first, then dated by date |
-| `tag:<name>` | open with that tag, in the same order |
-| `logbook` | done, newest first, `limit` default 200 |
-| `trash` | deleted, newest first |
+| `tag:<name>` | open with that tag. Undated newest first, then dated by date |
+| `logbook` | done, newest first, `limit` default 200. Purged after 90 days |
+| `trash` | deleted, newest first. Purged after 30 days |
 | `overdue` | open, dated before today |
 
 ### Plans (Ivy Lee)
@@ -176,6 +175,6 @@ Undo refuses when a row in the batch has changed since. `force` overrides. A tag
 |---|---|---|
 | `parse` | `text` | Parse result. Reads nothing, writes nothing |
 | `capture.pull` | | `{"imported":2, "todos":[Todo], "delete_failed":0}`. A file that fails to download waits for the next pull |
-| `capture.config` | `url` (https), `user` | `{}`. The password lives in the Keychain item `wopr-capture` |
+| `capture.config` | `url` (https), `user` | `{}`. The password lives in the Keychain item `al1-capture` |
 | `export` | `format` (`json` or `md`) | `{"text":…}` |
 | `import.things` | `path` | `{"todos":n, "notes":n, "skipped":n}` |

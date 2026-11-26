@@ -202,14 +202,14 @@ final class PlanSession: NSObject, NSWindowDelegate {
     private var model: PlanModel?
     private var monitor: Any?
 
-    /// Wires the PLAN button and ⌘⇧I. `WOPR_OPEN=plan` opens it at launch, for screenshots.
+    /// Wires the PLAN button and ⌘⇧I. `AL1_OPEN=plan` opens it at launch, for screenshots.
     func install() {
         Store.shared.onPlan = { [weak self] in self?.show() }
         startPromptTimer()
-        if ProcessInfo.processInfo.environment["WOPR_OPEN"] == "plan" {
+        if ProcessInfo.processInfo.environment["AL1_OPEN"] == "plan" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                self.show(session: ProcessInfo.processInfo.environment["WOPR_SESSION"] ?? "evening")
-                NSLog("WOPR plan window id \(self.window?.windowNumber ?? -1)")
+                self.show(session: ProcessInfo.processInfo.environment["AL1_SESSION"] ?? "evening")
+                NSLog("AL 1 plan window id \(self.window?.windowNumber ?? -1)")
             }
         }
     }
@@ -401,7 +401,7 @@ struct PlanView: View {
         let n = model.picked.count
         let left = model.undecided.count
         return HStack(spacing: 14) {
-            Text("WOPR").font(.din(15)).tracking(3).foregroundStyle(Color(Theme.ink))
+            Text("AL 1").font(.din(15)).tracking(3).foregroundStyle(Color(Theme.ink))
             Text("Planning \(Dates.day(model.date))")
                 .font(.din(10)).tracking(1.2).textCase(.uppercase).foregroundStyle(Color(Theme.dimLabel))
             Spacer()

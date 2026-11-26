@@ -3,13 +3,13 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
-        // Dev aid: WOPR_APPEARANCE=dark|light pins the appearance, for screenshots.
-        switch ProcessInfo.processInfo.environment["WOPR_APPEARANCE"] {
+        // Dev aid: AL1_APPEARANCE=dark|light pins the appearance, for screenshots.
+        switch ProcessInfo.processInfo.environment["AL1_APPEARANCE"] {
         case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
         case "light": NSApp.appearance = NSAppearance(named: .aqua)
         default: break
         }
-        // `swift run` has no bundle, so the Dock would show the generic icon. The installed app uses WOPR.icns.
+        // `swift run` has no bundle, so the Dock would show the generic icon. The installed app uses AL 1.icns.
         if Bundle.main.bundleIdentifier == nil {
             let png = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../assets/icon.png")
             NSApp.applicationIconImage = NSImage(contentsOf: png.standardized)
@@ -38,12 +38,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct WOPRApp: App {
+struct AL1App: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @AppStorage("classicLayout") private var classic = false
 
     var body: some Scene {
-        Window("WOPR", id: "main") {
+        Window("AL 1", id: "main") {
             Group { if classic { MainWindow() } else { CompactWindow() } }
                 .onChange(of: classic) { _, on in fitWindow(classic: on) }
         }

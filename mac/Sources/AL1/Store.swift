@@ -4,10 +4,10 @@ import SwiftUI
 // What the main window shows, and every action on it. Reads and writes go through Bus.
 
 enum ViewKind: Hashable {
-    case inbox, today, scheduled, anytime, untagged, buy, read, notes, logbook, trash
+    case inbox, today, scheduled, anytime, untagged, notes, logbook, trash
     case tag(String)
 
-    static let builtins: [ViewKind] = [.inbox, .today, .scheduled, .anytime, .untagged, .buy, .read, .notes, .logbook, .trash]
+    static let builtins: [ViewKind] = [.inbox, .today, .scheduled, .anytime, .untagged, .notes, .logbook, .trash]
 
     /// The ⌘-key for the view at `index` in `builtins`: 1 to 9, then 0.
     static func key(_ index: Int) -> String { index < 9 ? "\(index + 1)" : "0" }
@@ -21,8 +21,6 @@ enum ViewKind: Hashable {
         case .scheduled: return "scheduled"
         case .anytime: return "anytime"
         case .untagged: return "untagged"
-        case .buy: return "buy"
-        case .read: return "read"
         case .notes: return "notes"
         case .logbook: return "logbook"
         case .trash: return "trash"
@@ -41,8 +39,6 @@ enum ViewKind: Hashable {
         case .scheduled: return "▦"
         case .anytime: return "≡"
         case .untagged: return "∅"
-        case .buy: return "$"
-        case .read: return "¶"
         case .notes: return "✎"
         case .logbook: return "✓"
         case .trash: return "✕"
@@ -96,7 +92,7 @@ enum Dates {
         return f
     }()
 
-    private static let pinned = ProcessInfo.processInfo.environment["WOPR_TODAY"]
+    private static let pinned = ProcessInfo.processInfo.environment["AL1_TODAY"]
     static var today: String { pinned ?? iso.string(from: Date()) }
 
     /// "Wed 25 Nov" for an ISO date, or the input if it doesn't parse.
@@ -171,7 +167,7 @@ final class Store: ObservableObject {
     private let popMenu = PopMenu()
 
     private init() {
-        NotificationCenter.default.addObserver(forName: .woprChanged, object: nil, queue: .main) { [weak self] _ in
+        NotificationCenter.default.addObserver(forName: .coreChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reload() }
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -196,7 +192,7 @@ final class Store: ObservableObject {
     }
 
     var pinnedTags: [Tag] {
-        tags.filter { $0.pinned && $0.name != "buy" && $0.name != "read" }.sorted { $0.sort < $1.sort }
+        tags.filter { $0.pinned }.sorted { $0.sort < $1.sort }
     }
 
     func count(for kind: ViewKind) -> Int? {
@@ -207,8 +203,6 @@ final class Store: ObservableObject {
         case .scheduled: return c.scheduled
         case .anytime: return c.anytime
         case .untagged: return c.untagged
-        case .buy: return c.buy
-        case .read: return c.read
         case .notes: return c.notes
         case .logbook, .trash: return nil
         case .tag(let t): return c.tags[t] ?? tags.first { $0.name == t }?.count
@@ -277,7 +271,7 @@ final class Store: ObservableObject {
 
     private var pulling = false
 
-    /// Runs `wopr capture pull` as its own process, so a slow Storage Box never stalls `serve`.
+    /// Runs `al1 capture pull` as its own process, so a slow Storage Box never stalls `serve`.
     /// Imports reach the views through serve's change event.
     func pull() {
         guard !pulling else { return }
@@ -380,7 +374,7 @@ final class Store: ObservableObject {
                 if day != last { out.append(.header(title: day.isEmpty ? "Earlier" : Dates.heading(day), right: nil)); last = day }
                 add(t, time: when.map(Dates.clock.string))
             }
-        case .untagged, .buy, .read, .tag:
+        case .untagged, .tag:
             // Undecided todos first, then scheduled ones by date, then repeats. The core sends them
             // undated first, then by date, so filtering keeps each group in order.
             out.append(.head(title: current.title, sub: "\(list.count)", done: 0, total: 0))

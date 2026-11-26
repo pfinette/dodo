@@ -340,7 +340,7 @@ pub fn create_series(tx: &mut Tx, todo_id: &str, rule: &str, mode: repeat::Mode)
     Ok(id)
 }
 
-/// Removes a todo and everything that points at it. Used by the trash purge.
+/// Removes a todo and everything that points at it. Used by the daily purge.
 pub fn delete_todo_rows(tx: &mut Tx, id: &str) -> Res<()> {
     for tag in owner_tags(tx, "todo_tag", "todo_id", id)? {
         set_tag(tx, "todo_tag", "todo_id", id, &tag, false)?;

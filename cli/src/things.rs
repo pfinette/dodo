@@ -61,7 +61,7 @@ pub fn import(conn: &mut Connection, path: &str, dry_run: bool) -> Res<Value> {
     Ok(json!({ "todos": todos, "notes": notes, "skipped": skipped }))
 }
 
-/// A Things area or tag name as a WOPR tag name (lowercase, no spaces).
+/// A Things area or tag name as a tag name (lowercase, no spaces).
 fn slug(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join("-").to_lowercase().trim_start_matches('#').to_string()
 }

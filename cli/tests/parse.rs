@@ -1,6 +1,6 @@
-use wopr::dates::Date;
-use wopr::parse::{parse, parse_date, parse_repeat, Span};
-use wopr::repeat::Mode;
+use al1::dates::Date;
+use al1::parse::{parse, parse_date, parse_repeat, Span};
+use al1::repeat::Mode;
 
 fn d(s: &str) -> Date {
     Date::parse_iso(s).unwrap()

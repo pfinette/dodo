@@ -6,12 +6,12 @@ import SwiftUI
 
 extension NSAttributedString.Key {
     /// A URL that opens when the text is clicked. Set by the styler, never stored.
-    static let woprURL = NSAttributedString.Key("woprURL")
+    static let linkURL = NSAttributedString.Key("linkURL")
 }
 
 // MARK: Text view
 
-class WoprTextView: NSTextView {
+class TextView: NSTextView {
     var placeholder = ""
     /// Called before AppKit sees a key. Return true to swallow it.
     var keyHandler: ((NSEvent) -> Bool)?
@@ -20,8 +20,8 @@ class WoprTextView: NSTextView {
     /// Held here because NSTextStorage keeps its delegate weakly.
     var styler: MarkdownStyler?
 
-    static func make(font: NSFont, markdown: Bool, opensLinks: Bool = false) -> WoprTextView {
-        let tv = WoprTextView(usingTextLayoutManager: false)
+    static func make(font: NSFont, markdown: Bool, opensLinks: Bool = false) -> TextView {
+        let tv = TextView(usingTextLayoutManager: false)
         tv.isRichText = false
         tv.allowsUndo = true
         tv.drawsBackground = false
@@ -82,14 +82,14 @@ class WoprTextView: NSTextView {
         let glyph = lm.glyphIndex(for: pt, in: tc)
         guard lm.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: tc).contains(pt) else { return nil }
         let index = lm.characterIndexForGlyph(at: glyph)
-        return ts.attribute(.woprURL, at: index, effectiveRange: nil) as? URL
+        return ts.attribute(.linkURL, at: index, effectiveRange: nil) as? URL
     }
 
     override func resetCursorRects() {
         super.resetCursorRects()
         guard opensLinks, let lm = layoutManager, let tc = textContainer, let ts = textStorage else { return }
         let origin = textContainerOrigin
-        ts.enumerateAttribute(.woprURL, in: NSRange(location: 0, length: ts.length)) { value, range, _ in
+        ts.enumerateAttribute(.linkURL, in: NSRange(location: 0, length: ts.length)) { value, range, _ in
             guard value != nil else { return }
             let glyphs = lm.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
             lm.enumerateEnclosingRects(forGlyphRange: glyphs, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: tc) { rect, _ in
@@ -185,7 +185,7 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
             dim(m.range)
             s.addAttribute(.foregroundColor, value: Theme.screenText, range: label)
             if let url = URL(string: (text as NSString).substring(with: m.range(at: 2))) {
-                s.addAttributes([.underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: Theme.screenDim, .woprURL: url], range: label)
+                s.addAttributes([.underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: Theme.screenDim, .linkURL: url], range: label)
             }
             claimed.append(m.range)
         }
@@ -211,7 +211,7 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
                 url = m.url
             }
             guard let url else { continue }
-            s.addAttributes([.underlineStyle: dotted, .underlineColor: Theme.screenDim, .woprURL: url], range: m.range)
+            s.addAttributes([.underlineStyle: dotted, .underlineColor: Theme.screenDim, .linkURL: url], range: m.range)
         }
 
         // Resetting attributes drops the fallback fonts AppKit chose, so emoji vanish until it picks them again.
@@ -230,8 +230,8 @@ struct NotesEditor: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-    func makeNSView(context: Context) -> WoprTextView {
-        let tv = WoprTextView.make(font: Theme.sans(14.5), markdown: true, opensLinks: true)
+    func makeNSView(context: Context) -> TextView {
+        let tv = TextView.make(font: Theme.sans(14.5), markdown: true, opensLinks: true)
         tv.delegate = context.coordinator
         tv.string = text
         tv.placeholder = placeholder
@@ -245,12 +245,12 @@ struct NotesEditor: NSViewRepresentable {
         return tv
     }
 
-    func updateNSView(_ tv: WoprTextView, context: Context) {
+    func updateNSView(_ tv: TextView, context: Context) {
         context.coordinator.parent = self
         if tv.string != text { tv.string = text }
     }
 
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView tv: WoprTextView, context: Context) -> CGSize? {
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView tv: TextView, context: Context) -> CGSize? {
         let width = proposal.width ?? 400
         tv.textContainer?.containerSize = NSSize(width: width, height: .greatestFiniteMagnitude)
         return CGSize(width: width, height: max(tv.fittingHeight(), 22))

@@ -1,4 +1,4 @@
-// `wopr serve` as the app runs it: the real binary on a temp database.
+// `al1 serve` as the app runs it: the real binary on a temp database.
 
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
@@ -15,10 +15,10 @@ struct Serve {
 
 impl Serve {
     fn start(name: &str) -> Serve {
-        let dir = std::env::temp_dir().join(format!("wopr-serve-{}-{name}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("al1-serve-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let db = dir.join("wopr.db");
-        let mut child = Self::wopr(&db).arg("serve").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        let db = dir.join("al1.db");
+        let mut child = Self::al1(&db).arg("serve").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
         let stdin = child.stdin.take().unwrap();
         let out = BufReader::new(child.stdout.take().unwrap());
         let (tx, lines) = channel();
@@ -30,9 +30,9 @@ impl Serve {
         Serve { child, stdin, lines, db }
     }
 
-    fn wopr(db: &std::path::Path) -> Command {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_wopr"));
-        c.env("WOPR_DB", db).env("WOPR_TODAY", "2026-11-24").env("WOPR_NO_FETCH", "1");
+    fn al1(db: &std::path::Path) -> Command {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_al1"));
+        c.env("AL1_DB", db).env("AL1_TODAY", "2026-11-24").env("AL1_NO_FETCH", "1");
         c
     }
 
@@ -65,7 +65,7 @@ fn reads_do_not_swallow_an_outside_commit() {
     assert!(s.wait(|v| v["id"] == 1).is_some());
 
     // Reads keep arriving around the CLI's commit, as they do while quick entry parses each keystroke.
-    let mut cli = Serve::wopr(&s.db).args(["add", "from the cli"]).stdout(Stdio::null()).spawn().unwrap();
+    let mut cli = Serve::al1(&s.db).args(["add", "from the cli"]).stdout(Stdio::null()).spawn().unwrap();
     for id in 2..60 {
         s.send(id, "parse", json!({ "text": "x" }));
         std::thread::sleep(Duration::from_millis(10));
@@ -84,5 +84,5 @@ fn a_link_add_answers_beside_other_requests() {
     let (a, b) = (s.wait(|v| v["id"].is_i64()).unwrap(), s.wait(|v| v["id"].is_i64()).unwrap());
     let add = if a["id"] == 1 { &a } else { &b };
     assert_eq!(a["id"].as_i64().unwrap() + b["id"].as_i64().unwrap(), 3);
-    assert_eq!(add["ok"]["tags"], json!(["read"]));
+    assert_eq!(add["ok"]["tags"], json!([]));
 }

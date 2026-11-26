@@ -17,8 +17,8 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
     private let panel = EntryPanel()
     private let face = PlateView(kind: .face)
     private let screen = PlateView(kind: .screen)
-    private let titleView = WoprTextView.make(font: Theme.sans(17), markdown: false)
-    private let notesView = WoprTextView.make(font: Theme.sans(13), markdown: true)
+    private let titleView = TextView.make(font: Theme.sans(17), markdown: false)
+    private let notesView = TextView.make(font: Theme.sans(13), markdown: true)
     private let lcd = LCDView()
     private let hint = NSTextField(labelWithString: "")
 
@@ -60,7 +60,7 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
         }, 1, &spec, nil, nil)
         let id = EventHotKeyID(signature: OSType(0x574F5052), id: 1)
         let status = RegisterEventHotKey(UInt32(kVK_Space), UInt32(controlKey), id, GetApplicationEventTarget(), 0, &hotKey)
-        if status != noErr { NSLog("WOPR: ⌃Space registration failed (\(status))") }
+        if status != noErr { NSLog("AL 1: ⌃Space registration failed (\(status))") }
     }
 
     func toggle() {

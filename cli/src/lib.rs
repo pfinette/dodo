@@ -1,4 +1,4 @@
-// WOPR core. Every rule, query and write lives here. The CLI and `wopr serve` are thin shells over `cmd::dispatch`.
+// AL 1 core. Every rule, query and write lives here. The CLI and `al1 serve` are thin shells over `cmd::dispatch`.
 
 pub mod capture;
 pub mod cmd;

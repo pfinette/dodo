@@ -1,4 +1,4 @@
-# WOPR: the core and CLI (cli/). The Swift app lives in mac/.
+# AL 1: the core and CLI (cli/). The Swift app lives in mac/.
 
 [workspace]
 members = ["cli"]

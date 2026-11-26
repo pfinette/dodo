@@ -1,6 +1,6 @@
-# WOPR — Stack, architecture and design proposal
+# AL 1 — Stack, architecture and design proposal
 
-Proposal for review. Approved parts move to `docs/decisions.md` and `SPEC.md`. Everything here is approved (D20–D26). Mockups are in `docs/mockups/wopr.html`.
+Proposal for review. Approved parts move to `docs/decisions.md` and `SPEC.md`. Everything here is approved (D20–D26). Mockups are in `docs/mockups/al1.html`.
 
 ---
 
@@ -25,7 +25,7 @@ Proposal for review. Approved parts move to `docs/decisions.md` and `SPEC.md`. E
 Swift app on a Rust core.
 
 - The Rust crate holds every rule, query and write, exactly as in erg. The CLI is that crate's binary.
-- The Swift app only draws. It runs `wopr serve` as a child process and sends it the same commands the CLI exposes.
+- The Swift app only draws. It runs `al1 serve` as a child process and sends it the same commands the CLI exposes.
 - The app can do nothing the CLI can't, because it has no other way to touch the data. That makes SPEC 3.111 (full CLI parity) structural.
 - Typing is the main act in a todo app. `NSTextView` and `NSPanel` settle the two requirements egui handles worst.
 
@@ -35,8 +35,8 @@ Swift app on a Rust core.
 - **Hand-mirrored types.** Swift `Codable` structs copy the Rust JSON shapes, and drift shows up as a runtime decode error. Shared JSON fixtures, tested on both sides, catch most of it.
 - **SwiftUI on macOS is uneven.** Keyboard focus and inline editing are its weak spots. The list and the notes editor will be AppKit views wrapped for SwiftUI, which is more code than the SwiftUI version would suggest.
 - **The look is all custom.** Native controls give behavior, not the hardware look. Every switch, LCD and lamp gets drawn again in SwiftUI `Canvas`.
-- **erg's painting code doesn't carry over.** `erg/desk/src/paint.rs` is egui. The skill's SwiftUI notes are thin, so WOPR becomes the SwiftUI reference for hardware-ui.
-- **Version coupling.** The app needs a `wopr` binary that speaks its protocol. The app bundle carries its own copy, built in the same `install.sh` run as `~/.local/bin/wopr`.
+- **erg's painting code doesn't carry over.** `erg/desk/src/paint.rs` is egui. The skill's SwiftUI notes are thin, so AL 1 becomes the SwiftUI reference for hardware-ui.
+- **Version coupling.** The app needs a `al1` binary that speaks its protocol. The app bundle carries its own copy, built in the same `install.sh` run as `~/.local/bin/al1`.
 
 ### 1.4 Runners-up
 
@@ -50,7 +50,7 @@ One day, throwaway code in `scratch/`, to retire the three biggest risks:
 
 1. Quick-entry `NSPanel` opened by a global hotkey over a full-screen app, typing straight away.
 2. `NSTextView` with markdown styled in place and data-detector links that open on click.
-3. `wopr serve` round trip under 2 ms, and a `changed` event within 500 ms of a CLI write.
+3. `al1 serve` round trip under 2 ms, and a `changed` event within 500 ms of a CLI write.
 
 The spikes ran as the first pieces of the real build, not as throwaway code, since each one is the production component. Spike 3 measured 0.19 ms per `view today` round trip and a `changed` event about 210 ms after a CLI write.
 
@@ -61,16 +61,16 @@ The spikes ran as the first pieces of the real build, not as throwaway code, sin
 ### 2.1 Layout
 
 ```
-wopr/
+al1/
   Cargo.toml        workspace
-  cli/              crate `wopr`, library + CLI binary; all logic
+  cli/              crate `al1`, library + CLI binary; all logic
     src/main.rs     CLI dispatch, hand-parsed args
     src/lib.rs
     src/db.rs       open, migrate, path resolution, daily snapshot
     src/model.rs    Todo, Note, Tag, Series, Plan, Change
     src/cmd.rs      Request enum and dispatch; every write goes through here
-    src/serve.rs    `wopr serve`: JSON lines on stdin/stdout, change events
-    src/views.rs    Today, Inbox, Scheduled, Anytime, Buy, Read, Logbook, tag views
+    src/serve.rs    `al1 serve`: JSON lines on stdin/stdout, change events
+    src/views.rs    Today, Inbox, Scheduled, Anytime, Untagged, Logbook, Trash, tag views
     src/parse.rs    quick-entry grammar: dates, tags, repeats, URLs
     src/dates.rs    civil dates, local "today", calendar math
     src/repeat.rs   the repeat engine
@@ -81,11 +81,11 @@ wopr/
     src/export.rs   JSON and Markdown export
     src/things.rs   one-time Things import
     tests/
-  mac/              Swift package, WOPR.app; draws only
+  mac/              Swift package, AL 1.app; draws only
     Package.swift
-    Sources/WOPR/
+    Sources/AL1/
       App.swift         lifecycle, windows, menus, keys
-      Bus.swift         runs `wopr serve`, sends requests, receives events
+      Bus.swift         runs `al1 serve`, sends requests, receives events
       Model.swift       Codable mirrors of the core's JSON
       Theme.swift       palette, fonts, painted parts (screen, LCD, lamp, switch, button)
       ListView.swift    NSTableView wrapper: keys, multi-select, drag to rank
@@ -96,16 +96,16 @@ wopr/
       PlanSession.swift
       Palette.swift     ⌘P command palette
     Tests/          decodes the shared fixtures in cli/tests/fixtures/json
-  install.sh        builds both, installs `wopr` and WOPR.app together
+  install.sh        builds both, installs `al1` and AL 1.app together
 ```
 
 ### 2.2 How the app talks to the core
 
-- `wopr serve --actor pascal` reads one JSON request per line and writes one JSON response per line.
+- `al1 serve --actor pascal` reads one JSON request per line and writes one JSON response per line.
 - Request: `{"id":7,"cmd":"todo.complete","args":{"id":"k3f9qa"}}`
 - Response: `{"id":7,"ok":{...}}` or `{"id":7,"err":"..."}`
 - Event: `{"event":"changed"}` when another process commits.
-- Every CLI subcommand builds the same `Request` and calls the same `cmd::dispatch`. `wopr todo done k3f9qa --json` and the app's ✓ run identical code.
+- Every CLI subcommand builds the same `Request` and calls the same `cmd::dispatch`. `al1 todo done k3f9qa --json` and the app's ✓ run identical code.
 - The app restarts the child if it exits, and shows `CORE OFFLINE` in the status LCD while it does.
 
 ### 2.3 Dependencies
@@ -123,13 +123,13 @@ wopr/
 
 | Item | Value |
 |---|---|
-| Live database | `~/.config/wopr/wopr.db`, as erg does |
-| Physical path | `~/dotfiles/config/wopr/`, since `~/.config` links there |
+| Live database | `~/.config/al1/al1.db`, as erg does |
+| Physical path | `~/dotfiles/config/al1/`, since `~/.config` links there |
 | Backed up by | restic, daily, through `~/dotfiles` |
 | Git | `~/dotfiles` is not a git repo, so the database can't be committed by accident |
-| Override | `$WOPR_DB`. Tests and screenshots always set it |
+| Override | `$AL1_DB`. Tests and screenshots always set it |
 | Journal | WAL, `busy_timeout` 5 s |
-| Consistent copy | The first write each day runs `VACUUM INTO backups/wopr-YYYY-MM-DD.db` and keeps 14. Restic can catch the live file mid-write, but never these |
+| Consistent copy | The first write each day runs `VACUUM INTO backups/al1-YYYY-MM-DD.db` and keeps 14. Restic can catch the live file mid-write, but never these |
 
 ### 2.5 Schema
 
@@ -146,7 +146,7 @@ todo (
   source        TEXT NOT NULL,                -- pascal | claude | cli | phone | things
   created_at    INTEGER NOT NULL,
   modified_at   INTEGER NOT NULL,
-  completed_at  INTEGER,
+  completed_at  INTEGER,                      -- purged after 90 days
   deleted_at    INTEGER                       -- purged after 30 days
 )
 tag       (id, name UNIQUE, letter UNIQUE, pinned, sort)
@@ -171,8 +171,8 @@ meta      (key PRIMARY KEY, value)                 -- schema version, settings
 
 - Each command runs in one transaction and writes one `batch`.
 - Each changed row gets a `change` with its JSON image before and after. An insert has no before, and a purge has no after.
-- **Actor.** `serve` runs as `pascal`. The CLI defaults to `claude` when `CLAUDECODE=1`, which Claude Code sets in its shell, and to `cli` otherwise. `--actor` and `$WOPR_ACTOR` override. The importer writes as `phone`.
-- **Undo.** `wopr undo [batch]` restores the before images in reverse order as a new batch that points back at the old one.
+- **Actor.** `serve` runs as `pascal`. The CLI defaults to `claude` when `CLAUDECODE=1`, which Claude Code sets in its shell, and to `cli` otherwise. `--actor` and `$AL1_ACTOR` override. The importer writes as `phone`.
+- **Undo.** `al1 undo [batch]` restores the before images in reverse order as a new batch that points back at the old one.
 - **Conflicts.** Undo refuses when a row has changed since the batch, and `--force` overrides.
 - **⌘Z in the app** undoes Pascal's own last batch. The log view can undo any batch, including Claude's.
 - **Dry run.** `--dry-run` runs the command, prints its batch and rolls back, so it is exact for free.
@@ -191,20 +191,20 @@ meta      (key PRIMARY KEY, value)                 -- schema version, settings
 
 ### 2.8 Phone-capture importer
 
-- **Config.** WebDAV URL and user live in `meta`. The password lives in the Keychain under `wopr-capture`.
+- **Config.** WebDAV URL and user live in `meta`. The password lives in the Keychain under `al1-capture`.
 - **List.** `PROPFIND` with depth 1 on the capture folder.
 - **Import.** For each `.txt` file, `GET` it, parse it with the quick-entry grammar and insert into the Inbox as `phone`. The same transaction records the file name in `capture_seen`.
 - **Clean up.** `DELETE` the remote file after the commit. A crash in between leaves the file, and `capture_seen` turns the retry into a plain delete.
 - **Capture time.** File names carry the phone's UTC timestamp (`2026-11-24T08-31-05Z-x7.txt`), which becomes `created_at`, so ages count from capture.
-- **Links.** A body that is only a URL becomes a `#read` todo, and `fetch.rs` fills the title.
-- **When.** The app pulls every 5 minutes and when it becomes active. `wopr capture pull` does the same from the shell.
-- **App closed.** Captures wait on the Storage Box until WOPR next runs (3.26).
+- **Links.** A body that is only a URL becomes a todo, and `fetch.rs` fills the title.
+- **When.** The app pulls every 5 minutes and when it becomes active. `al1 capture pull` does the same from the shell.
+- **App closed.** Captures wait on the Storage Box until AL 1 next runs (3.26).
 
 ### 2.9 Quick-entry parser
 
 - `parse.rs` returns the cleaned title, date, tags, repeat and URL, plus the character span of each token it recognized.
 - The app underlines those spans as Pascal types and shows what it understood before saving (3.13).
-- The CLI's `wopr add`, the phone importer and the Things import use the same parser.
+- The CLI's `al1 add`, the phone importer and the Things import use the same parser.
 
 ---
 
@@ -260,15 +260,15 @@ In light mode the compact layout keeps Paper, with two changes. The views panel 
 
 Adjustments, each a deliberate break from the skill:
 
-- **The screen is light in light mode.** The skill keeps screens dark in both themes. That suits erg and JPEGmicro, which show data in short looks. WOPR is read and typed in all day.
-- **Overdue uses the skill's error red.** The skill reserves that red for error words. With no reminders (D8), overdue is WOPR's only alarm, so it gets the one color that already means "something is wrong".
+- **The screen is light in light mode.** The skill keeps screens dark in both themes. That suits erg and JPEGmicro, which show data in short looks. AL 1 is read and typed in all day.
+- **Overdue uses the skill's error red.** The skill reserves that red for error words. With no reminders (D8), overdue is AL 1's only alarm, so it gets the one color that already means "something is wrong".
 - **Todo titles use SF Pro, not mono.** The skill puts short lines in mono. A screen of 40 mono titles reads like a log file, and titles are language Pascal reads all day. Ages, dates, counts and tag boxes stay mono.
 - **Rows are 32 pt, not 26.** Titles at 14 pt need the room, and Things sits near this height.
 
 ### 3.2 Main window
 
 - The title strip holds the wordmark, the focus legend (`FOCUS WORK`) and two LCDs, `PLAN 2/6` and `OVERDUE 3`.
-- A side screen, VIEWS, lists Inbox, Today, Scheduled, Anytime, Buy, Read, Notes, Logbook and pinned tags with counts.
+- A side screen, VIEWS, lists Inbox, Today, Scheduled, Anytime, Untagged, Notes, Logbook, Trash and pinned tags with counts.
 - The main screen shows the current view.
 - The control row holds a FOCUS switch, the NEW and SEARCH buttons, PHONE and INBOX LCDs and the green PLAN button.
 
@@ -283,7 +283,7 @@ Adjustments, each a deliberate break from the skill:
 
 ### 3.4 Keys
 
-Shortcuts follow Things wherever WOPR has the same action, so muscle memory carries over.
+Shortcuts follow Things wherever AL 1 has the same action, so muscle memory carries over.
 
 | Key | Action | Same as Things |
 |---|---|---|

@@ -2,16 +2,16 @@
 
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU64, Ordering};
-use wopr::cmd::{dispatch, Ctx};
+use al1::cmd::{dispatch, Ctx};
 
 static N: AtomicU64 = AtomicU64::new(0);
 
 fn setup() -> rusqlite::Connection {
-    std::env::set_var("WOPR_TODAY", "2026-11-24");
-    std::env::set_var("WOPR_NO_FETCH", "1");
-    let dir = std::env::temp_dir().join(format!("wopr-exp-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
+    std::env::set_var("AL1_TODAY", "2026-11-24");
+    std::env::set_var("AL1_NO_FETCH", "1");
+    let dir = std::env::temp_dir().join(format!("al1-exp-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
     let _ = std::fs::remove_dir_all(&dir);
-    wopr::db::open(&dir.join("wopr.db")).unwrap()
+    al1::db::open(&dir.join("al1.db")).unwrap()
 }
 
 fn run(c: &mut rusqlite::Connection, cmd: &str, args: Value) -> Value {
@@ -50,8 +50,8 @@ fn markdown_groups_and_logbook() {
     let out = run(&mut c, "export", json!({ "format": "md" }));
     let md = out["text"].as_str().unwrap();
 
-    // The Logbook groups by the real completion time, which WOPR_TODAY doesn't pin.
-    let done_day = format!("### {}", wopr::db::local_date(&c, wopr::db::now_ms()).unwrap());
+    // The Logbook groups by the real completion time, which AL1_TODAY doesn't pin.
+    let done_day = format!("### {}", al1::db::local_date(&c, al1::db::now_ms()).unwrap());
     for part in ["## Scheduled", "- [ ] plan trip (2026-12-20)", "## Anytime", "#read", "## Inbox", "- [ ] loose thought", "## Notes", "### Idea #work", "line two", "## Logbook", &done_day, "- [x] pay rent"] {
         assert!(md.contains(part), "missing {part:?} in\n{md}");
     }

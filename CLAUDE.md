@@ -1,10 +1,10 @@
-# CLAUDE.md — WOPR
+# CLAUDE.md — AL 1
 
-Pascal's personal todo app, built to replace Things for one user. The app is WOPR; the CLI is `wopr`.
+Pascal's personal todo app, built to replace Things for one user. The app is AL 1; the CLI is `al1`.
 
 ## Status
 
-V1 build in progress. The core (`cli/`) and the app (`mac/`) both run; nothing is installed yet. Spec, stack (D20) and look (D25) are decided.
+V1 build in progress. The core (`cli/`) and the app (`mac/`) both run, and `install.sh` installs them. Spec, stack (D20) and look (D25) are decided.
 
 ## Files
 
@@ -15,12 +15,12 @@ V1 build in progress. The core (`cli/`) and the app (`mac/`) both run; nothing i
 | `docs/plan.md` | Stack, architecture and design proposal |
 | `docs/protocol.md` | The core's JSON commands, shared by the CLI and the app |
 | `docs/phone-capture.md` | Storage Box and iOS Shortcut setup |
-| `cli/` | Rust crate `wopr`: library, CLI and `wopr serve`. All logic lives here |
-| `mac/` | Swift package for WOPR.app. Draws only, talks to `wopr serve` |
+| `cli/` | Rust crate `al1`: library, CLI and `al1 serve`. All logic lives here |
+| `mac/` | Swift package for AL 1.app. Draws only, talks to `al1 serve` |
 | `mac/run-dev.sh` | Seeds `scratch/dev.db` with invented data and runs the app on it |
-| `install.sh` | Builds both and installs `~/.local/bin/wopr` and `/Applications/WOPR.app` |
+| `install.sh` | Builds both and installs `~/.local/bin/al1` and `/Applications/AL 1.app` |
 | `docs/mockups/` | HTML mockups of the main screens |
-| `scripts/things/` | JXA scripts that read Things. `export.js` feeds `wopr import things` |
+| `scripts/things/` | JXA scripts that read Things. `export.js` feeds `al1 import things` |
 
 ## Rules
 
@@ -29,6 +29,6 @@ V1 build in progress. The core (`cli/`) and the app (`mac/`) both run; nothing i
 - **Docs move with code.** A change to a command or a screen updates `SPEC.md`.
 - **Things access.** The Things MCP server is blocked by macOS privacy settings. Read Things with the scripts in `scripts/things/` (`osascript -l JavaScript scripts/things/snapshot.js`). AppleScript can't see repeat rules or checklists.
 - **Personal data stays out of git.** Things snapshots hold personal data. Write them to `scratch/`, which is gitignored.
-- **Never the real database in tests or screenshots.** Set `WOPR_DB` to a file in `scratch/`. `WOPR_TODAY` pins the date and `WOPR_NO_FETCH` skips page-title fetches.
-- **Commands change in one place.** A new or changed command updates `cli/src/cmd.rs`, `docs/protocol.md` and, if the app uses it, `mac/Sources/WOPR/Model.swift`.
+- **Never the real database in tests or screenshots.** Set `AL1_DB` to a file in `scratch/`. `AL1_TODAY` pins the date and `AL1_NO_FETCH` skips page-title fetches.
+- **Commands change in one place.** A new or changed command updates `cli/src/cmd.rs`, `docs/protocol.md` and, if the app uses it, `mac/Sources/AL1/Model.swift`.
 - **Design language.** The GUI follows the `hardware-ui` skill, with one exception. In light mode the screens are Paper (`#F8F8F5`), not dark (D25). Tokens are in `docs/plan.md` §3.1. The compact layout (SPEC 3.14) drops the faceplate, so the window is all screen. It lives in `CompactWindow.swift`, and `Layout.compact` switches the list's title rows.

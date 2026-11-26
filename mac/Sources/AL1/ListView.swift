@@ -4,7 +4,7 @@ import SwiftUI
 // NSTableView for the list: keys, multi-select and drag to rank (docs/plan.md §1.1).
 
 extension NSPasteboard.PasteboardType {
-    static let woprPlan = NSPasteboard.PasteboardType("dev.pascal.wopr.plan-step")
+    static let planStep = NSPasteboard.PasteboardType("dev.pascal.al1.plan-step")
 }
 
 /// Selected rows draw a flat fill. The next plan step gets a lighter one.
@@ -107,7 +107,7 @@ struct ListView: NSViewRepresentable {
         table.delegate = c
         table.target = c
         table.doubleAction = #selector(Coordinator.doubleClicked)
-        table.registerForDraggedTypes([.woprPlan])
+        table.registerForDraggedTypes([.planStep])
         table.setDraggingSourceOperationMask(.move, forLocal: true)
         table.store = store
         c.table = table
@@ -354,7 +354,7 @@ struct ListView: NSViewRepresentable {
         func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> NSPasteboardWriting? {
             guard case .todo(let t, let slot, _, _, _, _) = rows[row], slot != nil else { return nil }
             let item = NSPasteboardItem()
-            item.setString(t.id, forType: .woprPlan)
+            item.setString(t.id, forType: .planStep)
             return item
         }
 
@@ -366,7 +366,7 @@ struct ListView: NSViewRepresentable {
 
         func tableView(_ tableView: NSTableView, acceptDrop info: NSDraggingInfo, row: Int, dropOperation: NSTableView.DropOperation) -> Bool {
             guard let range = planRange else { return false }
-            let dragged = Set(info.draggingPasteboard.pasteboardItems?.compactMap { $0.string(forType: .woprPlan) } ?? [])
+            let dragged = Set(info.draggingPasteboard.pasteboardItems?.compactMap { $0.string(forType: .planStep) } ?? [])
             var ids = planIDs
 
             // Count plan rows above the drop point. An open card sits among them and isn't one.

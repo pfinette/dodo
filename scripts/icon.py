@@ -1,12 +1,12 @@
-"""WOPR's app icon, after hardware-ui's device_icon.py.
+"""AL 1's app icon, after hardware-ui's device_icon.py.
 
-`wopr` (the default, the shipped icon) is an homage to WOPR's cabinet in WarGames: a lamp field
-blinking through its game, over six plan lamps with two lit green.
+`keys` (the default, the shipped icon) is the day plan as six round keys on a Braun-style face:
+two done and lit green, the next ringed in green, three blank.
 `dark` and `paper` are the earlier plan-screen device, kept as alternatives.
 
 Drawn at 4x on Apple's 1024 icon grid (824 pt squircle at 100 pt inset), then downsampled.
 
-Usage: uv run --with pillow --with numpy python scripts/icon.py mac/assets/icon.png [wopr|dark|paper]
+Usage: uv run --with pillow --with numpy python scripts/icon.py mac/assets/icon.png [keys|dark|paper]
 """
 
 import sys
@@ -116,62 +116,37 @@ def finish(face, mask, out, rim_color):
     icon.resize((1024, 1024), Image.LANCZOS).save(out)
 
 
-# The homage: WOPR's cabinet from WarGames, a dark face covered in a field of lamps blinking
-# through its game. The bottom row holds six bigger lamps, the day plan, two lit green.
+# The shipped icon: the day plan as six round keys, after Braun's calculators.
 
-CABINET_TOP = (0x3A, 0x3A, 0x39)
-CABINET_BOTTOM = (0x24, 0x24, 0x23)
-PANEL = (0x0F, 0x0F, 0x10)
-LAMP_OFF = (0x2C, 0x2B, 0x29)
-LAMPS = [((0xFF, 0xE6, 0xB0), 5), ((0xFF, 0x9E, 0x2C), 4), ((0xEE, 0x44, 0x36), 3)]
+KEYS_TOP = (0xE9, 0xE7, 0xE1)
+KEYS_BOTTOM = (0xDA, 0xD7, 0xD0)
+KEY = (0xF3, 0xF1, 0xEC)
+KEY_RIM = (0xB4, 0xB0, 0xA7)
+KEY_SHADE = (0xBC, 0xB8, 0xAF)
 
 
-def homage(out):
-    mask = squircle_mask(N, px(100))
-    face = Image.fromarray(vertical_gradient(N, CABINET_TOP, CABINET_BOTTOM), "RGB")
+def circle(draw, cx, cy, r, **kw):
+    if "width" in kw:
+        kw["width"] = px(kw["width"])
+    draw.ellipse([px(cx - r), px(cy - r), px(cx + r), px(cy + r)], **kw)
+
+
+def keys(out):
+    face = Image.fromarray(vertical_gradient(N, KEYS_TOP, KEYS_BOTTOM), "RGB")
     draw = ImageDraw.Draw(face)
-    glow = Image.new("RGB", (N, N), (0, 0, 0))
-    gdraw = ImageDraw.Draw(glow)
-
-    # The lamp field, behind a recessed black panel.
-    rect(draw, (170, 176, 854, 642), radius=34, fill=(0x08, 0x08, 0x09))
-    rect(draw, (176, 182, 848, 638), radius=30, fill=PANEL)
-    cols, rows, lamp, gap = 12, 8, 36, 16
-    x0 = 512 - (cols * lamp + (cols - 1) * gap) / 2
-    y0 = 410 - (rows * lamp + (rows - 1) * gap) / 2
-    rng = np.random.default_rng(1983)
-    colors, weights = zip(*LAMPS)
-    p = np.array(weights, np.float32) / sum(weights)
-    for r in range(rows):
-        for k in range(cols):
-            box = (x0 + k * (lamp + gap), y0 + r * (lamp + gap))
-            box = (*box, box[0] + lamp, box[1] + lamp)
-            if rng.random() < 0.45:
-                color = colors[rng.choice(len(colors), p=p)]
-                rect(draw, box, radius=13, fill=color)
-                rect(gdraw, box, radius=13, fill=color)
-            else:
-                rect(draw, box, radius=13, fill=LAMP_OFF)
-
-    # The day plan: six lamps on the cabinet, two done, the next outlined.
-    slot, sgap = 64, 26
-    sx0 = 512 - (6 * slot + 5 * sgap) / 2
+    r, gap = 92, 232
     for i in range(6):
-        box = (sx0 + i * (slot + sgap), 712, sx0 + i * (slot + sgap) + slot, 712 + slot)
+        cx, cy = 512 + (i % 3 - 1) * gap, 512 + (i // 3 - 0.5) * gap
+        circle(draw, cx, cy + 8, r, fill=KEY_SHADE)
         if i < 2:
-            rect(draw, box, radius=11, fill=GREEN)
-            rect(gdraw, box, radius=11, fill=GREEN)
+            circle(draw, cx, cy, r, fill=GREEN, outline=KEY_EDGE, width=4)
         elif i == 2:
-            rect(draw, box, radius=11, fill=(0x16, 0x1A, 0x16), outline=GREEN, width=8)
+            circle(draw, cx, cy, r, fill=KEY, outline=GREEN_DARK, width=14)
         else:
-            rect(draw, box, radius=11, fill=(0x16, 0x16, 0x16), outline=(0x48, 0x48, 0x46), width=4)
-
-    # Lit lamps bloom, as the dark-mode overdue lamp does.
-    bloom = glow.filter(ImageFilter.GaussianBlur(px(12)))
-    face = Image.fromarray(np.clip(np.asarray(face, np.int16) + (np.asarray(bloom, np.int16) * 0.32).astype(np.int16), 0, 255).astype(np.uint8))
-    finish(face, mask, out, rim_color=(0x6A, 0x6A, 0x67))
+            circle(draw, cx, cy, r, fill=KEY, outline=KEY_RIM, width=4)
+    finish(face, squircle_mask(N, px(100)), out, rim_color=(0x8E, 0x8A, 0x82))
 
 
 if __name__ == "__main__":
-    style = sys.argv[2] if len(sys.argv) > 2 else "wopr"
-    homage(sys.argv[1]) if style == "wopr" else main(sys.argv[1], style)
+    style = sys.argv[2] if len(sys.argv) > 2 else "keys"
+    keys(sys.argv[1]) if style == "keys" else main(sys.argv[1], style)

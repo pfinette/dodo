@@ -210,7 +210,7 @@ struct NoteDetailHost: View {
     /// Moves the caret into the body editor, the only text view in the window.
     private func focusBody() {
         func find(_ v: NSView) -> NSView? {
-            if v is WoprTextView { return v }
+            if v is TextView { return v }
             for c in v.subviews { if let f = find(c) { return f } }
             return nil
         }

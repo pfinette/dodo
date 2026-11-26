@@ -9,6 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 const SCHEMA_VERSION: i64 = 1;
 const SNAPSHOTS_KEPT: usize = 14;
 const TRASH_DAYS: i64 = 30;
+const LOGBOOK_DAYS: i64 = 90;
 
 #[derive(Debug)]
 pub struct Error(pub String);
@@ -45,13 +46,13 @@ pub fn err<T>(msg: impl Into<String>) -> Res<T> {
     Err(Error(msg.into()))
 }
 
-/// `$WOPR_DB`, else `~/.config/wopr/wopr.db`.
+/// `$AL1_DB`, else `~/.config/al1/al1.db`.
 pub fn default_path() -> PathBuf {
-    if let Ok(p) = std::env::var("WOPR_DB") {
+    if let Ok(p) = std::env::var("AL1_DB") {
         return PathBuf::from(p);
     }
     let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
-    PathBuf::from(home).join(".config/wopr/wopr.db")
+    PathBuf::from(home).join(".config/al1/al1.db")
 }
 
 pub fn open(path: &std::path::Path) -> Res<Connection> {
@@ -152,9 +153,9 @@ pub fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
-/// The local date, or `$WOPR_TODAY` for tests and screenshots.
+/// The local date, or `$AL1_TODAY` for tests and screenshots.
 pub fn today(conn: &Connection) -> Res<Date> {
-    if let Some(d) = std::env::var("WOPR_TODAY").ok().and_then(|s| Date::parse_iso(&s)) {
+    if let Some(d) = std::env::var("AL1_TODAY").ok().and_then(|s| Date::parse_iso(&s)) {
         return Ok(d);
     }
     let s: String = conn.query_row("SELECT date('now', 'localtime')", [], |r| r.get(0))?;
@@ -202,7 +203,8 @@ pub fn new_id(conn: &Connection, table: &str) -> Res<String> {
     }
 }
 
-/// The first write each day saves a consistent copy beside the database and purges old trash.
+/// The first write each day saves a consistent copy beside the database and purges old trash
+/// and Logbook entries.
 /// Runs outside any transaction, since `VACUUM INTO` can't run inside one. A failure is reported
 /// and retried on the next write, and never blocks the write that triggered it.
 pub fn daily_upkeep(conn: &mut Connection, today: Date) {
@@ -210,12 +212,12 @@ pub fn daily_upkeep(conn: &mut Connection, today: Date) {
     if meta_get(conn, "last_snapshot").ok().flatten().as_deref() == Some(day.as_str()) {
         return;
     }
-    let done = snapshot(conn, &day).and_then(|_| purge_trash(conn, today)).and_then(|_| {
+    let done = snapshot(conn, &day).and_then(|_| purge(conn, today)).and_then(|_| {
         conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('last_snapshot', ?1)", [&day])?;
         Ok(())
     });
     if let Err(e) = done {
-        eprintln!("wopr: daily upkeep failed: {e}");
+        eprintln!("al1: daily upkeep failed: {e}");
     }
 }
 
@@ -223,10 +225,10 @@ fn snapshot(conn: &Connection, day: &str) -> Res<()> {
     let Some(path) = conn.path().map(PathBuf::from) else { return Ok(()) };
     let dir = path.with_file_name("backups");
     std::fs::create_dir_all(&dir)?;
-    let target = dir.join(format!("wopr-{day}.db"));
+    let target = dir.join(format!("al1-{day}.db"));
     if !target.exists() {
         // A temp name and a rename keep a second process from reading a half-written copy.
-        let tmp = dir.join(format!(".wopr-{day}.{}.tmp", std::process::id()));
+        let tmp = dir.join(format!(".al1-{day}.{}.tmp", std::process::id()));
         let done = conn
             .execute("VACUUM INTO ?1", [tmp.to_string_lossy()])
             .map_err(Error::from)
@@ -240,7 +242,7 @@ fn snapshot(conn: &Connection, day: &str) -> Res<()> {
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| {
             let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
-            name.starts_with("wopr-") && name.ends_with(".db")
+            name.starts_with("al1-") && name.ends_with(".db")
         })
         .collect();
     snaps.sort();
@@ -250,21 +252,25 @@ fn snapshot(conn: &Connection, day: &str) -> Res<()> {
     Ok(())
 }
 
-/// Removes todos and notes deleted more than 30 days ago. Ids are chosen inside the write lock.
-fn purge_trash(conn: &mut Connection, today: Date) -> Res<()> {
-    let cutoff = now_ms() - TRASH_DAYS * 86_400_000;
-    let mut tx = crate::log::Tx::begin(conn, "wopr", "purge", today)?;
-    let ids = |tx: &crate::log::Tx, sql: &str| -> Res<Vec<String>> {
+/// Removes todos and notes deleted more than 30 days ago, and todos done more than 90 days ago.
+/// Ids are chosen inside the write lock.
+fn purge(conn: &mut Connection, today: Date) -> Res<()> {
+    let now = now_ms();
+    let mut tx = crate::log::Tx::begin(conn, "al1", "purge", today)?;
+    let ids = |tx: &crate::log::Tx, sql: &str, days: i64| -> Res<Vec<String>> {
+        let cutoff = now - days * 86_400_000;
         Ok(tx.prepare(sql)?.query_map([cutoff], |r| r.get(0))?.collect::<Result<_, _>>()?)
     };
-    let todos = ids(&tx, "SELECT id FROM todo WHERE state = 'deleted' AND deleted_at < ?1")?;
-    let notes = ids(&tx, "SELECT id FROM note WHERE deleted_at < ?1")?;
-    for id in &todos {
+    let trashed = ids(&tx, "SELECT id FROM todo WHERE state = 'deleted' AND deleted_at < ?1", TRASH_DAYS)?;
+    let logged = ids(&tx, "SELECT id FROM todo WHERE state = 'done' AND completed_at < ?1", LOGBOOK_DAYS)?;
+    let notes = ids(&tx, "SELECT id FROM note WHERE deleted_at < ?1", TRASH_DAYS)?;
+    for id in trashed.iter().chain(&logged) {
         crate::store::delete_todo_rows(&mut tx, id)?;
     }
     for id in &notes {
         crate::store::delete_note_rows(&mut tx, id)?;
     }
-    tx.finish(&format!("purge {} todos, {} notes", todos.len(), notes.len()), false)?;
+    let summary = format!("purge {} trashed todos, {} done todos, {} notes", trashed.len(), logged.len(), notes.len());
+    tx.finish(&summary, false)?;
     Ok(())
 }

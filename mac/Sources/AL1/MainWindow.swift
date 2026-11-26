@@ -30,7 +30,7 @@ struct TitleStrip: View {
     var body: some View {
         let counts = store.counts
         HStack(spacing: 14) {
-            Text("WOPR").font(.din(15)).tracking(3).foregroundStyle(Color(Theme.ink))
+            Text("AL 1").font(.din(15)).tracking(3).foregroundStyle(Color(Theme.ink))
             if let f = store.focus {
                 Text("FOCUS \(f)").font(.din(10)).tracking(1.2).textCase(.uppercase).foregroundStyle(Color(Theme.dimLabel))
             }
