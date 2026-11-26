@@ -231,7 +231,7 @@ fn by_days(days: &[&str]) -> Option<String> {
 }
 
 /// A whole phrase as a repeat. A trailing "after done" or "after completion" sets After mode.
-pub fn parse_repeat(phrase: &str, _today: Date) -> Option<Repeat> {
+pub fn parse_repeat(phrase: &str) -> Option<Repeat> {
     let lower = phrase.to_lowercase().replace(',', " ");
     let mut w: Vec<&str> = lower.split_whitespace().filter(|x| *x != "and").collect();
     let mut mode = Mode::Fixed;
@@ -273,7 +273,7 @@ fn words(text: &str) -> Vec<Word> {
 }
 
 /// Last repeat phrase among unclaimed words. Bare keywords must be followed only by claimed words.
-fn find_repeat(ws: &[Word], claimed: &[Option<&str>], today: Date, bare: bool) -> Option<(usize, usize, Repeat)> {
+fn find_repeat(ws: &[Word], claimed: &[Option<&str>], bare: bool) -> Option<(usize, usize, Repeat)> {
     let n = ws.len();
     let mut best = None;
     let mut i = 0;
@@ -285,7 +285,7 @@ fn find_repeat(ws: &[Word], claimed: &[Option<&str>], today: Date, bare: bool) -
             for j in (i + 1..=limit).rev() {
                 let phrase = ws[i..j].iter().map(|w| &w.low[..]).collect::<Vec<_>>().join(" ");
                 let tail_ok = !bare || claimed[j..].iter().all(|c| c.is_some());
-                if let (Some(r), true) = (parse_repeat(&phrase, today), tail_ok) {
+                if let (Some(r), true) = (parse_repeat(&phrase), tail_ok) {
                     best = Some((i, j, r));
                     i = j - 1;
                     break;
@@ -344,7 +344,7 @@ pub fn parse(text: &str, today: Date) -> Parsed {
         }
     }
 
-    let mut repeat = find_repeat(&ws, &claimed, today, false);
+    let mut repeat = find_repeat(&ws, &claimed, false);
     if let Some((i, j, _)) = &repeat {
         claimed[*i..*j].fill(Some("repeat"));
     }
@@ -354,7 +354,7 @@ pub fn parse(text: &str, today: Date) -> Parsed {
         groups.push((*s, *e, "date"));
     }
     if repeat.is_none() {
-        repeat = find_repeat(&ws, &claimed, today, true);
+        repeat = find_repeat(&ws, &claimed, true);
         if let Some((i, j, _)) = &repeat {
             claimed[*i..*j].fill(Some("repeat"));
         }

@@ -55,7 +55,8 @@ const TODO_SELECT: &str = "SELECT t.id, t.title, t.notes, t.date, t.state, t.sou
        t.completed_at, t.deleted_at, s.id, s.rule, s.mode, s.active,
        (SELECT group_concat(name, char(31)) FROM
           (SELECT g.name FROM todo_tag tt JOIN tag g ON g.id = tt.tag_id WHERE tt.todo_id = t.id ORDER BY g.sort, g.name)),
-       (SELECT count(*) FROM plan_item p WHERE p.todo_id = t.id)
+       (SELECT count(*) FROM plan_item p WHERE p.todo_id = t.id),
+       date(t.created_at / 1000, 'unixepoch', 'localtime')
      FROM todo t LEFT JOIN series s ON s.id = t.series_id";
 
 /// Todos matching a WHERE clause (written against alias `t`), in the given order.
@@ -98,7 +99,8 @@ pub fn todos(conn: &Connection, today: Date, where_sql: &str, order: &str, args:
             tags: tags.map(|s| s.split(SEP).map(String::from).collect()).unwrap_or_default(),
             series,
             date,
-            age_days: ((crate::db::now_ms() - created_at) / 86_400_000).max(0),
+            // Calendar days to `today`, so a pinned AL1_TODAY moves ages too.
+            age_days: Date::parse_iso(&r.get::<_, String>(16)?).map_or(0, |d| crate::dates::days_between(d, today).max(0)),
             overdue_days,
             carried: (plans - 1).max(0),
         })

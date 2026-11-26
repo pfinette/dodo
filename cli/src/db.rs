@@ -253,8 +253,8 @@ fn snapshot(conn: &Connection, day: &str) -> Res<()> {
     Ok(())
 }
 
-/// Removes todos and notes deleted more than 30 days ago, todos done more than 90 days ago, and
-/// change-log batches older than 90 days. Ids are chosen inside the write lock.
+/// Removes todos and notes deleted more than 30 days ago, todos done more than 90 days ago, series
+/// left with no todos, and change-log batches older than 90 days. Ids are chosen inside the write lock.
 fn purge(conn: &mut Connection, today: Date) -> Res<()> {
     let now = now_ms();
     let mut tx = crate::log::Tx::begin(conn, "al1", "purge", today)?;
@@ -272,11 +272,29 @@ fn purge(conn: &mut Connection, today: Date) -> Res<()> {
         crate::store::delete_note_rows(&mut tx, id)?;
     }
 
+    // A series whose every todo is gone has nothing left to repeat from.
+    let series: Vec<String> = tx
+        .prepare("SELECT id FROM series s WHERE NOT EXISTS (SELECT 1 FROM todo t WHERE t.series_id = s.id)")?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for id in &series {
+        for tag in crate::store::owner_tags(&tx, "series_tag", "series_id", id)? {
+            crate::store::set_tag(&mut tx, "series_tag", "series_id", id, &tag, false)?;
+        }
+        tx.delete("series", &crate::store::key(id))?;
+    }
+
     // Old row images would keep purged text alive. These deletes aren't logged themselves.
     let log_cutoff = now - LOG_DAYS * 86_400_000;
     tx.execute("DELETE FROM change WHERE batch_id IN (SELECT id FROM batch WHERE at < ?1)", [log_cutoff])?;
     tx.execute("DELETE FROM batch WHERE at < ?1", [log_cutoff])?;
-    let summary = format!("purge {} trashed todos, {} done todos, {} notes", trashed.len(), logged.len(), notes.len());
+    let summary = format!(
+        "purge {} trashed todos, {} done todos, {} notes, {} series",
+        trashed.len(),
+        logged.len(),
+        notes.len(),
+        series.len()
+    );
     tx.finish(&summary, false)?;
     Ok(())
 }

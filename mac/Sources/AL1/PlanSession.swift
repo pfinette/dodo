@@ -229,7 +229,8 @@ final class PlanSession: NSObject, NSWindowDelegate {
     }
 
     /// Opens planning for tomorrow once a day after `planTime`, if tomorrow has no plan. A timer and the
-    /// wake notification both call this, so sleep never skips the prompt.
+    /// wake notification both call this, so sleep never skips the prompt. A plan made elsewhere counts
+    /// as tonight's prompt, so the timer stops asking.
     func checkPrompt() {
         let day = Dates.today
         let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
@@ -239,8 +240,8 @@ final class PlanSession: NSObject, NSWindowDelegate {
               let next = Calendar.current.date(byAdding: .day, value: 1, to: d) else { return }
         Task {
             guard let plan = try? await Bus.shared.call("plan.show", ["date": Dates.iso.string(from: next)], as: Plan.self),
-                  plan.items.isEmpty, window == nil else { return }
-            show()
+                  window == nil else { return }
+            if plan.items.isEmpty { show() } else { UserDefaults.standard.set(day, forKey: Self.promptedKey) }
         }
     }
 

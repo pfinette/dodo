@@ -98,11 +98,11 @@ fn parse_repeat_phrases() {
         ("every 2 weeks on mon after done", "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO", Mode::After),
     ];
     for (s, rule, mode) in cases {
-        let r = parse_repeat(s, today()).unwrap_or_else(|| panic!("{s}"));
+        let r = parse_repeat(s).unwrap_or_else(|| panic!("{s}"));
         assert_eq!((r.rule.as_str(), r.mode), (rule, mode), "{s}");
     }
     for s in ["", "every", "every 0 days", "every door", "every 2", "sometimes", "after done", "every mon on the 15th"] {
-        assert_eq!(parse_repeat(s, today()), None, "{s}");
+        assert_eq!(parse_repeat(s), None, "{s}");
     }
 }
 

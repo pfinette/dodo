@@ -420,7 +420,9 @@ final class Store: ObservableObject {
     }
 
     func toNote() {
-        for t in selectedTodos { send("todo.to_note", ["id": t.id]) }
+        let ids = selectedTodos.map(\.id)
+        guard !ids.isEmpty else { return }
+        send("todo.to_note", ["ids": ids])
     }
 
     /// ⌘K. Completes open todos, or reopens a selection that is all done or deleted.
@@ -457,7 +459,7 @@ final class Store: ObservableObject {
 
     func delete() {
         if current == .notes {
-            for id in selection { send("note.delete", ["id": id]) }
+            if !selection.isEmpty { send("note.delete", ["ids": selection]) }
             return
         }
         let ids = selectedTodos.filter { $0.state != "deleted" }.map(\.id)

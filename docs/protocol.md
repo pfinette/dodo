@@ -99,7 +99,7 @@ The contract between the Rust core (`cli/`) and its two clients, the `al1` CLI a
 | `todo.date` | `ids`, `date` | `{"todos":[Todo]}` |
 | `todo.tag` | `ids`, `add?`, `remove?`, `toggle?` (tag names), `scope?` | `{"todos":[Todo]}`. Unknown names create the tag. Toggle removes the tag when every todo has it, else adds it to all |
 | `todo.repeat` | `id`, `repeat` (rule text such as `every 2 weeks`, or `null` to end the series) | Todo |
-| `todo.to_note` | `id` | Note |
+| `todo.to_note` | `ids` | `{"notes":[Note]}` |
 
 `todo.add` with `parse` on runs the quick-entry parser over `text`. Parsed tokens are removed from the title. An explicit `date` or `repeat` arg wins over a parsed one, and explicit `tags` are added to parsed ones. A title that is only a URL takes the page title as its title and the URL as its notes. An empty title takes the first line of the notes. An empty title with empty notes is an error and saves nothing.
 
@@ -158,7 +158,7 @@ PlanItem is `{"rank":1, "todo":Todo}`.
 | `note.list` | `archived?` (default false), `q?` | `[Note]`, pinned first, then newest |
 | `note.add` | `title?`, `body`, `tags?` | Note |
 | `note.edit` | `id`, `title?`, `body?`, `tags?`, `pinned?`, `archived?` | Note |
-| `note.delete` | `id` | `{}` |
+| `note.delete` | `ids` | `{}` |
 | `note.to_todo` | `id` | Todo |
 
 ### Change log

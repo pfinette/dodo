@@ -18,7 +18,7 @@ const HELP: &str = "al1 — Pascal's todos
   al1 date ID... WHEN             WHEN: tomorrow, fri, next week, in 3w, dec 3, none
   al1 tag ID... +NAME -NAME ~NAME [--all]    add, remove, toggle
   al1 repeat ID RULE|none          RULE: \"every 2 weeks\", \"every mon after done\"
-  al1 to-note ID
+  al1 to-note ID...
   al1 search TEXT
   al1 counts
   al1 plan [--date D]              show a day's plan
@@ -30,7 +30,8 @@ const HELP: &str = "al1 — Pascal's todos
   al1 note [list] [--archived] [--q TEXT]
   al1 note add BODY [--title T] [--tag T]...
   al1 note edit ID [--title T] [--body B] [--pin|--unpin] [--archive|--unarchive]
-  al1 note rm|todo ID
+  al1 note rm ID...
+  al1 note todo ID
   al1 log [--limit N] [--by ACTOR]
   al1 undo [BATCH] [--force]
   al1 capture pull | capture config URL USER
@@ -213,7 +214,7 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
             args["repeat"] = if rule == "none" || rule.is_empty() { Value::Null } else { json!(rule) };
             "todo.repeat"
         }
-        "to-note" => { args["id"] = json!(cli.arg(1, "todo id")?); "todo.to_note" }
+        "to-note" => { args["ids"] = ids(1)?; "todo.to_note" }
         "search" => { args["q"] = json!(cli.rest(1)); "search" }
         "counts" => { args["tags"] = json!(cli.tags); "counts" }
         "parse" => { args["text"] = json!(cli.rest(1)); "parse" }
@@ -307,7 +308,10 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
                 if !cli.tags.is_empty() { args["tags"] = json!(cli.tags) }
                 "note.edit"
             }
-            Some("rm") => { args["id"] = json!(cli.arg(2, "note id")?); "note.delete" }
+            Some("rm") => {
+                args["ids"] = json!(cli.pos.get(2..).unwrap_or(&[]));
+                "note.delete"
+            }
             Some("todo") => { args["id"] = json!(cli.arg(2, "note id")?); "note.to_todo" }
             Some(other) => return Err(format!("unknown note command '{other}'")),
         },
@@ -424,7 +428,12 @@ fn print_human(cmd: &str, out: &Value, dry_run: bool) {
                 println!("{}  {pin}{}", n["id"].as_str().unwrap_or(""), note_label(n));
             }
         }
-        "note.add" | "note.edit" | "todo.to_note" => {
+        "todo.to_note" => {
+            for n in out["notes"].as_array().into_iter().flatten() {
+                println!("{}  {}", n["id"].as_str().unwrap_or(""), note_label(n));
+            }
+        }
+        "note.add" | "note.edit" => {
             println!("{}  {}", out["id"].as_str().unwrap_or(""), note_label(out));
         }
         "tag.list" => out.as_array().into_iter().flatten().for_each(|t| println!("{}", tag_line(t))),

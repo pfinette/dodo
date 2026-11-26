@@ -209,7 +209,7 @@ fn tags_toggle_across_a_selection() {
 fn notes_and_todos_convert_both_ways() {
     let mut t = T::new();
     let id = t.ok("todo.add", json!({ "text": "Idea: solar roof #personal", "notes": "ask about panels" }))["id"].as_str().unwrap().to_string();
-    let note = t.ok("todo.to_note", json!({ "id": id }));
+    let note = t.ok("todo.to_note", json!({ "id": id }))["notes"][0].clone();
     assert_eq!(note["title"], "Idea: solar roof");
     assert_eq!(note["tags"], json!(["personal"]));
     assert_eq!(t.ok("todo.show", json!({ "id": id }))["state"], "deleted");
@@ -248,6 +248,24 @@ fn reopening_a_repeat_keeps_one_open_instance() {
     t.ok("todo.reopen", json!({ "ids": [id] }));
     assert_eq!(t.ok("todo.show", json!({ "id": next }))["state"], "deleted");
     assert_eq!(t.titles("scheduled"), ["Water the ferns"]);
+}
+
+#[test]
+fn several_notes_move_and_delete_in_one_undoable_batch() {
+    let mut t = T::new();
+    let a = t.add("Idea one");
+    let b = t.add("Idea two");
+    let notes = t.ok("todo.to_note", json!({ "ids": [a, b] }))["notes"].clone();
+    assert_eq!(notes.as_array().map(Vec::len), Some(2));
+    let ids: Vec<Value> = notes.as_array().unwrap().iter().map(|n| n["id"].clone()).collect();
+    t.ok("note.delete", json!({ "ids": ids }));
+    assert_eq!(t.ok("note.list", json!({})), json!([]));
+    t.ok("undo", json!({}));
+    assert_eq!(t.ok("note.list", json!({})).as_array().map(Vec::len), Some(2));
+    t.ok("undo", json!({}));
+    let mut back = t.titles("inbox");
+    back.sort();
+    assert_eq!(back, ["Idea one", "Idea two"]);
 }
 
 #[test]
@@ -386,6 +404,30 @@ fn daily_upkeep_drops_change_log_older_than_90_days() {
     assert_eq!(count(&t, "SELECT count(*) FROM batch WHERE id = 1"), 0);
     assert_eq!(count(&t, "SELECT count(*) FROM change WHERE batch_id = 1"), 0);
     assert_eq!(count(&t, "SELECT count(*) FROM batch WHERE id = 2"), 1);
+}
+
+#[test]
+fn daily_upkeep_drops_a_series_with_no_todos_left() {
+    let mut t = T::new();
+    let id = t.add("Water plants every week #home");
+    t.ok("todo.repeat", json!({ "id": id, "repeat": null }));
+    t.ok("todo.complete", json!({ "ids": [id] }));
+    t.conn.execute("UPDATE todo SET completed_at = ?1 WHERE id = ?2", rusqlite::params![al1::db::now_ms() - 91 * 86_400_000i64, id]).unwrap();
+    t.conn.execute("DELETE FROM meta WHERE key = 'last_snapshot'", []).unwrap();
+    t.add("trigger");
+    let count = |t: &T, sql: &str| t.conn.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!(count(&t, "SELECT count(*) FROM series"), 0);
+    assert_eq!(count(&t, "SELECT count(*) FROM series_tag"), 0);
+}
+
+#[test]
+fn age_counts_calendar_days_to_the_pinned_today() {
+    let mut t = T::new();
+    let id = t.add("Old idea");
+
+    // 2026-11-20 12:00 UTC, the 20th in any US time zone. AL1_TODAY is 2026-11-24.
+    t.conn.execute("UPDATE todo SET created_at = 1795176000000 WHERE id = ?1", [&id]).unwrap();
+    assert_eq!(t.ok("todo.show", json!({ "id": id }))["age_days"], 4);
 }
 
 #[test]

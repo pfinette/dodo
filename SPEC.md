@@ -63,7 +63,7 @@ Doit replaces Things. How Things was actually used shaped the concept list: no p
 - 3.31 One-line title, optional multi-line notes.
 - 3.32 Notes render light markdown.
 - 3.33 URLs, email addresses and phone numbers in titles and notes are clickable (browser, mailto, tel/FaceTime).
-- 3.34 Each todo shows its age once it is older than a few days. Dated and repeating todos show no age, since they are scheduled and a missed one already shows as overdue.
+- 3.34 Each todo shows its age in calendar days once it is older than a few days. Dated and repeating todos show no age, since they are scheduled and a missed one already shows as overdue.
 
 ### 3.4 Date
 
@@ -140,7 +140,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 - 3.102 The Logbook groups by day, filters by tag, searches, and can reopen a todo.
 - 3.103 Delete moves to a trash kept 30 days. There is no "canceled" state.
 - 3.104 The Logbook keeps done todos for 90 days.
-- 3.105 The first write each day purges done todos older than 90 days and trash older than 30 days. A purge is logged like any other write. The same upkeep drops change-log batches older than 90 days, which can then no longer be undone (D34).
+- 3.105 The first write each day purges done todos older than 90 days, trash older than 30 days, and any series left with no todos. A purge is logged like any other write. The same upkeep drops change-log batches older than 90 days, which can then no longer be undone (D34).
 
 ### 3.11 AI and CLI access
 

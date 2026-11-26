@@ -231,15 +231,19 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
             (format!("repeat {} {what}", t.title), json!(t))
         }
         "todo.to_note" => {
-            let id = a.str("id")?;
-            let t = store::todo(tx, today, id)?;
-            let note = insert_note(tx, &t.title, &t.notes, &t.tags)?;
-            let now = tx.now;
-            store::update_todo(tx, id, row(vec![("state", json!("deleted")), ("deleted_at", json!(now))]))?;
-            if let Some(s) = t.series.as_ref().filter(|s| s.active && t.state == "open") {
-                store::spawn_next(tx, &s.id, t.date.as_deref().and_then(Date::parse_iso))?;
+            let (mut todos, mut notes) = (vec![], vec![]);
+            for id in a.ids()? {
+                let t = store::todo(tx, today, &id)?;
+                let note = insert_note(tx, &t.title, &t.notes, &t.tags)?;
+                let now = tx.now;
+                store::update_todo(tx, &id, row(vec![("state", json!("deleted")), ("deleted_at", json!(now))]))?;
+                if let Some(s) = t.series.as_ref().filter(|s| s.active && t.state == "open") {
+                    store::spawn_next(tx, &s.id, t.date.as_deref().and_then(Date::parse_iso))?;
+                }
+                notes.push(store::note(tx, &note)?);
+                todos.push(t);
             }
-            (format!("to note {}", t.title), json!(store::note(tx, &note)?))
+            (summary("to note", &todos), json!({ "notes": notes }))
         }
         "plan.set" => {
             let date = plan_date(a, today)?;
@@ -360,11 +364,15 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
             (format!("note edit {}", note_label(&n)), json!(n))
         }
         "note.delete" => {
-            let id = a.str("id")?;
-            let n = store::note(tx, id)?;
-            let now = tx.now;
-            tx.update("note", &key(id), row(vec![("deleted_at", json!(now))]))?;
-            (format!("note delete {}", note_label(&n)), json!({}))
+            let ids = a.ids()?;
+            let mut last = String::new();
+            for id in &ids {
+                last = note_label(&store::note(tx, id)?);
+                let now = tx.now;
+                tx.update("note", &key(id), row(vec![("deleted_at", json!(now))]))?;
+            }
+            let what = if ids.len() == 1 { last } else { format!("{} notes", ids.len()) };
+            (format!("note delete {what}"), json!({}))
         }
         "note.to_todo" => {
             let id = a.str("id")?;
@@ -507,7 +515,7 @@ fn repeat_arg(text: &str) -> Res<parse::Repeat> {
     if repeat::validate(text) {
         return Ok(parse::Repeat { rule: text.into(), mode: Mode::Fixed });
     }
-    parse::parse_repeat(text, Date { y: 2000, m: 1, d: 1 }).ok_or_else(|| Error(format!("can't read repeat '{text}'")))
+    parse::parse_repeat(text).ok_or_else(|| Error(format!("can't read repeat '{text}'")))
 }
 
 fn prepare_add(a: &Args, today: Date) -> Res<NewAdd> {
