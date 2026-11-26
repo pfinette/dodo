@@ -180,11 +180,14 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
         "reopen" => { args["ids"] = ids(1)?; "todo.reopen" }
         "rm" => { args["ids"] = ids(1)?; "todo.delete" }
         "date" => {
-            if cli.pos.len() < 3 {
+            // Leading words shaped like ids are ids, so WHEN can be several words without quotes.
+            let rest = cli.pos.get(1..).unwrap_or(&[]);
+            let n = rest.iter().take_while(|p| is_id(p)).count();
+            if n == 0 || n == rest.len() {
                 return Err("usage: al1 date ID... WHEN".into());
             }
-            let when = cli.pos.last().unwrap();
-            args["ids"] = json!(cli.pos[1..cli.pos.len() - 1]);
+            let when = rest[n..].join(" ");
+            args["ids"] = json!(rest[..n]);
             args["date"] = if when == "none" { Value::Null } else { json!(when) };
             "todo.date"
         }
@@ -326,6 +329,12 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
     Ok((cmd.to_string(), args))
 }
 
+/// Six characters of the id alphabet (`db::new_id`). The 6-letter date words (monday, friday,
+/// sunday, august) each hold an i, o or u, which ids never use.
+fn is_id(s: &str) -> bool {
+    s.len() == 6 && s.bytes().all(|b| b"0123456789abcdefghjkmnpqrstvwxyz".contains(&b))
+}
+
 // Human output
 
 fn todo_line(t: &Value) -> String {
@@ -452,5 +461,21 @@ fn note_label(n: &Value) -> String {
         n["body"].as_str().unwrap_or("").lines().next().unwrap_or("").to_string()
     } else {
         title.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn date_takes_a_phrase_after_the_ids() {
+        let req = |args: &[&str]| request(&Cli::parse(args.iter().map(|s| s.to_string()).collect()).unwrap());
+        let (cmd, args) = req(&["date", "ab12cd", "x7k9mq", "next", "week"]).unwrap();
+        assert_eq!((cmd.as_str(), &args["ids"], &args["date"]), ("todo.date", &json!(["ab12cd", "x7k9mq"]), &json!("next week")));
+        assert_eq!(req(&["date", "ab12cd", "monday"]).unwrap().1["date"], json!("monday"));
+        assert_eq!(req(&["date", "ab12cd", "none"]).unwrap().1["date"], Value::Null);
+        assert!(req(&["date", "next", "week"]).is_err());
+        assert!(req(&["date", "ab12cd"]).is_err());
     }
 }

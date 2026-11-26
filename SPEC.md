@@ -140,7 +140,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 - 3.102 The Logbook groups by day, filters by tag, searches, and can reopen a todo.
 - 3.103 Delete moves to a trash kept 30 days. There is no "canceled" state.
 - 3.104 The Logbook keeps done todos for 90 days.
-- 3.105 The first write each day purges done todos older than 90 days and trash older than 30 days. A purge is logged like any other write.
+- 3.105 The first write each day purges done todos older than 90 days and trash older than 30 days. A purge is logged like any other write. The same upkeep drops change-log batches older than 90 days, which can then no longer be undone (D34).
 
 ### 3.11 AI and CLI access
 

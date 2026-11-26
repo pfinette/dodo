@@ -37,6 +37,7 @@
 | D31 | 2026-11-26 | Planning has one TODAY \| TOMORROW switch, default tomorrow. Plan commands take a `date`, not a session (supersedes D6) | Evening/morning and today/tomorrow said the same thing twice |
 | D32 | 2026-11-26 | `email` and `call` merge into one tag, `contact`, letter C. `tag.merge` does the merge | Both mean "reach a person". One tag, one letter |
 | D33 | 2026-11-26 | One layout: the flat window, all screen, graphite in dark mode. The Classic faceplate is gone (Q26) | Pascal uses only the compact layout |
+| D34 | 2026-11-26 | The daily upkeep drops change-log batches older than 90 days. They can no longer be undone | Old row images kept purged todos alive and grew the file without end. Nobody undoes a three-month-old batch |
 
 ## Open
 

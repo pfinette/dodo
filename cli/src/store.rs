@@ -274,8 +274,13 @@ pub fn insert_todo(tx: &mut Tx, t: NewTodo) -> Res<String> {
     Ok(id)
 }
 
-/// Updates todo columns and bumps `modified_at`.
+/// Updates todo columns and bumps `modified_at`. A set that changes nothing writes nothing, so it
+/// leaves no batch for undo to land on.
 pub fn update_todo(tx: &mut Tx, id: &str, mut set: Map<String, Value>) -> Res<()> {
+    let Some(cur) = tx.get("todo", &key(id))? else { return err(format!("no todo {id}")) };
+    if set.iter().all(|(k, v)| cur.get(k) == Some(v)) {
+        return Ok(());
+    }
     set.insert("modified_at".into(), json!(tx.now));
     tx.update("todo", &key(id), set)
 }

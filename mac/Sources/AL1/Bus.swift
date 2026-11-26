@@ -23,6 +23,7 @@ final class Bus: ObservableObject {
     private var buffer = Data()
     private var nextID = 1
     private var pending: [Int: CheckedContinuation<Data, Error>] = [:]
+    private var timeouts: [Int: Task<Void, Never>] = [:]
 
     /// A request is waiting on the core.
     var busy: Bool { !pending.isEmpty }
@@ -55,19 +56,26 @@ final class Bus: ObservableObject {
         let id = nextID
         nextID += 1
         let line = try JSONSerialization.data(withJSONObject: ["id": id, "cmd": cmd, "args": args])
-        Task {
-            try? await Task.sleep(nanoseconds: 30_000_000_000)
-            pending.removeValue(forKey: id)?.resume(throwing: CoreError(message: "CORE TIMEOUT"))
+        timeouts[id] = Task {
+            do { try await Task.sleep(nanoseconds: 30_000_000_000) } catch { return }
+            take(id)?.resume(throwing: CoreError(message: "CORE TIMEOUT"))
         }
         return try await withCheckedThrowingContinuation { cont in
             pending[id] = cont
 
             // The throwing write, since the plain one raises an uncatchable exception on a dead pipe.
             do { try stdin.write(contentsOf: line + Data([0x0A])) } catch {
-                pending[id] = nil
+                take(id)
                 cont.resume(throwing: CoreError(message: "CORE OFFLINE"))
             }
         }
+    }
+
+    /// Removes a request's continuation and cancels its timeout.
+    @discardableResult
+    private func take(_ id: Int) -> CheckedContinuation<Data, Error>? {
+        timeouts.removeValue(forKey: id)?.cancel()
+        return pending.removeValue(forKey: id)
     }
 
     static let decoder: JSONDecoder = {
@@ -119,6 +127,8 @@ final class Bus: ObservableObject {
         buffer.removeAll()
         let failed = pending
         pending.removeAll()
+        timeouts.values.forEach { $0.cancel() }
+        timeouts.removeAll()
         for cont in failed.values { cont.resume(throwing: CoreError(message: "CORE OFFLINE")) }
         scheduleRestart()
     }
@@ -139,7 +149,7 @@ final class Bus: ObservableObject {
                 NotificationCenter.default.post(name: .coreChanged, object: nil)
                 continue
             }
-            guard let id = obj["id"] as? Int, let cont = pending.removeValue(forKey: id) else { continue }
+            guard let id = obj["id"] as? Int, let cont = take(id) else { continue }
             if let err = obj["err"] as? String {
                 cont.resume(throwing: CoreError(message: err))
             } else {

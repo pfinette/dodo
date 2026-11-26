@@ -272,9 +272,10 @@ final class Store: ObservableObject {
     private var pulling = false
 
     /// Runs `al1 capture pull` as its own process, so a slow Storage Box never stalls `serve`.
-    /// Imports reach the views through serve's change event.
+    /// Imports reach the views through serve's change event. Switching back to the app pulls at most
+    /// once a minute.
     func pull() {
-        guard !pulling else { return }
+        guard !pulling, (lastPull.map { Date().timeIntervalSince($0) >= 60 } ?? true) else { return }
         pulling = true
         let bin = Bus.binary()
         Task.detached {
@@ -284,7 +285,13 @@ final class Store: ObservableObject {
             p.standardOutput = FileHandle.nullDevice
             let err = Pipe()
             p.standardError = err
-            let ok = (try? p.run()) != nil && { p.waitUntilExit(); return p.terminationStatus == 0 }()
+            let ok = await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
+                p.terminationHandler = { cont.resume(returning: $0.terminationStatus == 0) }
+                do { try p.run() } catch {
+                    p.terminationHandler = nil
+                    cont.resume(returning: false)
+                }
+            }
             let msg = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             await MainActor.run {
                 self.pulling = false

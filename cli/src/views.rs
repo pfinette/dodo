@@ -72,7 +72,7 @@ fn query(name: &str, today: Date) -> Res<(Vec<String>, Vec<Sql>, &'static str)> 
             let Some(tag) = name.strip_prefix("tag:") else {
                 return err(format!("no view '{name}'"));
             };
-            (vec![open, HAS_TAG.into()], vec![Sql::Text(tag.into())], UNDATED_FIRST)
+            (vec![open, HAS_TAG.into()], vec![Sql::Text(store::tag_name(tag)?)], UNDATED_FIRST)
         }
     })
 }

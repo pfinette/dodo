@@ -184,7 +184,10 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
                         store::set_tag(tx, "series_tag", "series_id", &s.id, tag, *on)?;
                     }
                 }
-                store::update_todo(tx, id, Map::new())?;
+                if store::owner_tags(tx, "todo_tag", "todo_id", id)? != t.tags {
+                    let now = tx.now;
+                    tx.update("todo", &key(id), row(vec![("modified_at", json!(now))]))?;
+                }
                 todos.push(store::todo(tx, today, id)?);
             }
             let what: Vec<String> = changes.iter().map(|(t, on)| format!("{}{t}", if *on { "+" } else { "-" })).collect();
@@ -334,18 +337,24 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
                     set.insert(f.into(), json!(a.bool(f) as i64));
                 }
             }
-            set.insert("modified_at".into(), json!(tx.now));
-            tx.update("note", &key(id), set)?;
+            let had = store::owner_tags(tx, "note_tag", "note_id", id)?;
             if a.0.get("tags").is_some() {
                 let want: Vec<String> = a.strs("tags")?.iter().map(|t| store::tag_name(t)).collect::<Res<_>>()?;
-                for t in store::owner_tags(tx, "note_tag", "note_id", id)? {
-                    if !want.contains(&t) {
-                        store::set_tag(tx, "note_tag", "note_id", id, &t, false)?;
+                for t in &had {
+                    if !want.contains(t) {
+                        store::set_tag(tx, "note_tag", "note_id", id, t, false)?;
                     }
                 }
                 for t in &want {
                     store::set_tag(tx, "note_tag", "note_id", id, t, true)?;
                 }
+            }
+
+            // An edit that changes nothing writes nothing, so it leaves no batch for undo to land on.
+            let cur = tx.get("note", &key(id))?.unwrap_or_default();
+            if !set.iter().all(|(k, v)| cur.get(k) == Some(v)) || store::owner_tags(tx, "note_tag", "note_id", id)? != had {
+                set.insert("modified_at".into(), json!(tx.now));
+                tx.update("note", &key(id), set)?;
             }
             let n = store::note(tx, id)?;
             (format!("note edit {}", note_label(&n)), json!(n))

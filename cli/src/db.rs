@@ -10,6 +10,7 @@ const SCHEMA_VERSION: i64 = 1;
 const SNAPSHOTS_KEPT: usize = 14;
 const TRASH_DAYS: i64 = 30;
 const LOGBOOK_DAYS: i64 = 90;
+const LOG_DAYS: i64 = 90;
 
 #[derive(Debug)]
 pub struct Error(pub String);
@@ -252,8 +253,8 @@ fn snapshot(conn: &Connection, day: &str) -> Res<()> {
     Ok(())
 }
 
-/// Removes todos and notes deleted more than 30 days ago, and todos done more than 90 days ago.
-/// Ids are chosen inside the write lock.
+/// Removes todos and notes deleted more than 30 days ago, todos done more than 90 days ago, and
+/// change-log batches older than 90 days. Ids are chosen inside the write lock.
 fn purge(conn: &mut Connection, today: Date) -> Res<()> {
     let now = now_ms();
     let mut tx = crate::log::Tx::begin(conn, "al1", "purge", today)?;
@@ -270,6 +271,11 @@ fn purge(conn: &mut Connection, today: Date) -> Res<()> {
     for id in &notes {
         crate::store::delete_note_rows(&mut tx, id)?;
     }
+
+    // Old row images would keep purged text alive. These deletes aren't logged themselves.
+    let log_cutoff = now - LOG_DAYS * 86_400_000;
+    tx.execute("DELETE FROM change WHERE batch_id IN (SELECT id FROM batch WHERE at < ?1)", [log_cutoff])?;
+    tx.execute("DELETE FROM batch WHERE at < ?1", [log_cutoff])?;
     let summary = format!("purge {} trashed todos, {} done todos, {} notes", trashed.len(), logged.len(), notes.len());
     tx.finish(&summary, false)?;
     Ok(())

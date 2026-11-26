@@ -175,6 +175,7 @@ meta      (key PRIMARY KEY, value)                 -- schema version, settings
 - **Undo.** `al1 undo [batch]` restores the before images in reverse order as a new batch that points back at the old one.
 - **Conflicts.** Undo refuses when a row has changed since the batch, and `--force` overrides.
 - **⌘Z in the app** undoes Pascal's own last batch. The log view can undo any batch, including Claude's.
+- **Retention.** The daily purge drops batches older than 90 days, with their changes (D34).
 - **Dry run.** `--dry-run` runs the command, prints its batch and rolls back, so it is exact for free.
 
 ### 2.7 Repeat engine

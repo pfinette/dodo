@@ -374,6 +374,48 @@ fn daily_upkeep_purges_old_trash_and_logbook() {
 }
 
 #[test]
+fn daily_upkeep_drops_change_log_older_than_90_days() {
+    let mut t = T::new();
+    t.add("Old");
+    t.add("Recent");
+    let day = 86_400_000i64;
+    t.conn.execute("UPDATE batch SET at = ?1 WHERE id = 1", [al1::db::now_ms() - 91 * day]).unwrap();
+    t.conn.execute("DELETE FROM meta WHERE key = 'last_snapshot'", []).unwrap();
+    t.add("trigger");
+    let count = |t: &T, sql: &str| t.conn.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!(count(&t, "SELECT count(*) FROM batch WHERE id = 1"), 0);
+    assert_eq!(count(&t, "SELECT count(*) FROM change WHERE batch_id = 1"), 0);
+    assert_eq!(count(&t, "SELECT count(*) FROM batch WHERE id = 2"), 1);
+}
+
+#[test]
+fn edits_that_change_nothing_leave_no_batch() {
+    let mut t = T::new();
+    let id = t.add("Buy milk #home");
+    let note = t.ok("note.add", json!({ "body": "x", "tags": ["home"] }))["id"].clone();
+    let batches = |t: &T| t.conn.query_row("SELECT count(*) FROM batch", [], |r| r.get::<_, i64>(0)).unwrap();
+    let before = batches(&t);
+    t.ok("todo.edit", json!({ "id": id, "title": "Buy milk" }));
+    t.ok("todo.tag", json!({ "ids": [id], "remove": ["work"], "add": ["home"] }));
+    t.ok("note.edit", json!({ "id": note, "body": "x", "tags": ["home"] }));
+    assert_eq!(batches(&t), before);
+
+    // A real tag change still counts as an edit.
+    let at = t.ok("todo.show", json!({ "id": id }))["modified_at"].clone();
+    t.conn.execute("UPDATE todo SET modified_at = 0 WHERE id = ?1", [&id]).unwrap();
+    t.ok("todo.tag", json!({ "ids": [id], "add": ["work"] }));
+    assert_eq!(batches(&t), before + 1);
+    assert!(t.ok("todo.show", json!({ "id": id }))["modified_at"].as_i64() >= at.as_i64());
+}
+
+#[test]
+fn a_tag_view_ignores_case() {
+    let mut t = T::new();
+    t.add("Reply to Priya #work");
+    assert_eq!(t.titles("tag:Work"), ["Reply to Priya"]);
+}
+
+#[test]
 fn merging_a_tag_moves_its_todos_and_notes() {
     let mut t = T::new();
     let mail = t.add("Reply to Priya #email");
