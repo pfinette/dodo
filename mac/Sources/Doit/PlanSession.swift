@@ -201,7 +201,15 @@ final class PlanModel: ObservableObject {
 
     // MARK: Commit
 
+    /// Before every overdue and due waiting todo has a decision, ⌘↩ says so and moves to the first one.
     func commit() {
+        if loaded, let first = undecided.first {
+            flash("Decide \(undecided.count) first")
+            query = ""
+            pane = .candidates
+            cursor = first.id
+            return
+        }
         guard ready else { return }
         Task {
             do {

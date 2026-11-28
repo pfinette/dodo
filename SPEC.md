@@ -126,7 +126,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 - 3.88 The planning session doubles as a daily review. Each overdue todo needs a decision: today, reschedule, move to Notes, or delete. Each due waiting todo needs one too: got it, nudge, or wait more (3.156).
 - 3.89 Plan vs done is kept per day, so the history is queryable.
 - 3.810 AI can propose a plan through the CLI. Pascal confirms it.
-- 3.811 Commit works only once the candidates and the plan have loaded.
+- 3.811 Commit works only once the candidates and the plan have loaded and every overdue and due waiting todo has a decision. ⌘↩ before then says how many are left and moves to the first.
 
 ### 3.9 Notes (stickies)
 
