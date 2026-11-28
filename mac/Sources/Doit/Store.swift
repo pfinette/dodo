@@ -1,4 +1,5 @@
 import AppKit
+import EventKit
 import SwiftUI
 
 // What the main window shows, and every action on it. Reads and writes go through Bus.
@@ -290,21 +291,64 @@ final class Store: ObservableObject {
     }
 
     private var pulling = false
+    private let reminders = EKEventStore()
 
-    /// Runs `doit capture pull` as its own process, so a slow Storage Box never stalls `serve`.
-    /// Imports reach the views through serve's change event. Switching back to the app pulls at most
-    /// once a minute.
+    /// Imports the open reminders on the Doit list, then deletes them. Switching back to the app
+    /// pulls at most once a minute. Imports reach the views through serve's change event.
     func pull() {
+
+        // A dev run's scratch database must never drain the real list.
+        guard ProcessInfo.processInfo.environment["DOIT_DB"] == nil else { return }
         guard !pulling, (lastPull.map { Date().timeIntervalSince($0) >= 60 } ?? true) else { return }
         pulling = true
+        reminders.requestFullAccessToReminders { granted, _ in
+            Task { @MainActor in
+                guard granted else {
+                    self.pulling = false
+                    self.flash("NO REMINDERS ACCESS")
+                    return
+                }
+                self.fetchCaptures()
+            }
+        }
+    }
+
+    private func fetchCaptures() {
+
+        // No Doit list yet is quiet, the way an unset-up phone capture should be.
+        guard let list = reminders.calendars(for: .reminder).first(where: { $0.title == "Doit" }) else {
+            pulling = false
+            return
+        }
+        let open = reminders.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: [list])
+        reminders.fetchReminders(matching: open) { found in
+            let found = found ?? []
+            let items = found.map { r -> [String: Any] in
+                let text = [r.title ?? "", r.notes ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
+                var item: [String: Any] = ["id": r.calendarItemIdentifier, "text": text]
+                if let d = r.creationDate { item["created_at"] = Int64(d.timeIntervalSince1970 * 1000) }
+                return item
+            }
+            let ids = found.map(\.calendarItemIdentifier)
+            let args = String(decoding: (try? JSONSerialization.data(withJSONObject: ["items": items])) ?? Data(), as: UTF8.self)
+            Task { @MainActor in self.importCaptures(ids, args) }
+        }
+    }
+
+    /// Runs `doit raw capture.import` as its own process, so a slow page-title fetch never stalls `serve`.
+    private func importCaptures(_ ids: [String], _ args: String) {
+        guard !ids.isEmpty else {
+            pulling = false
+            lastPull = Date()
+            return
+        }
         let bin = Bus.binary()
         Task.detached {
             let p = Process()
             p.executableURL = bin
-            p.arguments = ["capture", "pull"]
+            p.arguments = ["raw", "capture.import", args]
             p.standardOutput = FileHandle.nullDevice
-            let err = Pipe()
-            p.standardError = err
+            p.standardError = FileHandle.nullDevice
             let ok = await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
                 p.terminationHandler = { cont.resume(returning: $0.terminationStatus == 0) }
                 do { try p.run() } catch {
@@ -312,13 +356,18 @@ final class Store: ObservableObject {
                     cont.resume(returning: false)
                 }
             }
-            let msg = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             await MainActor.run {
                 self.pulling = false
-                if ok { self.lastPull = Date() }
+                guard ok else { return self.flash("PHONE PULL FAILED") }
+                self.lastPull = Date()
 
-                // An unconfigured pull is normal on a dev database, so only real failures speak up.
-                else if !msg.contains("isn't configured") { self.flash("PHONE PULL FAILED") }
+                // Every sent id is in capture_seen now, so a failed delete costs only a resend that imports nothing.
+                for id in ids {
+                    if let r = self.reminders.calendarItem(withIdentifier: id) as? EKReminder {
+                        try? self.reminders.remove(r, commit: false)
+                    }
+                }
+                try? self.reminders.commit()
             }
         }
     }

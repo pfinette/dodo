@@ -76,7 +76,7 @@ doit/
     src/repeat.rs   the repeat engine
     src/plan.rs     Ivy Lee sessions, candidates, carry counts
     src/log.rs      change log, undo, dry run
-    src/capture.rs  phone-capture importer (WebDAV)
+    src/capture.rs  phone-capture importer (reminders from the app)
     src/fetch.rs    page titles for pasted URLs
     src/export.rs   JSON and Markdown export
     src/things.rs   one-time Things import
@@ -116,7 +116,6 @@ doit/
 | `serde`, `serde_json` | `serve` parses requests. A hand-rolled JSON writer was enough for erg, which only writes JSON |
 
 - Network goes through `/usr/bin/curl`, so no TLS stack is compiled in.
-- The WebDAV password comes from the Keychain through `/usr/bin/security`. It reaches curl on stdin, never in `argv`.
 - The Swift app has no packages. The hotkey uses Carbon directly.
 
 ### 2.4 Database location and backup
@@ -193,15 +192,14 @@ meta      (key PRIMARY KEY, value)                 -- schema version, settings
 
 ### 2.8 Phone-capture importer
 
-- **Config.** WebDAV URL and user live in `meta`. The password lives in the Keychain under `al1-capture`.
-- **List.** `PROPFIND` with depth 1 on the capture folder.
-- **Import.** For each `.txt` file, `GET` it, parse it with the quick-entry grammar and insert into the Inbox as `phone`. The same transaction records the file name in `capture_seen`.
+- **Source.** The app reads the open reminders on the Reminders list `Doit` with EventKit. A reminder's text is its title, plus its notes on a new line.
+- **Import.** The app runs `doit raw capture.import` with `{id, text, created_at}` per reminder. The core parses each with the quick-entry grammar and inserts it into the Inbox as `phone`. The same transaction records the reminder id in `capture_seen`.
 - **Size guard.** Only one line of at most 1,000 characters is parsed (SPEC 3.25). Anything bigger, such as a shared page's HTML, would turn its `#` colors and ids into tags.
-- **Clean up.** `DELETE` the remote file after the commit. A crash in between leaves the file, and `capture_seen` turns the retry into a plain delete.
-- **Capture time.** File names carry the phone's UTC timestamp (`2026-11-24T08-31-05Z-x7.txt`), which becomes `created_at`, so ages count from capture.
+- **Clean up.** The app deletes the reminders after the import succeeds. A crash in between leaves them, and `capture_seen` turns the resend into a no-op.
+- **Capture time.** The reminder's creation date becomes `created_at`, so ages count from capture.
 - **Links.** A body that is only a URL becomes a todo, and `fetch.rs` fills the title.
-- **When.** The app pulls every 5 minutes and when it becomes active. `doit capture pull` does the same from the shell.
-- **App closed.** Captures wait on the Storage Box until Doit next runs (3.26).
+- **When.** The app pulls every 5 minutes and when it becomes active. A dev run (`DOIT_DB` set) never pulls.
+- **App closed.** Captures wait in Reminders until Doit next runs (3.26).
 
 ### 2.9 Quick-entry parser
 

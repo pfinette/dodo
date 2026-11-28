@@ -40,7 +40,7 @@ pub fn dispatch(conn: &mut Connection, ctx: &Ctx, cmd: &str, args: &Value) -> Re
         "log" => return log::list(conn, a.int("limit").unwrap_or(50), a.opt_str("actor")),
         "parse" => return Ok(parsed_json(&parse::parse(a.str("text")?, today))),
         "export" => return export::run(conn, today, a.opt_str("format").unwrap_or("json")),
-        "capture.pull" => return capture::pull(conn, a.bool("dry_run")),
+        "capture.import" => return capture::import(conn, a.0["items"].as_array().map_or(&[][..], Vec::as_slice), a.bool("dry_run")),
         "import.things" => return things::import(conn, a.str("path")?, a.bool("dry_run")),
         _ => {}
     }
@@ -425,27 +425,6 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
             };
             let summary = log::undo(tx, batch, a.bool("force"))?;
             (summary.clone(), json!({ "undid": batch, "summary": summary }))
-        }
-        "capture.config" => {
-            let url = a.str("url")?;
-            let host = url.split("://").nth(1).unwrap_or("").split('/').next().unwrap_or("");
-
-            // The whole host must be local. A prefix match would accept http://localhost.example.com.
-            let name = host.rsplit_once(':').map_or(host, |(h, port)| if port.bytes().all(|b| b.is_ascii_digit()) { h } else { host });
-            let local = url.starts_with("http://") && (name == "127.0.0.1" || name == "localhost");
-            // Basic auth over plain http would send the password in the clear, and userinfo would land in argv.
-            if !(url.starts_with("https://") || local) || host.contains('@') {
-                return err("the capture URL must be https:// with no user or password in it");
-            }
-            for (k, v) in [("capture_url", url), ("capture_user", a.str("user")?)] {
-                let key = [("key", json!(k))];
-                if tx.get("meta", &key)?.is_some() {
-                    tx.update("meta", &key, row(vec![("value", json!(v))]))?;
-                } else {
-                    tx.insert("meta", row(vec![("key", json!(k)), ("value", json!(v))]))?;
-                }
-            }
-            ("capture config".into(), json!({}))
         }
         _ => return err(format!("unknown command '{cmd}'")),
     })

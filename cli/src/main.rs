@@ -36,7 +36,6 @@ const HELP: &str = "doit — Pascal's todos
   doit note todo ID
   doit log [--limit N] [--by ACTOR]
   doit undo [BATCH] [--force]
-  doit capture pull | capture config URL USER
   doit export [--md]
   doit import things FILE
   doit parse TEXT
@@ -253,14 +252,6 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
             args["path"] = json!(cli.arg(2, "file")?);
             "import.things"
         }
-        "capture" => match cli.arg(1, "pull or config")? {
-            "pull" => "capture.pull",
-            "config" => {
-                args = json!({ "url": cli.arg(2, "url")?, "user": cli.arg(3, "user")? });
-                "capture.config"
-            }
-            other => return Err(format!("unknown capture command '{other}'")),
-        },
         "plan" => match cli.pos.get(1).map(String::as_str) {
             None | Some("show") => {
                 cli.copy(&mut args, &[("--date", "date")]);
@@ -455,7 +446,7 @@ fn print_human(cmd: &str, out: &Value, dry_run: bool) {
         }
         "tag.list" => out.as_array().into_iter().flatten().for_each(|t| println!("{}", tag_line(t))),
         "tag.add" | "tag.edit" | "tag.merge" => println!("{}", tag_line(out)),
-        "tag.delete" | "note.delete" | "capture.config" => {}
+        "tag.delete" | "note.delete" => {}
         "log" => {
             for b in out.as_array().into_iter().flatten() {
                 println!(

@@ -21,7 +21,7 @@
 | D15 | 2026-11-24 | `#buy` and `#read` show only in their own views, not in Anytime (Q14). Superseded by D27 | Anytime stays a list of real todos |
 | D16 | 2026-11-24 | No iCloud Drive | Pascal doesn't use it |
 | D17 | 2026-11-24 | Rows show each tag's shortcut letter in a small grey box, Things-style (Q12) | Quiet marker; the letter doubles as the tag's shortcut |
-| D18 | 2026-11-24 | Phone capture goes through a Storage Box sub-account over WebDAV (Q13) | No iCloud; Shortcuts has no FTP action, and plain FTP sends the password in the clear |
+| D18 | 2026-11-24 | Phone capture goes through a Storage Box sub-account over WebDAV (Q13). Superseded by D38 | No iCloud; Shortcuts has no FTP action, and plain FTP sends the password in the clear |
 | D19 | 2026-11-24 | The app is WOPR, the CLI `wopr` (Q15). Superseded by D29 | The *WarGames* computer, same film as the IMSAI; its name already says "plan" |
 | D20 | 2026-11-24 | Swift app on a Rust core. The app runs `wopr serve` and sends it the CLI's own commands (Q16) | `NSTextView` and `NSPanel` beat egui on text and quick entry. Logic stays in Rust, erg-style, and CLI parity is structural |
 | D21 | 2026-11-24 | Core depends on `rusqlite`, `serde` and `serde_json`. Network and Keychain go through `curl` and `security` subprocesses (Q17) | `serve` must parse JSON. No TLS stack compiled in |
@@ -41,6 +41,7 @@
 | D35 | 2026-11-26 | The app, the Swift target and the bundle are Doit (`local.doit`). The CLI is `doit`, data lives in `~/.config/doit/doit.db`, and env vars start `DOIT_`. The Keychain item and Storage Box folder keep the name `al1-capture`. Supersedes D29's names | Pascal wanted one plain name. `do` is reserved in zsh, bash and Swift, so Doit it is. `al1-capture` lives off this Mac, on the phone and the Storage Box |
 | D36 | 2026-11-27 | Waiting is a todo state (open / waiting / done / deleted), not a tag. Its one date is the check-back date, and it always has one. Waiting todos get their own view and a WAITING section in Today once due, and stay out of Inbox, Scheduled, Anytime, Untagged and the plan | Things had a Waiting tag with 0 uses. A tag files a todo but neither moves it out of the way nor brings it back |
 | D37 | 2026-11-27 | Marking a todo waiting flips the same todo. There is no done copy. The default check-back is one week, and who it waits on stays in the title | Pascal doesn't use the Logbook as a record of work. One week fits email. He always knows who he waits on |
+| D38 | 2026-11-28 | Phone capture goes through a Reminders list named `Doit` over iCloud. The app reads it with EventKit and hands it to `doit raw capture.import`. The Storage Box, WebDAV and the `al1-capture` Keychain item are gone. Supersedes D18 | Captures queue on the phone when it's offline, and the phone holds no password. iCloud Reminders syncs in seconds and needs no iCloud Drive, so D16 stands |
 
 ## Open
 

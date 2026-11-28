@@ -1,36 +1,16 @@
 # Phone capture setup
 
-One-time setup for SPEC 3.2. The phone PUTs one text file per capture into a Storage Box folder over WebDAV. Doit pulls the folder every 5 minutes and when it becomes active, imports each file into the Inbox, and deletes it.
+One-time setup for SPEC 3.2. The phone adds each capture as a reminder on a Reminders list named `Doit`. iCloud syncs it to the Mac. Doit reads the list every 5 minutes and when it becomes active, imports each open reminder into the Inbox, and deletes it.
 
-## 1. Storage Box sub-account
+## 1. The Reminders list
 
-- In Hetzner Robot, open the Storage Box and add a sub-account.
-- Set its base directory to a new folder, such as `/al1-capture`.
-- Turn on WebDAV, writes and external reachability. The phone and the Mac sit outside Hetzner's network, so without external reachability neither can connect. Leave Samba and SSH off.
-- Note the sub-account's user (`uXXXXXX-subN`) and password.
-- The WebDAV URL is `https://uXXXXXX-subN.your-storagebox.de/`.
+- In Reminders, add a list named exactly `Doit` in the iCloud account, not On My Mac.
+- The Mac must be signed into the same iCloud account with Reminders turned on.
+- Doit asks for Reminders access on its first pull. Grant full access. If you decline, turn it on later in System Settings → Privacy & Security → Reminders.
 
-## 2. The Mac
+Doit stays quiet while the list doesn't exist. It reads only open reminders, so one ticked off on the phone stays out of Doit.
 
-Store the password in the Keychain. The command prompts for it, so it never lands in shell history.
-
-```bash
-security add-generic-password -s al1-capture -a uXXXXXX-subN -w
-```
-
-Tell Doit where to look:
-
-```bash
-doit capture config https://uXXXXXX-subN.your-storagebox.de/ uXXXXXX-subN
-```
-
-Check it:
-
-```bash
-doit capture pull
-```
-
-## 3. The iOS Shortcut
+## 2. The iOS Shortcut
 
 Create a Shortcut named "Doit" with these actions:
 
@@ -42,27 +22,15 @@ Create a Shortcut named "Doit" with these actions:
 | 4 | Ask for Input | Text, prompt "Doit" |
 | 5 | Set Variable | `Text` to Provided Input |
 | 6 | End If | |
-| 7 | Copy to Clipboard | `Text`. A failed upload leaves the capture here (3.28) |
-| 8 | Format Date | Current Date, ISO 8601, include time |
-| 9 | Random Number | 100 to 999 |
-| 10 | Get Contents of URL | see below |
+| 7 | Add New Reminder | `Text`, in list `Doit` |
 
-Action 10:
-
-- URL: `https://uXXXXXX-subN.your-storagebox.de/` + Formatted Date + `-` + Random Number + `.txt`
-- Method: PUT
-- Header `Authorization`: `Basic ` followed by the Base64 of `uXXXXXX-subN:password`. Make it once with Base64 Encode in a scratch Shortcut, then paste the result as text.
-- Request Body: File, set to `Text`
-
-The Shortcut holds the sub-account's password in that header. That's why the sub-account sees only its own folder.
-
-The file name carries the capture time with its offset, such as `2026-11-24T08:31:05-08:00-417.txt`. Doit uses it as the todo's creation time, so ages count from the capture.
+Reminders holds the capture while the phone is offline and syncs it later (3.28). The reminder's creation time becomes the todo's, so ages count from the capture.
 
 Entry points (3.23):
 
 - **Action Button.** Settings → Action Button → Shortcut → Doit.
 - **Widget.** Add a Shortcuts widget to the home or lock screen.
 - **Share sheet.** In the Shortcut's details, turn on Show in Share Sheet and accept Text and URLs. A shared link arrives as a `#read` todo with the page's title.
-- **Siri.** "Hey Siri, Doit".
+- **Siri.** "Hey Siri, Doit", or without the Shortcut, "Hey Siri, add buy milk to my Doit list".
 
-Inline syntax works as on the Mac: `#buy milk`, `call Becky fri`.
+Inline syntax works as on the Mac: `#buy milk`, `call Becky fri`. A reminder with notes arrives as a multi-line capture, unparsed (3.25).
