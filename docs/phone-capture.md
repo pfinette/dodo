@@ -12,17 +12,13 @@ Doit stays quiet while the list doesn't exist. It reads only open reminders, so 
 
 ## 2. The iOS Shortcut
 
-Create a Shortcut named "Doit" with these actions:
+Create a Shortcut named "Doit":
 
-| # | Action | Setting |
-|---|---|---|
-| 1 | If | Shortcut Input has any value |
-| 2 | Set Variable | `Text` to Shortcut Input |
-| 3 | Otherwise | |
-| 4 | Ask for Input | Text, prompt "Doit" |
-| 5 | Set Variable | `Text` to Provided Input |
-| 6 | End If | |
-| 7 | Add New Reminder | `Text`, in list `Doit` |
+- In the Shortcut's details, turn on Show in Share Sheet. Its top block then reads "Receive Text and URLs from Share Sheet".
+- In that block, set "If there's no input" to Ask For Text. A run from the Action Button, widget or Siri then prompts for the text.
+- Add one action, Add New Reminder. Tap its title field and pick the Shortcut Input variable. Set the list to `Doit`.
+
+The title field must hold the Shortcut Input variable itself. Left empty, the action fails with "No title was provided".
 
 Reminders holds the capture while the phone is offline and syncs it later (3.28). The reminder's creation time becomes the todo's, so ages count from the capture.
 

@@ -322,17 +322,22 @@ final class Store: ObservableObject {
         }
         let open = reminders.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: [list])
         reminders.fetchReminders(matching: open) { found in
-            let found = found ?? []
-            let items = found.map { r -> [String: Any] in
-                let text = [r.title ?? "", r.notes ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
-                var item: [String: Any] = ["id": r.calendarItemIdentifier, "text": text]
-                if let d = r.creationDate { item["created_at"] = Int64(d.timeIntervalSince1970 * 1000) }
-                return item
-            }
-            let ids = found.map(\.calendarItemIdentifier)
-            let args = String(decoding: (try? JSONSerialization.data(withJSONObject: ["items": items])) ?? Data(), as: UTF8.self)
+            let (ids, args) = Store.captureArgs(found ?? [])
             Task { @MainActor in self.importCaptures(ids, args) }
         }
+    }
+
+    /// The ids and `capture.import` args for `found`. EventKit calls back on its own queue, and a
+    /// closure written inside this main-actor class traps there, so the conversion lives here.
+    nonisolated private static func captureArgs(_ found: [EKReminder]) -> ([String], String) {
+        let items = found.map { r -> [String: Any] in
+            let text = [r.title ?? "", r.notes ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
+            var item: [String: Any] = ["id": r.calendarItemIdentifier, "text": text]
+            if let d = r.creationDate { item["created_at"] = Int64(d.timeIntervalSince1970 * 1000) }
+            return item
+        }
+        let args = String(decoding: (try? JSONSerialization.data(withJSONObject: ["items": items])) ?? Data(), as: UTF8.self)
+        return (found.map(\.calendarItemIdentifier), args)
     }
 
     /// Runs `doit raw capture.import` as its own process, so a slow page-title fetch never stalls `serve`.
