@@ -193,7 +193,7 @@ A waiting todo is one where Pascal has done his part and someone else owes the n
 - 3.151 Waiting is a state, not a tag, so a waiting todo keeps its tags. Who it waits on stays in the title.
 - 3.152 Its date is the check-back date. A waiting todo always has one. Marking a todo waiting sets the date a week out unless a date is given.
 - 3.153 Marking a todo waiting:
-  - ⌘⇧K on a selected todo marks it waiting. On a waiting todo, ⌘⇧K makes it open again and keeps its date. The palette offers the same action.
+  - ⌘⇧K on a selected todo marks it waiting. On a waiting todo, ⌘⇧K makes it open again and keeps its date. The palette offers the same action, and the card has a WAITING chip, lit while the todo waits, and the same ⌘⇧K.
   - In quick entry, phone capture and `doit add`, a lone `~` or a `~` glued to a date ("~fri") marks the capture waiting. A date anywhere in the title becomes the check-back date. A `~` glued to anything else ("~5 min") stays in the title.
   - `doit wait <id>… [date]` marks todos waiting, and `doit wait --off <id>…` makes them open again.
   - The flip keeps the same todo. There is no copy, and the Logbook records the todo once, when it resolves.
