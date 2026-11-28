@@ -199,6 +199,20 @@ final class PlanModel: ObservableObject {
         }
     }
 
+    /// ⇧↩ in search adds the typed text as a new todo, parsed like quick entry, and picks it.
+    func addNew() {
+        let text = query.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return }
+        Task {
+            do {
+                let t = try await bus.write("todo.add", ["text": text], as: Todo.self)
+                query = ""
+                pane = .candidates
+                if t.state == "open" { picked.append(t) } else { flash("Added, but waiting todos can't be planned") }
+            } catch { flash(error.localizedDescription) }
+        }
+    }
+
     // MARK: Commit
 
     /// Before every overdue and due waiting todo has a decision, ⌘↩ says so and moves to the first one.
@@ -365,6 +379,8 @@ final class PlanSession: NSObject, NSWindowDelegate {
         }
 
         if typing {
+            if mods == .shift, code == 36 || code == 76 { m.addNew(); return nil }
+
             // Return, Tab and ↓ leave the field. Everything else is text.
             guard mods.isEmpty || mods == .shift, [36, 76, 48, 125].contains(code) else { return e }
             m.pane = .candidates
@@ -562,7 +578,7 @@ struct CandidatesScreen: View {
                             LazyVStack(spacing: 0) {
                                 if let found = m.found {
                                     Rule(text: "Search", count: found.count)
-                                    if found.isEmpty { Text("No open todos match").font(.system(size: 13)).foregroundStyle(Color(Theme.screenDim)).padding(16) }
+                                    if found.isEmpty { Text("No open todos match. ⇧↩ adds it as a new todo").font(.system(size: 13)).foregroundStyle(Color(Theme.screenDim)).padding(16) }
                                     ForEach(found) { row($0) }
                                 } else {
                                     ForEach(m.groups, id: \.key) { g in
@@ -599,9 +615,15 @@ struct CandidatesScreen: View {
     private var searchField: some View {
         HStack(spacing: 10) {
             Text("⌕").foregroundStyle(Color(Theme.screenDim))
-            TextField("Search everything to pick something else", text: $m.query)
+            TextField("Search, or type a new todo and press ⇧↩", text: $m.query)
                 .textFieldStyle(.plain).font(.system(size: 13)).focused($typing)
-            Text("⌘F").font(.mono(11, .medium)).foregroundStyle(Color(Theme.screenDim))
+            if m.query.trimmingCharacters(in: .whitespaces).isEmpty {
+                Text("⌘F").font(.mono(11, .medium)).foregroundStyle(Color(Theme.screenDim))
+            } else {
+                Button { m.addNew() } label: { Text("⇧↩ NEW").font(.mono(11, .medium)).foregroundStyle(Color(Theme.accentText)) }
+                    .buttonStyle(.plain)
+                    .help("Add as a new todo and pick it")
+            }
         }
         .padding(.horizontal, 10).frame(height: 30)
         .simultaneousGesture(TapGesture().onEnded { m.pane = .search })

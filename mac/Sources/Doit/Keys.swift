@@ -58,6 +58,7 @@ private let planning: Section = ("Planning", [
     ("R", "Reschedule, then 1–4"),
     ("⌫", "Delete, or drop from plan"),
     ("/ ⌘F", "Search"),
+    ("⇧↩", "In search, add a new todo and pick it"),
     ("⌘↩", "Commit the plan"),
     ("Esc", "Clear search, or close"),
 ])

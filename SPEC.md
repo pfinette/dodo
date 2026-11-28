@@ -127,6 +127,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 - 3.89 Plan vs done is kept per day, so the history is queryable.
 - 3.810 AI can propose a plan through the CLI. Pascal confirms it.
 - 3.811 Commit works only once the candidates and the plan have loaded and every overdue and due waiting todo has a decision. ⌘↩ before then says how many are left and moves to the first.
+- 3.812 ⇧↩ in the planning search adds the typed text as a new todo, parsed like quick entry, and picks it. Clicking the field's ⇧↩ NEW hint does the same.
 
 ### 3.9 Notes (stickies)
 
