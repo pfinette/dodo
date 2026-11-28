@@ -48,7 +48,8 @@ The contract between the Rust core (`cli/`) and its two clients, the `doit` CLI 
 }
 ```
 
-- `state` is `open`, `done` or `deleted`.
+- `state` is `open`, `waiting`, `done` or `deleted`. A waiting todo always has a `date`, its check-back date.
+- `age_days` counts calendar days since creation, or since a waiting todo started waiting.
 - `series` is `null` for a todo that doesn't repeat.
 - A fixed `rule` with an interval above 1 carries `DTSTART=YYYY-MM-DD`, its first instance. Every later instance falls on that grid.
 - `source` is the actor that created it: `pascal`, `claude`, `cli`, `phone` or `things`.
@@ -79,12 +80,14 @@ The contract between the Rust core (`cli/`) and its two clients, the `doit` CLI 
   "tags": ["call"],
   "repeat": {"rule": "FREQ=WEEKLY;BYDAY=FR", "mode": "fixed", "text": "every Fri"},
   "url": null,
+  "waiting": false,
   "spans": [{"start": 11, "end": 14, "kind": "date"}, {"start": 5, "end": 10, "kind": "tag"}]
 }
 ```
 
 - `spans` mark what the parser recognized, in UTF-16 code units, so `NSString` ranges line up.
-- `kind` is `date`, `tag`, `repeat` or `url`.
+- `kind` is `date`, `tag`, `repeat`, `url` or `wait`. A `~` glued to a date sits inside the `date` span.
+- `waiting` is true when the text holds a lone `~` or a `~` glued to the parsed date.
 
 ## Commands
 
@@ -95,15 +98,16 @@ The contract between the Rust core (`cli/`) and its two clients, the `doit` CLI 
 | `todo.add` | `text`, `notes?`, `date?`, `tags?`, `repeat?`, `parse?` (default true) | Todo |
 | `todo.show` | `id` | Todo |
 | `todo.edit` | `id`, `title?`, `notes?`, `date?`, `scope?` (`this` or `all`) | Todo |
-| `todo.complete` | `ids` | `{"todos":[Todo], "next":[Todo]}`, where `next` holds new repeat instances |
+| `todo.complete` | `ids` | `{"todos":[Todo], "next":[Todo]}`, where `next` holds new repeat instances. Works on open and waiting todos |
 | `todo.reopen` | `ids` | `{"todos":[Todo]}`. Works on done and deleted todos |
 | `todo.delete` | `ids` | `{"todos":[Todo], "next":[Todo]}`. Deleting a repeat instance skips to the next one |
 | `todo.date` | `ids`, `date` | `{"todos":[Todo]}` |
+| `todo.wait` | `ids`, `on?` (default true), `date?` | `{"todos":[Todo]}`. On marks open todos waiting until `date`, default a week out. On a waiting todo it only moves the date, when one is given. Off makes waiting todos open and keeps their date. Other todos are skipped |
 | `todo.tag` | `ids`, `add?`, `remove?`, `toggle?` (tag names), `scope?` | `{"todos":[Todo]}`. Unknown names create the tag. Toggle removes the tag when every todo has it, else adds it to all |
 | `todo.repeat` | `id`, `repeat` (rule text such as `every 2 weeks`, or `null` to end the series). Any other value is an error | Todo |
-| `todo.to_note` | `ids` | `{"notes":[Note]}`. Todos that aren't open are skipped |
+| `todo.to_note` | `ids` | `{"notes":[Note]}`. Done and deleted todos are skipped |
 
-`todo.add` with `parse` on runs the quick-entry parser over `text`. Parsed tokens are removed from the title. An explicit `date` or `repeat` arg wins over a parsed one, and explicit `tags` are added to parsed ones. A title that is only a URL takes the page title as its title and the URL as its notes. An empty title takes the first line of the notes. An empty title with empty notes is an error and saves nothing.
+`todo.add` with `parse` on runs the quick-entry parser over `text`. Parsed tokens are removed from the title. An explicit `date` or `repeat` arg wins over a parsed one, and explicit `tags` are added to parsed ones. A parsed `~` marks the new todo waiting, until the parsed or given date, else a week out. A title that is only a URL takes the page title as its title and the URL as its notes. An empty title takes the first line of the notes. An empty title with empty notes is an error and saves nothing.
 
 `todo.edit` with `scope` `all` on a repeat instance also edits the series template. `date` is never applied to the template.
 
@@ -112,19 +116,20 @@ The contract between the Rust core (`cli/`) and its two clients, the `doit` CLI 
 | cmd | args | ok |
 |---|---|---|
 | `view` | `name`, `tags?` (focus filter, any of), `source?`, `q?`, `limit?` | `{"name":…, "todos":[Todo], "plan":[PlanItem]?}` |
-| `counts` | `tags?` | `{"inbox":2, "today":7, "overdue":3, "scheduled":31, "anytime":14, "untagged":6, "notes":12, "plan_done":2, "plan_total":6, "tags":{"work":5}}` |
+| `counts` | `tags?` | `{"inbox":2, "today":7, "overdue":3, "scheduled":31, "anytime":14, "waiting":4, "untagged":6, "notes":12, "plan_done":2, "plan_total":6, "tags":{"work":5}}` |
 | `search` | `q` | `{"todos":[Todo], "notes":[Note]}`. Open and done todos, open first, at most 100. Deleted todos are left out |
 
 View names:
 
 | name | todos |
 |---|---|
-| `today` | open, dated today or earlier and not in today's plan, oldest date first. `plan` holds today's plan |
+| `today` | open or waiting, dated today or earlier and not in today's plan, oldest date first. `plan` holds today's plan |
 | `inbox` | open, no date, no tags |
 | `scheduled` | open with any date, by date |
 | `anytime` | open, no date, at least one tag |
+| `waiting` | waiting, by check-back date |
 | `untagged` | open, no tags. Undated newest first, then dated by date |
-| `tag:<name>` | open with that tag. Undated newest first, then dated by date |
+| `tag:<name>` | open or waiting with that tag. Undated newest first, then dated by date |
 | `logbook` | done, newest first, `limit` default 200. Purged after 90 days |
 | `trash` | deleted, newest first. Purged after 30 days |
 | `overdue` | open, dated before today |
@@ -139,8 +144,8 @@ PlanItem is `{"rank":1, "todo":Todo}`.
 | `plan.candidates` | `date?` (default tomorrow) | `{"date":…, "groups":[{"key":"carried","todos":[Todo]}, …]}` |
 | `plan.set` | `date?` (default tomorrow), `ids` (ranked) | the plan, as `plan.show` returns it |
 
-- Candidate groups come in the order of SPEC 3.83: `carried`, `dated`, `overdue`, `inbox`, `rest`. A todo appears in the first group that holds it, so `rest` holds every open todo the others don't, undated newest first, then dated by date.
-- `carried` holds the open items of the latest earlier plan. `dated` holds todos dated on the plan's date. `overdue` holds todos dated before the plan's date.
+- Candidate groups come in the order of SPEC 3.83: `carried`, `dated`, `overdue`, `waiting`, `inbox`, `rest`. A todo appears in the first group that holds it, so `rest` holds every open todo the others don't, undated newest first, then dated by date.
+- `carried` holds the open items of the latest earlier plan. `dated` holds todos dated on the plan's date. `overdue` holds todos dated before the plan's date. `waiting` holds waiting todos due by the plan's date, for review only. The other groups hold open todos.
 - An AI proposes a plan by calling `plan.set` as `claude`. The planning session opens pre-filled with it, and Pascal's commit replaces it.
 
 ### Tags

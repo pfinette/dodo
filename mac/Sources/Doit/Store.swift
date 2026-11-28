@@ -4,10 +4,10 @@ import SwiftUI
 // What the main window shows, and every action on it. Reads and writes go through Bus.
 
 enum ViewKind: Hashable {
-    case inbox, today, scheduled, anytime, untagged, notes, logbook, trash
+    case inbox, today, scheduled, anytime, waiting, untagged, notes, logbook, trash
     case tag(String)
 
-    static let builtins: [ViewKind] = [.inbox, .today, .scheduled, .anytime, .untagged, .notes, .logbook, .trash]
+    static let builtins: [ViewKind] = [.inbox, .today, .scheduled, .anytime, .waiting, .untagged, .notes, .logbook, .trash]
 
     /// The ⌘-key for the view at `index` in `builtins`: 1 to 9, then 0.
     static func key(_ index: Int) -> String { index < 9 ? "\(index + 1)" : "0" }
@@ -20,6 +20,7 @@ enum ViewKind: Hashable {
         case .today: return "today"
         case .scheduled: return "scheduled"
         case .anytime: return "anytime"
+        case .waiting: return "waiting"
         case .untagged: return "untagged"
         case .notes: return "notes"
         case .logbook: return "logbook"
@@ -38,6 +39,7 @@ enum ViewKind: Hashable {
         case .today: return "★"
         case .scheduled: return "▦"
         case .anytime: return "≡"
+        case .waiting: return "◌"
         case .untagged: return "∅"
         case .notes: return "✎"
         case .logbook: return "✓"
@@ -220,6 +222,7 @@ final class Store: ObservableObject {
         case .today: return c.today
         case .scheduled: return c.scheduled
         case .anytime: return c.anytime
+        case .waiting: return c.waiting
         case .untagged: return c.untagged
         case .notes: return c.notes
         case .logbook, .trash: return nil
@@ -366,9 +369,14 @@ final class Store: ObservableObject {
             let nextID = items.first { !isDone($0.todo) }?.todo.id
             for item in items { add(item.todo, slot: item.rank, next: item.todo.id == nextID) }
             if items.count < 6 { for n in (items.count + 1)...6 { out.append(.empty(slot: n)) } }
-            if !list.isEmpty {
-                out.append(.header(title: "Also today", right: "\(list.count)"))
-                for t in list { add(t, indent: true) }
+            let open = list.filter { $0.state != "waiting" }, waiting = list.filter { $0.state == "waiting" }
+            if !open.isEmpty {
+                out.append(.header(title: "Also today", right: "\(open.count)"))
+                for t in open { add(t, indent: true) }
+            }
+            if !waiting.isEmpty {
+                out.append(.header(title: "Waiting", right: "\(waiting.count)"))
+                for t in waiting { add(t, indent: true) }
             }
         case .notes:
             out.append(.noteHead(count: notes.count, archived: showArchived))
@@ -382,8 +390,8 @@ final class Store: ObservableObject {
             if notes.isEmpty && detailID != Self.draftID {
                 out.append(.message(showArchived ? "No archived notes" : "No notes", showArchived ? nil : "Ideas and scraps that aren't todos go here."))
             }
-        case .scheduled:
-            out.append(.head(title: "Scheduled", sub: "\(list.count)", done: 0, total: 0))
+        case .scheduled, .waiting:
+            out.append(.head(title: current.title, sub: "\(list.count)", done: 0, total: 0))
             var last: String?
             for t in list {
                 let d = t.date ?? ""
@@ -400,12 +408,15 @@ final class Store: ObservableObject {
                 add(t, time: when.map(Dates.clock.string))
             }
         case .untagged, .tag:
-            // Undecided todos first, then scheduled ones by date, then repeats. The core sends them
-            // undated first, then by date, so filtering keeps each group in order.
+            // Undecided todos first, then scheduled ones by date, then repeats, then waiting ones. The
+            // core sends them undated first, then by date, so filtering keeps each group in order.
             out.append(.head(title: current.title, sub: "\(list.count)", done: 0, total: 0))
-            for t in list where t.date == nil && t.series == nil { add(t) }
-            for (title, repeats) in [("Scheduled", false), ("Repeating", true)] {
-                let group = list.filter { repeats ? $0.series != nil : $0.date != nil && $0.series == nil }
+            for t in list where t.date == nil && t.series == nil && t.state != "waiting" { add(t) }
+            for (title, kind) in [("Scheduled", 0), ("Repeating", 1), ("Waiting", 2)] {
+                let group = list.filter { t in
+                    if t.state == "waiting" { return kind == 2 }
+                    return kind == 1 ? t.series != nil : kind == 0 && t.date != nil && t.series == nil
+                }
                 guard !group.isEmpty else { continue }
                 out.append(.header(title: title, right: nil))
                 for t in group { add(t, time: t.date.map(Dates.short)) }
@@ -450,7 +461,7 @@ final class Store: ObservableObject {
         // The card closes on its todo, wherever focus was. A plan item stays in the list once done,
         // so an open card would hide that anything happened.
         if let d = detailID, sel.contains(where: { $0.id == d }) { detailID = nil }
-        let open = sel.filter { $0.state == "open" }
+        let open = sel.filter { $0.state == "open" || $0.state == "waiting" }
         if open.isEmpty {
             rebuild()
             send("todo.reopen", ["ids": sel.map(\.id)])
@@ -465,6 +476,13 @@ final class Store: ObservableObject {
             for id in ids { lingering[id] = nil }
             rebuild()
         }
+    }
+
+    /// ⌘⇧K. Marks the selection waiting, or opens it again when all of it is waiting (3.153).
+    func toggleWaiting() {
+        let sel = selectedTodos.filter { $0.state == "open" || $0.state == "waiting" }
+        guard !sel.isEmpty else { return }
+        send("todo.wait", ["ids": sel.map(\.id), "on": !sel.allSatisfy { $0.state == "waiting" }])
     }
 
     /// `nil` clears the date. Phrases go to the core's parser.

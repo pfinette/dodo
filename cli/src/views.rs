@@ -51,10 +51,12 @@ const UNDATED_FIRST: &str = "t.date IS NOT NULL, t.date, t.created_at DESC";
 fn query(name: &str, today: Date) -> Res<(Vec<String>, Vec<Sql>, &'static str)> {
     let today_s = Sql::Text(today.to_string());
     let open = "t.state = 'open'".to_string();
+    let active = "t.state IN ('open', 'waiting')".to_string();
     Ok(match name {
+        // Waiting todos join Today once their check-back date arrives (3.155).
         "today" => (
             vec![
-                open,
+                active,
                 "t.date <= ?".into(),
                 "NOT EXISTS (SELECT 1 FROM plan_item p WHERE p.todo_id = t.id AND p.date = ?)".into(),
             ],
@@ -65,6 +67,7 @@ fn query(name: &str, today: Date) -> Res<(Vec<String>, Vec<Sql>, &'static str)> 
         "inbox" => (vec![open, "t.date IS NULL".into(), NO_TAGS.into()], vec![], "t.created_at"),
         "scheduled" => (vec![open, "t.date IS NOT NULL".into()], vec![], "t.date, t.created_at"),
         "untagged" => (vec![open, NO_TAGS.into()], vec![], UNDATED_FIRST),
+        "waiting" => (vec!["t.state = 'waiting'".into()], vec![], "t.date, t.created_at"),
         "anytime" => (vec![open, "t.date IS NULL".into(), format!("NOT {NO_TAGS}")], vec![], "t.created_at DESC"),
         "logbook" => (vec!["t.state = 'done'".into()], vec![], "t.completed_at DESC"),
         "trash" => (vec!["t.state = 'deleted'".into()], vec![], "t.deleted_at DESC"),
@@ -72,7 +75,7 @@ fn query(name: &str, today: Date) -> Res<(Vec<String>, Vec<Sql>, &'static str)> 
             let Some(tag) = name.strip_prefix("tag:") else {
                 return err(format!("no view '{name}'"));
             };
-            (vec![open, HAS_TAG.into()], vec![Sql::Text(store::tag_name(tag)?)], UNDATED_FIRST)
+            (vec![active, HAS_TAG.into()], vec![Sql::Text(store::tag_name(tag)?)], UNDATED_FIRST)
         }
     })
 }
@@ -122,7 +125,7 @@ fn count(conn: &Connection, today: Date, name: &str, f: &Filter) -> Res<i64> {
 
 pub fn counts(conn: &Connection, today: Date, f: &Filter) -> Res<Value> {
     let mut out = json!({});
-    for name in ["inbox", "scheduled", "anytime", "untagged"] {
+    for name in ["inbox", "scheduled", "anytime", "waiting", "untagged"] {
         out[name] = json!(count(conn, today, name, f)?);
     }
     let plan = plan_items(conn, today, f)?;

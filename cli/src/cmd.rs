@@ -101,7 +101,7 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
             let (mut todos, mut next) = (vec![], vec![]);
             for id in a.ids()? {
                 let t = store::todo(tx, today, &id)?;
-                if t.state != "open" {
+                if !t.is_active() {
                     todos.push(t);
                     continue;
                 }
@@ -134,7 +134,7 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
                 // The series' newer open instance gives way, so one open instance remains (3.54).
                 if let Some(s) = &t.series {
                     let others: Vec<String> = tx
-                        .prepare("SELECT id FROM todo WHERE series_id = ?1 AND state = 'open' AND id != ?2")?
+                        .prepare("SELECT id FROM todo WHERE series_id = ?1 AND state IN ('open', 'waiting') AND id != ?2")?
                         .query_map([&s.id, &id], |r| r.get(0))?
                         .collect::<Result<_, _>>()?;
                     for other in others {
@@ -161,6 +161,24 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
             }
             let when = date.map(|d| d.to_string()).unwrap_or_else(|| "no date".into());
             (format!("{} → {when}", summary("date", &todos)), json!({ "todos": todos }))
+        }
+        "todo.wait" => {
+            let on = a.bool_or("on", true);
+            let date = a.date("date", today)?.flatten();
+            let mut todos = vec![];
+            for id in a.ids()? {
+                let t = store::todo(tx, today, &id)?;
+                match (on, t.state.as_str()) {
+                    (true, "open") => store::wait(tx, &id, date)?,
+                    (true, "waiting") if date.is_some() => {
+                        store::update_todo(tx, &id, row(vec![("date", json!(date.map(|d| d.to_string())))]))?
+                    }
+                    (false, "waiting") => store::update_todo(tx, &id, row(vec![("state", json!("open"))]))?,
+                    _ => {}
+                }
+                todos.push(store::todo(tx, today, &id)?);
+            }
+            (summary(if on { "wait" } else { "unwait" }, &todos), json!({ "todos": todos }))
         }
         "todo.tag" => {
             let ids = a.ids()?;
@@ -233,7 +251,7 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
             let (mut todos, mut notes) = (vec![], vec![]);
             for id in a.ids()? {
                 let t = store::todo(tx, today, &id)?;
-                if t.state != "open" {
+                if !t.is_active() {
                     continue;
                 }
                 let note = insert_note(tx, &t.title, &t.notes, &t.tags)?;
@@ -511,6 +529,7 @@ fn tag_fields(tx: &mut Tx, id: &str, a: &Args) -> Res<()> {
 pub struct NewAdd {
     pub todo: NewTodo,
     pub repeat: Option<parse::Repeat>,
+    pub wait: bool,
 }
 
 fn repeat_arg(text: &str) -> Res<parse::Repeat> {
@@ -539,13 +558,14 @@ fn prepare_add(a: &Args, today: Date) -> Res<NewAdd> {
 
 /// Runs quick-entry text through the parser and applies SPEC 3.14 and 3.15. Touches no database.
 pub fn prepare_text(text: &str, notes: &str, today: Date, parse_on: bool) -> Res<NewAdd> {
-    let (mut title, mut notes, mut date, mut tags, mut rep) = (text.trim().to_string(), notes.to_string(), None, vec![], None);
+    let (mut title, mut notes, mut date, mut tags, mut rep, mut wait) = (text.trim().to_string(), notes.to_string(), None, vec![], None, false);
     if parse_on {
         let p = parse::parse(text, today);
         title = p.title;
         date = p.date;
         tags = p.tags;
         rep = p.repeat;
+        wait = p.waiting;
         if let Some(url) = p.url.filter(|u| title.trim() == u.as_str()) {
             title = fetch::title(&url).unwrap_or_else(|| url.clone());
             notes = if notes.trim().is_empty() { url } else { format!("{url}\n\n{notes}") };
@@ -561,11 +581,16 @@ pub fn prepare_text(text: &str, notes: &str, today: Date, parse_on: bool) -> Res
     Ok(NewAdd {
         todo: NewTodo { title: title.trim().to_string(), notes, date, tags, series_id: None, created_at: None },
         repeat: rep,
+        wait,
     })
 }
 
 pub fn insert_add(tx: &mut Tx, spec: NewAdd) -> Res<String> {
+    let date = spec.todo.date;
     let id = store::insert_todo(tx, spec.todo)?;
+    if spec.wait {
+        store::wait(tx, &id, date)?;
+    }
     if let Some(r) = spec.repeat {
         store::create_series(tx, &id, &r.rule, r.mode)?;
     }
@@ -579,6 +604,7 @@ fn parsed_json(p: &parse::Parsed) -> Value {
         "tags": p.tags,
         "repeat": p.repeat.as_ref().map(|r| json!({"rule": r.rule, "mode": r.mode.as_str(), "text": repeat::describe(&r.rule)})),
         "url": p.url,
+        "waiting": p.waiting,
         "spans": p.spans.iter().map(|s| json!({"start": s.start, "end": s.end, "kind": s.kind})).collect::<Vec<_>>(),
     })
 }

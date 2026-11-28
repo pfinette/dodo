@@ -66,8 +66,12 @@ final class KeyTable: NSTableView {
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        guard let store, window?.firstResponder === self,
-              event.modifierFlags.intersection([.command, .option, .shift, .control]) == .command else {
+        let mods = event.modifierFlags.intersection([.command, .option, .shift, .control])
+        if let store, window?.firstResponder === self, mods == [.command, .shift], event.charactersIgnoringModifiers?.lowercased() == "k" {
+            store.toggleWaiting()
+            return true
+        }
+        guard let store, window?.firstResponder === self, mods == .command else {
             return super.performKeyEquivalent(with: event)
         }
         switch event.charactersIgnoringModifiers {

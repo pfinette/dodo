@@ -9,13 +9,15 @@ use doit::db;
 const HELP: &str = "doit — Pascal's todos
 
   doit [VIEW]                       list a view: today (default), inbox, scheduled, anytime,
-                                   untagged, logbook, trash, tag:NAME
+                                   waiting, untagged, logbook, trash, tag:NAME
       --tag T --by ACTOR --q TEXT --limit N
   doit add TEXT [--notes N] [--date D] [--tag T]... [--repeat R] [--raw]
   doit show ID
   doit edit ID [--title T] [--notes N] [--date D|none] [--all]
   doit done|reopen|rm ID...
   doit date ID... WHEN             WHEN: tomorrow, fri, next week, in 3w, dec 3, none
+  doit wait ID... [WHEN]            waiting, check back WHEN (default in a week)
+  doit wait --off ID...             open again
   doit tag ID... +NAME -NAME ~NAME [--all]    add, remove, toggle
   doit repeat ID RULE|none          RULE: \"every 2 weeks\", \"every mon after done\"
   doit to-note ID...
@@ -45,7 +47,7 @@ Global: --json  --dry-run  --actor A   ($DOIT_DB, $DOIT_ACTOR, $DOIT_TODAY)";
 
 const BOOL_FLAGS: &[&str] = &[
     "--json", "--dry-run", "--all", "--raw", "--archived", "--pin", "--unpin", "--force", "--md",
-    "--archive", "--unarchive", "--help",
+    "--archive", "--unarchive", "--help", "--off",
 ];
 
 struct Cli {
@@ -192,6 +194,19 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
             args["ids"] = json!(rest[..n]);
             args["date"] = if when == "none" { Value::Null } else { json!(when) };
             "todo.date"
+        }
+        "wait" => {
+            let rest = cli.pos.get(1..).unwrap_or(&[]);
+            let n = rest.iter().take_while(|p| is_id(p)).count();
+            if n == 0 {
+                return Err("usage: doit wait ID... [WHEN]".into());
+            }
+            args["ids"] = json!(rest[..n]);
+            args["on"] = json!(!cli.has("--off"));
+            if n < rest.len() {
+                args["date"] = json!(rest[n..].join(" "));
+            }
+            "todo.wait"
         }
         "tag" => {
             let (mut ids, mut add, mut remove, mut toggle) = (vec![], vec![], vec![], vec![]);
@@ -347,6 +362,7 @@ fn todo_line(t: &Value) -> String {
     s.push_str(match t["state"].as_str() {
         Some("done") => "✓ ",
         Some("deleted") => "✗ ",
+        Some("waiting") => "… ",
         _ => "  ",
     });
     s.push_str(&format!("{:<10}  ", t["date"].as_str().unwrap_or("")));
@@ -397,7 +413,7 @@ fn print_human(cmd: &str, out: &Value, dry_run: bool) {
                 println!("\n{n}");
             }
         }
-        "todo.complete" | "todo.delete" | "todo.reopen" | "todo.date" | "todo.tag" => {
+        "todo.complete" | "todo.delete" | "todo.reopen" | "todo.date" | "todo.tag" | "todo.wait" => {
             print_todos(&out["todos"]);
             if let Some(next) = out["next"].as_array().filter(|a| !a.is_empty()) {
                 println!("next:");

@@ -275,6 +275,7 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
     private func setReadout(_ p: ParseResult?) {
         if let error { return lcd.set("ERR " + error, error: true) }
         var parts: [String] = []
+        if p?.waiting == true { parts.append("WAITING") }
         if let d = p?.date { parts.append(Dates.day(d)) }
         parts += p?.tags ?? []
         if let r = p?.repeat { parts.append(r.text) }

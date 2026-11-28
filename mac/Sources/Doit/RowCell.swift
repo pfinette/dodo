@@ -179,12 +179,14 @@ final class RowCell: NSView {
             x += 30
         }
 
-        // Checkbox.
+        // Checkbox. A waiting todo's is dashed, since the next move is someone else's.
         let box = NSRect(x: x, y: (bounds.height - 15) / 2, width: 15, height: 15)
         checkRect = box
-        let boxColor = done ? Theme.screenDim : Theme.segLit
+        let waiting = t.state == "waiting" && !done
+        let boxColor = done || waiting ? Theme.screenDim : Theme.segLit
         let circle = NSBezierPath(ovalIn: box.insetBy(dx: 0.75, dy: 0.75))
         circle.lineWidth = 1.5
+        if waiting { circle.setLineDash([2.5, 2], count: 2, phase: 0) }
         boxColor.setStroke()
         circle.stroke()
         if done {
@@ -196,7 +198,11 @@ final class RowCell: NSView {
         // Right side, from the edge inward: meta column, tag boxes, carried count.
         var rx = bounds.width - 16
         let meta: (NSAttributedString, Bool)?
-        if t.overdueDays > 0 && !done {
+        if waiting {
+            // Days spent waiting, red once the check-back date has passed (3.154).
+            let color = t.overdueDays > 0 ? Theme.overdueText : Theme.screenDim
+            meta = t.ageDays > 0 ? (attr("\(t.ageDays)D", Theme.mono(11, .medium), color, kern: 0.5), false) : nil
+        } else if t.overdueDays > 0 && !done {
             meta = (attr("\(t.overdueDays)D", Theme.mono(11, .medium), Theme.overdueText, kern: 0.5), true)
         } else if let time {
             meta = (attr(time, Theme.mono(11, .medium), Theme.screenDim, kern: 0.5), false)

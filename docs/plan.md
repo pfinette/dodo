@@ -141,13 +141,14 @@ todo (
   title         TEXT NOT NULL,
   notes         TEXT NOT NULL DEFAULT '',
   date          TEXT,                         -- one date, no deadline (D2)
-  state         TEXT NOT NULL,                -- open | done | deleted
+  state         TEXT NOT NULL,                -- open | waiting | done | deleted
   series_id     TEXT REFERENCES series(id),
   source        TEXT NOT NULL,                -- pascal | claude | cli | phone | things
   created_at    INTEGER NOT NULL,
   modified_at   INTEGER NOT NULL,
   completed_at  INTEGER,                      -- purged after 90 days
-  deleted_at    INTEGER                       -- purged after 30 days
+  deleted_at    INTEGER,                      -- purged after 30 days
+  waiting_at    INTEGER                       -- when it last started waiting (schema 3)
 )
 tag       (id, name UNIQUE, letter UNIQUE, pinned, sort)
 todo_tag  (todo_id, tag_id)

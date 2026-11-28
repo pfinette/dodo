@@ -38,10 +38,13 @@ pub fn show(conn: &Connection, today: Date, date: Date) -> Res<Value> {
 pub fn candidates(conn: &Connection, today: Date, date: Date) -> Res<Value> {
     let d = Sql::Text(date.to_string());
     let carried = "t.state = 'open' AND t.id IN (SELECT todo_id FROM plan_item WHERE date = (SELECT max(date) FROM plan WHERE date < ?1))";
-    let groups: [(&str, &str, &str); 5] = [
+    let groups: [(&str, &str, &str); 6] = [
         ("carried", carried, "(SELECT rank FROM plan_item p WHERE p.todo_id = t.id AND p.date = (SELECT max(date) FROM plan WHERE date < ?1))"),
         ("dated", "t.state = 'open' AND t.date = ?1", "t.created_at"),
         ("overdue", "t.state = 'open' AND t.date < ?1", "t.date, t.created_at"),
+
+        // Due waiting todos, for the review (3.88). They can't be picked until nudged.
+        ("waiting", "t.state = 'waiting' AND t.date <= ?1", "t.date, t.created_at"),
         (
             "inbox",
             "t.state = 'open' AND t.date IS NULL AND NOT EXISTS (SELECT 1 FROM todo_tag tt WHERE tt.todo_id = t.id)",

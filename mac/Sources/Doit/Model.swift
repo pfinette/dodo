@@ -82,6 +82,7 @@ struct Counts: Codable {
     let overdue: Int
     let scheduled: Int
     let anytime: Int
+    let waiting: Int
     let untagged: Int
     let notes: Int
     let planDone: Int
@@ -107,6 +108,7 @@ struct ParseResult: Codable {
     let tags: [String]
     let `repeat`: ParsedRepeat?
     let url: String?
+    let waiting: Bool
     let spans: [Span]
 }
 

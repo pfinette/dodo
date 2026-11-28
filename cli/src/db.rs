@@ -6,7 +6,7 @@ use std::fmt;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const SCHEMA_VERSION: i64 = 2;
+const SCHEMA_VERSION: i64 = 3;
 const SNAPSHOTS_KEPT: usize = 14;
 const TRASH_DAYS: i64 = 30;
 const LOGBOOK_DAYS: i64 = 90;
@@ -81,7 +81,8 @@ fn migrate(conn: &Connection) -> Res<()> {
            created_at   INTEGER NOT NULL,
            modified_at  INTEGER NOT NULL,
            completed_at INTEGER,
-           deleted_at   INTEGER
+           deleted_at   INTEGER,
+           waiting_at   INTEGER
          );
          CREATE INDEX IF NOT EXISTS todo_state_date ON todo(state, date);
          CREATE INDEX IF NOT EXISTS todo_state_completed ON todo(state, completed_at);
@@ -148,6 +149,22 @@ fn migrate(conn: &Connection) -> Res<()> {
     if version < 2 {
         anchor_series(conn)?;
     }
+    if version < 3 {
+        add_waiting_at(conn)?;
+    }
+    Ok(())
+}
+
+/// Version 3 adds `todo.waiting_at`. The column check keeps a second process that opened the
+/// database at the same time from adding it twice.
+fn add_waiting_at(conn: &Connection) -> Res<()> {
+    let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)?;
+    let has: bool = tx.query_row("SELECT EXISTS (SELECT 1 FROM pragma_table_info('todo') WHERE name = 'waiting_at')", [], |r| r.get(0))?;
+    if !has {
+        tx.execute("ALTER TABLE todo ADD COLUMN waiting_at INTEGER", [])?;
+    }
+    tx.execute("UPDATE meta SET value = '3' WHERE key = 'schema_version'", [])?;
+    tx.commit()?;
     Ok(())
 }
 
@@ -170,7 +187,7 @@ fn anchor_series(conn: &Connection) -> Res<()> {
             tx.execute("UPDATE series SET rule = ?1 WHERE id = ?2", [&pinned, &id])?;
         }
     }
-    tx.execute("UPDATE meta SET value = ?1 WHERE key = 'schema_version'", [SCHEMA_VERSION.to_string()])?;
+    tx.execute("UPDATE meta SET value = '2' WHERE key = 'schema_version'", [])?;
     tx.commit()?;
     Ok(())
 }

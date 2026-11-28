@@ -56,7 +56,7 @@ const TODO_SELECT: &str = "SELECT t.id, t.title, t.notes, t.date, t.state, t.sou
        (SELECT group_concat(name, char(31)) FROM
           (SELECT g.name FROM todo_tag tt JOIN tag g ON g.id = tt.tag_id WHERE tt.todo_id = t.id ORDER BY g.sort, g.name)),
        (SELECT count(*) FROM plan_item p WHERE p.todo_id = t.id),
-       date(t.created_at / 1000, 'unixepoch', 'localtime')
+       date(coalesce(CASE WHEN t.state = 'waiting' THEN t.waiting_at END, t.created_at) / 1000, 'unixepoch', 'localtime')
      FROM todo t LEFT JOIN series s ON s.id = t.series_id";
 
 /// Todos matching a WHERE clause (written against alias `t`), in the given order.
@@ -99,13 +99,21 @@ pub fn todos(conn: &Connection, today: Date, where_sql: &str, order: &str, args:
             tags: tags.map(|s| s.split(SEP).map(String::from).collect()).unwrap_or_default(),
             series,
             date,
-            // Calendar days to `today`, so a pinned DOIT_TODAY moves ages too.
+            // Calendar days to `today`, so a pinned DOIT_TODAY moves ages too. A waiting todo counts
+            // from when it started waiting (3.154).
             age_days: Date::parse_iso(&r.get::<_, String>(16)?).map_or(0, |d| crate::dates::days_between(d, today).max(0)),
             overdue_days,
             carried: (plans - 1).max(0),
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
+}
+
+impl Todo {
+    /// Open or waiting: not yet done or deleted.
+    pub fn is_active(&self) -> bool {
+        matches!(self.state.as_str(), "open" | "waiting")
+    }
 }
 
 pub fn todo(conn: &Connection, today: Date, id: &str) -> Res<Todo> {
@@ -287,6 +295,13 @@ pub fn update_todo(tx: &mut Tx, id: &str, mut set: Map<String, Value>) -> Res<()
     tx.update("todo", &key(id), set)
 }
 
+/// Marks an open todo waiting until `date`, default a week out (3.152).
+pub fn wait(tx: &mut Tx, id: &str, date: Option<Date>) -> Res<()> {
+    let date = date.unwrap_or(tx.today.add_days(7));
+    let now = tx.now;
+    update_todo(tx, id, row(vec![("state", json!("waiting")), ("waiting_at", json!(now)), ("date", json!(date.to_string()))]))
+}
+
 /// Creates the next open instance of a series after `due`, if the series is still active.
 pub fn spawn_next(tx: &mut Tx, series_id: &str, due: Option<Date>) -> Res<Option<String>> {
     let s: Option<(String, String, String, String, i64)> = tx
@@ -298,7 +313,7 @@ pub fn spawn_next(tx: &mut Tx, series_id: &str, due: Option<Date>) -> Res<Option
         .optional()?;
     let Some((rule, mode, title, notes, active)) = s else { return Ok(None) };
     let open: bool = tx.query_row(
-        "SELECT EXISTS (SELECT 1 FROM todo WHERE series_id = ?1 AND state = 'open')",
+        "SELECT EXISTS (SELECT 1 FROM todo WHERE series_id = ?1 AND state IN ('open', 'waiting'))",
         [series_id],
         |r| r.get(0),
     )?;

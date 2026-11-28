@@ -117,6 +117,7 @@ final class PaletteModel: ObservableObject {
 
     private static func meta(_ t: Todo) -> String {
         if t.isDone { return "LOGBOOK" }
+        if t.state == "waiting" { return "WAITING " + (t.date.map { Dates.day($0).uppercased() } ?? "") }
         return t.date.map { Dates.day($0).uppercased() } ?? (t.tags.isEmpty ? "INBOX" : t.tags.joined(separator: " ").uppercased())
     }
 
@@ -124,6 +125,7 @@ final class PaletteModel: ObservableObject {
 
     private static func view(for t: Todo) -> ViewKind {
         if t.isDone { return .logbook }
+        if t.state == "waiting" { return .waiting }
         if let d = t.date { return d <= Dates.today ? .today : .scheduled }
         if t.tags.isEmpty { return .inbox }
         return .anytime
@@ -167,6 +169,8 @@ final class PaletteModel: ObservableObject {
             add("Reschedule: Tomorrow", "▦", sel) { s.setDate("tomorrow") }
             add("Reschedule: Next Week", "▦", sel) { s.setDate("next week") }
             add("Reschedule: Next Month", "▦", sel) { s.setDate("next month") }
+            let waiting = s.selectedTodos.allSatisfy { $0.state == "waiting" }
+            add(waiting ? "Open Again" : "Mark Waiting", "◌", "⌘⇧K · \(sel)") { s.toggleWaiting() }
             add("Move to Notes", "✎", sel) { s.toNote() }
             add("Delete", "✕", "⌫ · \(sel)") { s.delete() }
         }

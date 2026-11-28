@@ -39,6 +39,8 @@
 | D33 | 2026-11-26 | One layout: the flat window, all screen, graphite in dark mode. The Classic faceplate is gone (Q26) | Pascal uses only the compact layout |
 | D34 | 2026-11-26 | The daily upkeep drops change-log batches older than 90 days. They can no longer be undone | Old row images kept purged todos alive and grew the file without end. Nobody undoes a three-month-old batch |
 | D35 | 2026-11-26 | The app, the Swift target and the bundle are Doit (`local.doit`). The CLI is `doit`, data lives in `~/.config/doit/doit.db`, and env vars start `DOIT_`. The Keychain item and Storage Box folder keep the name `al1-capture`. Supersedes D29's names | Pascal wanted one plain name. `do` is reserved in zsh, bash and Swift, so Doit it is. `al1-capture` lives off this Mac, on the phone and the Storage Box |
+| D36 | 2026-11-27 | Waiting is a todo state (open / waiting / done / deleted), not a tag. Its one date is the check-back date, and it always has one. Waiting todos get their own view and a WAITING section in Today once due, and stay out of Inbox, Scheduled, Anytime, Untagged and the plan | Things had a Waiting tag with 0 uses. A tag files a todo but neither moves it out of the way nor brings it back |
+| D37 | 2026-11-27 | Marking a todo waiting flips the same todo. There is no done copy. The default check-back is one week, and who it waits on stays in the title | Pascal doesn't use the Logbook as a record of work. One week fits email. He always knows who he waits on |
 
 ## Open
 
@@ -50,6 +52,7 @@ Calls made during the build. Each is implemented as stated, and confirming it mo
 | Q23 | How does an AI propose a plan (3.810)? | Claude writes the plan with `plan.set`. The planning session opens pre-filled with it, and Pascal's commit replaces it. There is no "proposed" state |
 | Q24 | Should D23's spikes be throwaway code? | No. Each spike became the production component, and all three risks are retired (plan §1.5) |
 | Q25 | What does closing quick entry by clicking away do? | Saves non-empty text, as Things does. Esc discards |
+| Q28 | Which keys, syntax and view slot does waiting get? | ⌘⇧K toggles in lists and the palette, W toggles and K resolves in planning, `~` marks captures, and the Waiting view sits after Anytime at ⌘5, which moves Untagged … Trash down one key. The card has no waiting shortcut. Waiting rows draw a dashed checkbox |
 | Q27 | Does closing the window quit Doit? | No. The app keeps running for the ⌃Space hotkey and the phone pull. A Dock click reopens the window, and ⌘Q quits |
 
 Proposals and their reasoning are in `docs/plan.md`.

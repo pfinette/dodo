@@ -47,7 +47,8 @@ final class PlanModel: ObservableObject {
 
     var rows: [Todo] { found ?? groups.flatMap(\.todos) }
     var pickedIDs: Set<String> { Set(picked.map(\.id)) }
-    var overdue: [Todo] { groups.first { $0.key == "overdue" }?.todos ?? [] }
+    /// Overdue todos and due waiting ones, each of which needs a decision (3.88).
+    var overdue: [Todo] { groups.filter { $0.key == "overdue" || $0.key == "waiting" }.flatMap(\.todos) }
     var undecided: [Todo] { overdue.filter { decided[$0.id] == nil && !pickedIDs.contains($0.id) } }
     var ready: Bool { loaded && undecided.isEmpty }
     func canDecide(_ t: Todo) -> Bool { overdue.contains { $0.id == t.id } }
@@ -112,6 +113,7 @@ final class PlanModel: ObservableObject {
     }
 
     func togglePick(_ t: Todo) {
+        guard t.state != "waiting" else { return }
         if let i = picked.firstIndex(where: { $0.id == t.id }) { picked.remove(at: i) } else { picked.append(t) }
     }
 
@@ -154,7 +156,21 @@ final class PlanModel: ObservableObject {
         case "t": setDate(t, "today")
         case "n": run("todo.to_note", ["id": t.id]) { self.forget(t) }
         case "x": run("todo.delete", ["ids": [t.id]]) { self.forget(t) }
+        case "k" where t.state == "waiting": run("todo.complete", ["ids": [t.id]]) { self.forget(t) }
         default: break
+        }
+    }
+
+    /// W marks an open candidate waiting, which takes it out of planning. On a waiting todo it nudges:
+    /// the todo opens again and can be picked.
+    func toggleWaiting(_ t: Todo) {
+        guard t.state == "waiting" else { return run("todo.wait", ["ids": [t.id]]) { self.forget(t) } }
+        Task {
+            do {
+                guard let open = try await bus.write("todo.wait", ["ids": [t.id], "on": false], as: Moved.self).todos.first else { return }
+                groups = groups.map { g in CandidateGroup(key: g.key, todos: g.todos.map { $0.id == t.id ? open : $0 }) }
+                decided[t.id] = "NUDGE"
+            } catch { flash(error.localizedDescription) }
         }
     }
 
@@ -366,7 +382,8 @@ final class PlanSession: NSObject, NSWindowDelegate {
         default:
             guard m.pane == .candidates else { break }
             switch ch {
-            case "t", "n": if let t = m.cursorTodo { m.decide(t, ch) }
+            case "t", "n", "k": if let t = m.cursorTodo { m.decide(t, ch) }
+            case "w": if let t = m.cursorTodo { m.toggleWaiting(t) }
             case "r": if let t = m.cursorTodo, m.canDecide(t) { m.menu = 0 }
             case "/": m.pane = .search
             default: break
@@ -520,7 +537,7 @@ struct CandidatesScreen: View {
     @FocusState private var typing: Bool
 
     private static let names = [
-        "dated": "Dated on the day", "overdue": "Overdue, decide each", "inbox": "Inbox", "rest": "Everything else", "search": "Search",
+        "dated": "Dated on the day", "overdue": "Overdue, decide each", "waiting": "Waiting, decide each", "inbox": "Inbox", "rest": "Everything else", "search": "Search",
     ]
 
     private func name(_ key: String) -> String {
@@ -541,8 +558,9 @@ struct CandidatesScreen: View {
                                     ForEach(found) { row($0) }
                                 } else {
                                     ForEach(m.groups, id: \.key) { g in
-                                        Rule(text: name(g.key), alarm: g.key == "overdue",
-                                             count: g.key == "overdue" ? m.undecided.count : g.todos.count)
+                                        let review = g.key == "overdue" || g.key == "waiting"
+                                        Rule(text: name(g.key), alarm: review,
+                                             count: review ? g.todos.filter { m.undecided.map(\.id).contains($0.id) }.count : g.todos.count)
                                         ForEach(g.todos) { row($0) }
                                     }
                                     if m.groups.isEmpty { Text("Nothing to pick from").font(.system(size: 13)).foregroundStyle(Color(Theme.screenDim)).padding(16) }
@@ -641,7 +659,7 @@ private struct CandidateRow: View {
 
     private var chips: some View {
         HStack(spacing: 4) {
-            ForEach(["T today", "R resched", "N note", "⌫ delete"], id: \.self) { s in
+            ForEach(t.state == "waiting" ? ["K got it", "W nudge", "R wait more"] : ["T today", "R resched", "N note", "⌫ delete"], id: \.self) { s in
                 let parts = s.split(separator: " ", maxSplits: 1)
                 Text("\(Text(parts[0]).foregroundColor(Color(Theme.screenText))) \(String(parts[1]))")
                     .font(.mono(10, .medium)).tracking(0.8).textCase(.uppercase)

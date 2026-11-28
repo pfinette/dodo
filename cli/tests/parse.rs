@@ -220,3 +220,16 @@ fn url_trailing_paren() {
     let p = parse("(see https://a.com/x)", today());
     assert_eq!(p.url.as_deref(), Some("https://a.com/x"));
 }
+
+#[test]
+fn tilde_marks_waiting() {
+    let p = parse("Becky redline ~", today());
+    assert_eq!((p.title.as_str(), p.waiting, p.date), ("Becky redline", true, None));
+    let p = parse("Becky redline ~fri", today());
+    assert_eq!((p.title.as_str(), p.waiting, p.date), ("Becky redline", true, Some(d("2026-11-27"))));
+    let p = parse("Becky ~ redline in 2w", today());
+    assert_eq!((p.title.as_str(), p.waiting, p.date), ("Becky redline", true, Some(d("2026-12-08"))));
+    let p = parse("takes ~5 min", today());
+    assert_eq!((p.title.as_str(), p.waiting), ("takes ~5 min", false));
+    assert!(!parse("check ~daily", today()).waiting);
+}

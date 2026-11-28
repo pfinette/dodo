@@ -33,6 +33,10 @@ impl T {
         self.ok("todo.add", json!({ "text": text }))["id"].as_str().unwrap().to_string()
     }
 
+    fn add_state(&mut self, text: &str) -> String {
+        self.ok("todo.add", json!({ "text": text }))["state"].as_str().unwrap().to_string()
+    }
+
     fn titles(&mut self, view: &str) -> Vec<String> {
         self.ok("view", json!({ "name": view }))["todos"]
             .as_array()
@@ -181,6 +185,7 @@ fn plans_rank_and_candidates_follow_3_83() {
             ("carried".to_string(), vec![a.clone(), c.clone()]),
             ("dated".to_string(), vec![b.clone()]),
             ("overdue".to_string(), vec![]),
+            ("waiting".to_string(), vec![]),
             ("inbox".to_string(), vec![d.clone()]),
             ("rest".to_string(), vec![later.clone(), filed.clone()]),
         ]
@@ -499,4 +504,33 @@ fn merging_a_tag_moves_its_todos_and_notes() {
     assert_eq!(t.ok("note.list", json!({}))[0]["tags"], json!(["call"]));
     assert!(t.err("tag.merge", json!({ "name": "email", "into": "call" })).contains("no tag email"));
     assert!(t.err("tag.merge", json!({ "name": "call", "into": "call" })).contains("itself"));
+}
+
+#[test]
+fn waiting_todos_leave_lists_and_come_back_when_due() {
+    let mut t = T::new();
+    let sent = t.add("Proposal to Becky #work");
+    let w = t.ok("todo.wait", json!({ "ids": [sent] }))["todos"][0].clone();
+    assert_eq!((w["state"].as_str(), w["date"].as_str(), w["age_days"].as_i64()), (Some("waiting"), Some("2026-12-01"), Some(0)));
+    let q = t.ok("todo.add", json!({ "text": "Quote from roofer ~ #work", "date": "2026-11-20" }));
+    assert_eq!((q["state"].as_str(), q["date"].as_str()), (Some("waiting"), Some("2026-11-20")));
+    assert_eq!(t.add_state("Ask Dad ~"), "waiting");
+
+    assert!(t.titles("anytime").is_empty());
+    assert!(t.titles("scheduled").is_empty());
+    assert!(t.titles("untagged").is_empty());
+    assert_eq!(t.titles("today"), ["Quote from roofer"]);
+    assert_eq!(t.titles("waiting"), ["Quote from roofer", "Proposal to Becky", "Ask Dad"]);
+    assert_eq!(t.titles("tag:work"), ["Quote from roofer", "Proposal to Becky"]);
+    assert_eq!(t.ok("counts", json!({}))["waiting"], 3);
+    let cands = t.ok("plan.candidates", json!({}));
+    let picked: Vec<_> = cands["groups"].as_array().unwrap().iter().filter(|g| !g["todos"].as_array().unwrap().is_empty()).collect();
+    assert_eq!(picked.len(), 1);
+    assert_eq!((picked[0]["key"].as_str(), picked[0]["todos"][0]["title"].as_str()), (Some("waiting"), Some("Quote from roofer")));
+
+    // Nudge keeps the date, so the todo sits in Today as an open todo.
+    let qid = q["id"].as_str().unwrap();
+    let n = t.ok("todo.wait", json!({ "ids": [qid], "on": false }))["todos"][0].clone();
+    assert_eq!((n["state"].as_str(), n["date"].as_str()), (Some("open"), Some("2026-11-20")));
+    assert_eq!(t.ok("todo.complete", json!({ "ids": [sent] }))["todos"][0]["state"], "done");
 }

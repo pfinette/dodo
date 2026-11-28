@@ -4,7 +4,8 @@
 //! date only at the end of the text (before tags) or right after on/by/due. Full weekday names follow
 //! the same rule. Today, tomorrow, tmr, ISO dates, "next week/month/<day>" and "in N unit" count anywhere. Bare
 //! daily/weekly/monthly/yearly count as a repeat only at the end; phrases starting with "every" count
-//! anywhere. The last date phrase wins and earlier ones stay in the title.
+//! anywhere. The last date phrase wins and earlier ones stay in the title. A lone `~`, or a `~` glued
+//! to a date ("~fri"), marks the todo waiting.
 
 use crate::dates::Date;
 use crate::repeat::Mode;
@@ -14,7 +15,7 @@ pub struct Span {
     /// UTF-16 code units, so Swift `NSString` ranges line up.
     pub start: usize,
     pub end: usize,
-    /// "date", "tag", "repeat" or "url".
+    /// "date", "tag", "repeat", "url" or "wait".
     pub kind: &'static str,
 }
 
@@ -31,6 +32,7 @@ pub struct Parsed {
     pub tags: Vec<String>,
     pub repeat: Option<Repeat>,
     pub url: Option<String>,
+    pub waiting: bool,
     pub spans: Vec<Span>,
 }
 
@@ -245,6 +247,7 @@ pub fn parse_repeat(phrase: &str) -> Option<Repeat> {
     Some(Repeat { rule: rule_of(&w)?, mode })
 }
 
+#[derive(Clone)]
 struct Word {
     start: usize,
     /// End without trailing punctuation.
@@ -328,9 +331,14 @@ pub fn parse(text: &str, today: Date) -> Parsed {
     let mut groups: Vec<(usize, usize, &'static str)> = vec![];
     let mut url = None;
     let mut tags: Vec<String> = vec![];
+    let mut waiting = false;
 
     for (i, w) in ws.iter().enumerate() {
-        if w.low.starts_with("http://") || w.low.starts_with("https://") {
+        if w.low == "~" {
+            claimed[i] = Some("wait");
+            groups.push((i, i, "wait"));
+            waiting = true;
+        } else if w.low.starts_with("http://") || w.low.starts_with("https://") {
             claimed[i] = Some("url");
             if url.is_none() {
                 url = Some(text[w.start..w.core_end].to_string());
@@ -351,10 +359,19 @@ pub fn parse(text: &str, today: Date) -> Parsed {
     if let Some((i, j, _)) = &repeat {
         claimed[*i..*j].fill(Some("repeat"));
     }
-    let date = find_date(&ws, &claimed, today);
+    // Date matching reads through a glued `~`, which then marks the todo waiting.
+    let dws: Vec<Word> = ws
+        .iter()
+        .map(|w| match w.low.strip_prefix('~') {
+            Some(r) if r.starts_with(char::is_alphanumeric) => Word { low: r.into(), ..*w },
+            _ => w.clone(),
+        })
+        .collect();
+    let date = find_date(&dws, &claimed, today);
     if let Some((s, e, _)) = &date {
         claimed[*s..=*e].fill(Some("date"));
         groups.push((*s, *e, "date"));
+        waiting |= (*s..=*e).any(|k| ws[k].low != dws[k].low);
     }
     if repeat.is_none() {
         repeat = find_repeat(&ws, &claimed, true);
@@ -378,5 +395,5 @@ pub fn parse(text: &str, today: Date) -> Parsed {
         .collect::<Vec<_>>()
         .join(" ");
 
-    Parsed { title, date: date.map(|d| d.2), tags, repeat: repeat.map(|r| r.2), url, spans }
+    Parsed { title, date: date.map(|d| d.2), tags, repeat: repeat.map(|r| r.2), url, waiting, spans }
 }
