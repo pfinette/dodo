@@ -54,7 +54,6 @@ enum Row: Hashable {
     case head(title: String, sub: String?, done: Int, total: Int)
     case header(title: String, right: String?)
     case todo(Todo, slot: Int?, next: Bool, done: Bool, indent: Bool, time: String?)
-    case empty(slot: Int)
     case note(Note)
     case noteHead(count: Int, archived: Bool)
     case noteDetail(Note)
@@ -368,7 +367,6 @@ final class Store: ObservableObject {
             out.append(.header(title: "Plan", right: items.isEmpty ? "no plan set" : nil))
             let nextID = items.first { !isDone($0.todo) }?.todo.id
             for item in items { add(item.todo, slot: item.rank, next: item.todo.id == nextID) }
-            if items.count < 6 { for n in (items.count + 1)...6 { out.append(.empty(slot: n)) } }
             let open = list.filter { $0.state != "waiting" }, waiting = list.filter { $0.state == "waiting" }
             if !open.isEmpty {
                 out.append(.header(title: "Also today", right: "\(open.count)"))

@@ -57,7 +57,6 @@ final class RowCell: NSView {
         case .head(let title, let sub, let done, let total): drawHead(title, sub, done, total)
         case .header(let title, let right): drawHeader(title, right)
         case .todo(let t, let slot, let next, let done, let indent, let time): drawTodo(t, slot, next, done, indent, time)
-        case .empty(let n): drawEmpty(n)
         case .note(let n): drawNote(n)
         case .message(let a, let b): drawMessage(a, b)
         case .noteHead(let n, let archived): drawNoteHead(n, archived)
@@ -88,10 +87,9 @@ final class RowCell: NSView {
 
     private func width(_ a: NSAttributedString) -> CGFloat { ceil(a.size().width) }
 
-    private func stroke(_ rect: NSRect, radius: CGFloat, color: NSColor, line: CGFloat = 1, dash: Bool = false) {
+    private func stroke(_ rect: NSRect, radius: CGFloat, color: NSColor, line: CGFloat = 1) {
         let path = NSBezierPath(roundedRect: rect.insetBy(dx: line / 2, dy: line / 2), xRadius: radius, yRadius: radius)
         path.lineWidth = line
-        if dash { path.setLineDash([2, 2], count: 2, phase: 0) }
         color.setStroke()
         path.stroke()
     }
@@ -148,13 +146,10 @@ final class RowCell: NSView {
         case .plain:
             stroke(r, radius: 3, color: Theme.chipEdge)
             num(Theme.screenDim)
-        case .empty:
-            stroke(r, radius: 3, color: Theme.chipEdge, dash: true)
-            num(Theme.screenFaint)
         }
     }
 
-    private enum SlotState { case done, next, plain, empty }
+    private enum SlotState { case done, next, plain }
 
     private func drawTagBoxes(endingAt rx: CGFloat, _ names: [String]) -> CGFloat {
         var x = rx
@@ -251,11 +246,6 @@ final class RowCell: NSView {
         Theme.rowLine.setFill()
         NSRect(x: 0, y: bounds.height - 1, width: bounds.width, height: 1).fill()
         setAccessibilityLabel(t.title)
-    }
-
-    private func drawEmpty(_ n: Int) {
-        drawSlot(n, state: .empty, x: 16)
-        put(attr("Open slot", Theme.sans(13), Theme.screenFaint), x: 16 + 30 + 25)
     }
 
     private func drawNoteHead(_ count: Int, _ archived: Bool) {
