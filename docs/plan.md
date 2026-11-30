@@ -220,7 +220,7 @@ hardware-ui, drawn flat. The window is all screen, with no faceplate, bezels, LC
 | Light mode | Paper: a near-white screen, with the views panel one step darker | A dark screen in a light window is a 13.7:1 jump the eye crosses all day. Paper cuts it to 1.33:1 |
 | Dark mode | Graphite, close to Things | Calm for an app read all day |
 | Accent | LED green | The signal is the plan getting done. Green means "complete" in the skill |
-| Signal | The Ivy Lee plan | Plan readout, the next step's outline, done steps and the PLAN key. Nothing else is green |
+| Signal | The Ivy Lee plan | Plan readout, the next step, done steps and the PLAN key. Nothing else is green |
 
 #### Tokens
 
@@ -238,6 +238,7 @@ hardware-ui, drawn flat. The window is all screen, with no faceplate, bezels, LC
 | Card, card edge | `#FFFFFF`, `#E0DED8` | `#2C2E32`, `#3D4045` | |
 | Accent fill | `#5CC566` | `#5FD068` | |
 | Accent text | `#2A7434` | `#5FD068` | 5.4 / 7.7 on the screen |
+| Done tint (accent at 20% on the screen) | `#D9EED8` | `#314836` | Accent text on it: 4.7 / 5.1 |
 | Overdue text | `#B5342B` | `#FF6B5B` | 5.7 / 5.4 on the screen |
 | Overdue lamp | `#D9473A`, flat | `#FF6B5B`, glowing | |
 
@@ -262,7 +263,7 @@ The mockup draws the earlier faceplate layout. What each screen holds still appl
 
 | Screen | What it shows |
 |---|---|
-| Today | Plan on top, numbered 1–6, done steps lit, the next step marked. "Also today" below, with overdue ages in coral |
+| Today | Plan on top, numbered 1–6. The next step's number is lit in full green, and done steps sit back in a faint green tint (D39). "Also today" below, with overdue ages in coral |
 | Quick entry | A floating panel with one field. Recognized tokens are underlined, and an LCD shows the parse: `FRI 28 NOV · CALL` |
 | Planning | CANDIDATES on the left, grouped in the 3.83 order. The PLAN for the day on the right, six slots and a warning on a seventh. Overdue todos each need a key: T today, R reschedule, N to Notes, ⌫ delete. COMMIT stays dark until none are left |
 | Detail | The row opens in place, Things-style. Notes render markdown with live links. A meta strip shows date, repeat, tags, age and actor |

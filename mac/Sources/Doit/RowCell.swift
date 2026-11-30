@@ -137,12 +137,13 @@ final class RowCell: NSView {
         }
         switch state {
         case .done:
+            Theme.doneTint.setFill()
+            NSBezierPath(roundedRect: r, xRadius: 3, yRadius: 3).fill()
+            num(Theme.accentText)
+        case .next:
             Theme.accentFill.setFill()
             NSBezierPath(roundedRect: r, xRadius: 3, yRadius: 3).fill()
             num(Theme.onAccent)
-        case .next:
-            stroke(r, radius: 3, color: Theme.accentText, line: 1.5)
-            num(Theme.accentText)
         case .plain:
             stroke(r, radius: 3, color: Theme.chipEdge)
             num(Theme.screenDim)

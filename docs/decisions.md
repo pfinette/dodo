@@ -42,6 +42,7 @@
 | D36 | 2026-11-27 | Waiting is a todo state (open / waiting / done / deleted), not a tag. Its one date is the check-back date, and it always has one. Waiting todos get their own view and a WAITING section in Today once due, and stay out of Inbox, Scheduled, Anytime, Untagged and the plan | Things had a Waiting tag with 0 uses. A tag files a todo but neither moves it out of the way nor brings it back |
 | D37 | 2026-11-27 | Marking a todo waiting flips the same todo. There is no done copy. The default check-back is one week, and who it waits on stays in the title | Pascal doesn't use the Logbook as a record of work. One week fits email. He always knows who he waits on |
 | D38 | 2026-11-28 | Phone capture goes through a Reminders list named `Doit` over iCloud. The app reads it with EventKit and hands it to `doit raw capture.import`. The Storage Box, WebDAV and the `al1-capture` Keychain item are gone. Supersedes D18 | Captures queue on the phone when it's offline, and the phone holds no password. iCloud Reminders syncs in seconds and needs no iCloud Drive, so D16 stands |
+| D39 | 2026-11-30 | In the plan, the next step's number is a full green fill. Done steps' numbers are accent text on accent at 20% over the screen (`doneTint`). Unplanned slots stay outlined. Supersedes the lit done steps and outlined next step of D25 | Full green on done steps pulled the eye to finished work. The next step is the one to do, and the title meter already counts what's done |
 
 ## Open
 

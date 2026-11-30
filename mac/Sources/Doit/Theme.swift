@@ -15,6 +15,9 @@ enum Theme {
     static let unlit = dyn(0xE6E5E0, 0x3B3D42)
     static let accentFill = dyn(0x5CC566, 0x5FD068)
     static let accentText = dyn(0x2A7434, 0x5FD068)
+
+    /// Accent at 20% over the screen. Done plan slots sit back so the next step leads.
+    static let doneTint = dyn(0xD9EED8, 0x314836)
     static let overdueText = dyn(0xB5342B, 0xFF6B5B)
     static let overdueLamp = dyn(0xD9473A, 0xFF6B5B)
     static let segLit = dyn(0x77756F, 0x9A9DA3)
