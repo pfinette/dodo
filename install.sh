@@ -5,6 +5,7 @@
 #   doit      -> ~/.local/bin/doit
 #   Doit.app  -> /Applications/Werkzeuge/Doit.app
 # Pass --build-only to stop after assembling target/Doit.app.
+# Pass --zip to also write target/Doit-<version>-arm64.zip for a GitHub release, then stop.
 
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -20,6 +21,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$(swift build -c release --package-path mac --show-bin-path)/Doit" "$APP/Contents/MacOS/Doit"
 cp target/release/doit "$APP/Contents/Resources/doit"
+cp LICENSE THIRD_PARTY_LICENSES "$APP/Contents/Resources/"
 
 # Icon: 1024 px PNG -> .icns. scripts/icon.py draws the PNG.
 ICONSET="target/Doit.iconset"
@@ -59,6 +61,13 @@ codesign --force --deep --sign - "$APP"
 echo "==> Assembled $APP"
 
 [[ "${1:-}" == "--build-only" ]] && exit 0
+if [[ "${1:-}" == "--zip" ]]; then
+  ZIP="target/Doit-${VERSION}-arm64.zip"
+  rm -f "$ZIP"
+  ditto -c -k --norsrc --noextattr --keepParent "$APP" "$ZIP"
+  echo "==> Wrote $ZIP"
+  exit 0
+fi
 
 # A running copy would keep the old app talking to the new core, and would hold the database open.
 if pgrep -xq Doit; then

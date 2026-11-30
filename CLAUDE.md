@@ -18,7 +18,8 @@ V1 build in progress. The core (`cli/`) and the app (`mac/`) both run, and `inst
 | `cli/` | Rust crate `doit`: library, CLI and `doit serve`. All logic lives here |
 | `mac/` | Swift package for Doit.app. Draws only, talks to `doit serve` |
 | `mac/run-dev.sh` | Seeds `scratch/dev.db` with invented data and runs the app on it |
-| `install.sh` | Builds both and installs `~/.local/bin/doit` and `/Applications/Werkzeuge/Doit.app` |
+| `install.sh` | Builds both and installs `~/.local/bin/doit` and `/Applications/Werkzeuge/Doit.app`. `--zip` writes the release zip |
+| `assets/` | README screenshots, taken from `mac/run-dev.sh` data |
 | `docs/mockups/` | HTML mockups of the main screens |
 | `scripts/things/` | JXA scripts that read Things. `export.js` feeds `doit import things` |
 

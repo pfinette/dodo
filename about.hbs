@@ -1,0 +1,32 @@
+THIRD-PARTY LICENSES
+====================
+
+Doit release binaries include the third-party software listed below.
+Doit's own source code is under the MIT License (see LICENSE).
+
+The database engine is SQLite, compiled in through the libsqlite3-sys
+crate. SQLite is in the public domain: https://sqlite.org/copyright.html
+
+
+OVERVIEW
+--------
+{{#each overview}}
+{{{name}}} ({{count}})
+{{/each}}
+
+
+LICENSES
+--------
+{{#each licenses}}
+
+================================================================================
+{{{name}}}
+
+Used by:
+{{#each used_by}}
+  - {{crate.name}} {{crate.version}}
+{{/each}}
+--------------------------------------------------------------------------------
+
+{{{text}}}
+{{/each}}
