@@ -109,7 +109,7 @@ Needs Rust (`rustup`) and the Xcode command-line tools (`xcode-select --install`
 ```sh
 git clone https://github.com/pfinette/doit.git
 cd doit
-./install.sh --build-only   # builds target/Doit.app
+./install.sh --build-only   # builds target/bundle.noindex/Doit.app
 ./install.sh                # also installs ~/.local/bin/doit and /Applications/Werkzeuge/Doit.app
 ```
 

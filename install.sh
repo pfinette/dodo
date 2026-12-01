@@ -4,7 +4,7 @@
 # so the two always speak the same protocol.
 #   doit      -> ~/.local/bin/doit
 #   Doit.app  -> /Applications/Werkzeuge/Doit.app
-# Pass --build-only to stop after assembling target/Doit.app.
+# Pass --build-only to stop after assembling target/bundle.noindex/Doit.app.
 # Pass --zip to also write target/Doit-<version>-arm64.zip for a GitHub release, then stop.
 
 set -euo pipefail
@@ -16,7 +16,8 @@ cargo build --release
 echo "==> Building the app"
 swift build -c release --package-path mac
 
-APP="target/Doit.app"
+# Assembled in a .noindex folder, so Spotlight and Alfred don't list a second copy.
+APP="target/bundle.noindex/Doit.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$(swift build -c release --package-path mac --show-bin-path)/Doit" "$APP/Contents/MacOS/Doit"
