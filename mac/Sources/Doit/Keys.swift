@@ -76,8 +76,9 @@ struct Cap: View {
 
 struct KeysSheet: View {
     @ObservedObject var store: Store
+    @Environment(\.dismiss) private var dismiss
 
-    /// The sheet is all screen, like the window.
+    /// The panel is all screen, like the main window.
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Keyboard").font(.system(size: 22, weight: .bold)).foregroundStyle(Color(Theme.screenText))
@@ -85,7 +86,7 @@ struct KeysSheet: View {
             columns
             HStack {
                 Spacer()
-                TextKey(title: "Close", help: "Esc") { store.showKeys = false }.keyboardShortcut(.cancelAction)
+                TextKey(title: "Close", help: "Esc") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             .padding(.horizontal, 14)
         }

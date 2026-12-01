@@ -160,7 +160,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 - 3.121 Instant search across todos, notes, tags and the Logbook.
 - 3.122 Command palette for every action.
 - 3.123 Multi-select with bulk actions (tag, reschedule, complete, delete).
-- 3.124 ⌘/ opens a sheet that lists every keyboard shortcut, including each tag's letter. The Help menu and the palette open it too, and Esc closes it.
+- 3.124 ⌘/ opens a window that lists every keyboard shortcut, including each tag's letter. The Help menu and the palette open it too, and Esc closes it.
 - 3.125 ⌘Z undoes the last batch and names what it undid in the status line.
 
 ### 3.13 Data
@@ -180,7 +180,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 - 3.141 The window opens at 760×560 and the whole of it is the screen, with no boxes or LCDs (D33).
   - Views run down a slightly darker panel on the left with their ⌘-numbers, the current one in bold. Pinned tags follow with their letters, and FOCUS sits at the panel's foot.
   - Each view opens with a bold title. Today's title carries the date and the plan bars, and other titles carry their count.
-  - The list's footer holds NEW, SEARCH and PLAN on the right, with PLAN in green.
+  - The list's footer holds NEW, SEARCH and PLAN keys on the right, with PLAN lit green.
   - Status words show top right only when they have something to say: core offline, focus, overdue, and the plan when Today isn't showing.
   - Dates read "Wed 25 Nov", with the year added for dates outside the current year.
 - 3.142 Closing the window leaves Doit running, so the hotkey and the phone pull keep working. A Dock click reopens the window (Q27).

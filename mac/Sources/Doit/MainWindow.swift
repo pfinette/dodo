@@ -32,7 +32,12 @@ struct MainWindow: View {
         .background(Color(Theme.screen))
         .ignoresSafeArea()
         .frame(minWidth: 620, minHeight: 420)
-        .sheet(isPresented: $store.showKeys) { KeysSheet(store: store) }
+        // The shortcuts open in their own window. A sheet wider than this window blocked dragging and Quit.
+        .onChange(of: store.showKeys) { _, show in
+            guard show else { return }
+            openWindow(id: "keys")
+            store.showKeys = false
+        }
         .onAppear { AppDelegate.openMain = { [openWindow] in openWindow(id: "main") } }
     }
 }
@@ -139,7 +144,7 @@ private struct Footer: View {
     @ObservedObject var store: Store
 
     var body: some View {
-        HStack(spacing: 22) {
+        HStack(spacing: 8) {
             if store.lastPull != nil {
                 TimelineView(.periodic(from: .now, by: 20)) { _ in Word("Phone \(pullText)") }
             }
@@ -156,7 +161,7 @@ private struct Footer: View {
     private var pullText: String { store.minutesSincePull.map { $0 < 1 ? "now" : "\($0) min" } ?? "" }
 }
 
-/// A word that works as a button. Plan is the one key that carries the signal color.
+/// A key with a tooltip. Plan is the lit one on the main window.
 struct TextKey: View {
     let title: String
     let help: String
@@ -165,21 +170,7 @@ struct TextKey: View {
 
     var body: some View {
         Button(action: action) { Text(title) }
-            .buttonStyle(TextKeyStyle(color: signal ? Theme.accentText : Theme.screenText))
+            .buttonStyle(HWButtonStyle(signal: signal, enabled: true))
             .help(help)
-    }
-}
-
-private struct TextKeyStyle: ButtonStyle {
-    let color: NSColor
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.din(11))
-            .tracking(1.2)
-            .textCase(.uppercase)
-            .foregroundStyle(Color(color).opacity(configuration.isPressed ? 0.5 : 1))
-            .frame(minHeight: 28)
-            .contentShape(Rectangle())
     }
 }

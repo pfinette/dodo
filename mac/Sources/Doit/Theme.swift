@@ -31,6 +31,11 @@ enum Theme {
     static let cardEdge = dyn(0xE0DED8, 0x3D4045)
     static let btnOffText = dyn(0x8F8B82, 0x444442)
     static let onAccent = rgb(0x1B1B1A)
+    /// Keycaps: a face a step lighter than anything they sit on, and a hairline edge.
+    static let keyFace = dyn(0xFFFFFF, 0x34363B)
+    static let keyEdge = dyn(0xD3D0C8, 0x4A4D53)
+    /// A switch's raised position, lighter than its track in both themes.
+    static let thumb = dyn(0xFFFFFF, 0x55595F)
 
     static func isDark(_ appearance: NSAppearance) -> Bool {
         appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua

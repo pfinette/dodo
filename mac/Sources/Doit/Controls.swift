@@ -65,33 +65,58 @@ struct Printed<Content: View>: View {
     }
 }
 
-/// A row of named positions as words, the selected one in ink.
+/// A switch with its positions printed on it. The selected position is a raised thumb.
 struct PositionSwitch: View {
     let options: [String]
     let selected: Int
     let onSelect: (Int) -> Void
 
     var body: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 0) {
             ForEach(options.indices, id: \.self) { i in
+                let on = i == selected
                 Text(options[i])
-                    .font(.din(11))
-                    .tracking(1.2)
+                    .font(.din(10))
+                    .tracking(1)
                     .textCase(.uppercase)
                     .lineLimit(1)
-                    .foregroundStyle(Color(i == selected ? Theme.ink : Theme.dimLabel))
-                    .frame(height: 24)
-                    .contentShape(Rectangle())
+                    .foregroundStyle(Color(on ? Theme.ink : Theme.screenFaint))
+                    .padding(.horizontal, 10)
+                    .frame(height: 20)
+                    .background(Capsule().fill(Color(on ? Theme.thumb : .clear)))
+                    .overlay(Capsule().strokeBorder(Color(on ? Theme.keyEdge : .clear), lineWidth: 1))
+                    .contentShape(Capsule())
                     .onTapGesture { onSelect(i) }
                     .accessibilityLabel(options[i])
-                    .accessibilityAddTraits(i == selected ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             }
         }
+        .padding(2)
+        .background(Capsule().fill(Color(Theme.unlit)))
+        .fixedSize()
         .accessibilityElement(children: .contain)
     }
 }
 
-/// A word that works as a button. `signal` sets it in green (COMMIT only).
+extension View {
+    /// A key's legend on a keycap. A lit key fills with the accent; only the main action on a screen is lit.
+    func keyCap(signal: Bool = false, enabled: Bool = true, pressed: Bool = false) -> some View {
+        let lit = signal && enabled
+        return self
+            .font(.din(11))
+            .tracking(1)
+            .textCase(.uppercase)
+            .foregroundStyle(Color(lit ? Theme.onAccent : enabled ? Theme.ink : Theme.screenFaint))
+            .padding(.horizontal, 12)
+            .frame(height: 26)
+            .background(Capsule().fill(Color(lit ? Theme.accentFill : Theme.keyFace)))
+            .overlay(Capsule().strokeBorder(Color(lit ? .clear : Theme.keyEdge), lineWidth: 1))
+            .opacity(pressed ? 0.6 : 1)
+            .contentShape(Capsule())
+    }
+}
+
+/// A key. `signal` lights it green (Plan, Commit, Set).
 struct HWButton: View {
     let title: String
     var signal = false
@@ -110,14 +135,7 @@ struct HWButtonStyle: ButtonStyle {
     let enabled: Bool
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.din(11))
-            .tracking(1.2)
-            .textCase(.uppercase)
-            .foregroundStyle(Color(signal ? Theme.accentText : (enabled ? Theme.ink : Theme.btnOffText)))
-            .opacity(configuration.isPressed ? 0.5 : 1)
-            .frame(minHeight: 24)
-            .contentShape(Rectangle())
+        configuration.label.keyCap(signal: signal, enabled: enabled, pressed: configuration.isPressed)
     }
 }
 
@@ -156,19 +174,116 @@ final class PopMenu: NSObject {
     @objc private func fire(_ sender: NSMenuItem) { actions[sender.tag]() }
 }
 
-/// A month calendar in an alert. Arrow keys move the day, Return sets it, Esc cancels.
+/// A month calendar in a small modal panel. Arrow keys move the day, Return sets it, Esc cancels.
+/// It replaces NSDatePicker in an alert, whose system-blue day and buttons broke the flat form.
 @MainActor func pickDay(_ initial: Date) -> Date? {
-    let picker = NSDatePicker()
-    picker.datePickerStyle = .clockAndCalendar
-    picker.datePickerElements = .yearMonthDay
-    picker.dateValue = initial
-    picker.sizeToFit()
-    let alert = NSAlert()
-    alert.messageText = "Pick a date"
-    alert.accessoryView = picker
-    alert.addButton(withTitle: "Set")
-    alert.addButton(withTitle: "Cancel")
-    alert.layout()
-    alert.window.initialFirstResponder = picker
-    return alert.runModal() == .alertFirstButtonReturn ? picker.dateValue : nil
+    var result: Date?
+    let panel = NSPanel(contentRect: .zero, styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+    panel.titlebarAppearsTransparent = true
+    panel.titleVisibility = .hidden
+    panel.isMovableByWindowBackground = true
+    for b in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { panel.standardWindowButton(b)?.isHidden = true }
+    let host = NSHostingView(rootView: DayPicker(initial: initial) { picked in
+        result = picked
+        NSApp.stopModal()
+    })
+    panel.contentView = host
+    panel.setContentSize(host.fittingSize)
+    panel.center()
+    panel.makeKeyAndOrderFront(nil)
+    NSApp.runModal(for: panel)
+    panel.orderOut(nil)
+    return result
+}
+
+private struct DayPicker: View {
+    let done: (Date?) -> Void
+    @State private var day: Date
+    @FocusState private var focused: Bool
+    private let cal = Calendar.current
+
+    init(initial: Date, done: @escaping (Date?) -> Void) {
+        self.done = done
+        _day = State(initialValue: Calendar.current.startOfDay(for: initial))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 6) {
+                Text(Self.monthTitle.string(from: day)).font(.system(size: 15, weight: .bold)).foregroundStyle(Color(Theme.screenText))
+                Spacer()
+                Button { shift(.month, -1) } label: { Image(systemName: "chevron.left") }
+                    .buttonStyle(HWButtonStyle(signal: false, enabled: true)).help("Previous month")
+                Button { shift(.month, 1) } label: { Image(systemName: "chevron.right") }
+                    .buttonStyle(HWButtonStyle(signal: false, enabled: true)).help("Next month")
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(30), spacing: 2), count: 7), spacing: 2) {
+                // Keyed by position: T and S repeat.
+                ForEach(Array(weekdays.enumerated()), id: \.offset) { _, w in
+                    Text(w).font(.din(10)).tracking(1).foregroundStyle(Color(Theme.dimLabel)).frame(height: 20)
+                }
+                ForEach(Array(cells.enumerated()), id: \.offset) { _, d in
+                    if let d { cell(d) } else { Color.clear.frame(height: 28) }
+                }
+            }
+            HStack(spacing: 8) {
+                Spacer()
+                HWButton(title: "Cancel") { done(nil) }
+                HWButton(title: "Set", signal: true) { done(day) }
+            }
+        }
+        .padding(18)
+        .fixedSize()
+        .background(Color(Theme.screen))
+        .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        .onAppear { focused = true }
+        .onKeyPress(.leftArrow) { shift(.day, -1); return .handled }
+        .onKeyPress(.rightArrow) { shift(.day, 1); return .handled }
+        .onKeyPress(.upArrow) { shift(.day, -7); return .handled }
+        .onKeyPress(.downArrow) { shift(.day, 7); return .handled }
+        .onKeyPress(.return) { done(day); return .handled }
+        .onKeyPress(.escape) { done(nil); return .handled }
+    }
+
+    /// The picked day is lit like a key. Today wears a ring.
+    private func cell(_ d: Date) -> some View {
+        let picked = cal.isDate(d, inSameDayAs: day)
+        return Text("\(cal.component(.day, from: d))")
+            .font(.mono(12, picked ? .semibold : .regular))
+            .foregroundStyle(Color(picked ? Theme.onAccent : Theme.ink))
+            .frame(width: 28, height: 28)
+            .background(Circle().fill(Color(picked ? Theme.accentFill : .clear)))
+            .overlay(Circle().strokeBorder(Color(cal.isDateInToday(d) && !picked ? Theme.keyEdge : .clear), lineWidth: 1))
+            .contentShape(Circle())
+            .onTapGesture(count: 2) { done(d) }
+            .onTapGesture { day = d }
+            .accessibilityAddTraits(picked ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private func shift(_ unit: Calendar.Component, _ n: Int) {
+        if let d = cal.date(byAdding: unit, value: n, to: day) { day = d }
+    }
+
+    /// Weekday initials, starting on the user's first weekday.
+    private var weekdays: [String] {
+        let s = cal.veryShortStandaloneWeekdaySymbols
+        let f = cal.firstWeekday - 1
+        return Array(s[f...] + s[..<f])
+    }
+
+    /// The month's days, with blanks before the first so it lands under its weekday.
+    private var cells: [Date?] {
+        guard let range = cal.range(of: .day, in: .month, for: day),
+              let first = cal.date(from: cal.dateComponents([.year, .month], from: day)) else { return [] }
+        let lead = (cal.component(.weekday, from: first) - cal.firstWeekday + 7) % 7
+        return Array(repeating: nil, count: lead) + range.compactMap { cal.date(byAdding: .day, value: $0 - 1, to: first) }
+    }
+
+    private static let monthTitle: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "MMMM yyyy"
+        return f
+    }()
 }

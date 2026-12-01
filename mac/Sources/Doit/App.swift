@@ -77,5 +77,10 @@ struct DoitApp: App {
                     }
                 }
             }
+
+        Window("Keyboard Shortcuts", id: "keys") { KeysSheet(store: Store.shared) }
+            .windowStyle(.hiddenTitleBar)
+            .windowResizability(.contentSize)
+            .restorationBehavior(.disabled)
     }
 }

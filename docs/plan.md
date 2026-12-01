@@ -213,7 +213,7 @@ meta      (key PRIMARY KEY, value)                 -- schema version, settings
 
 ### 3.1 Look
 
-hardware-ui, drawn flat. The window is all screen, with no faceplate, bezels, LCD boxes or outlined buttons (D33). Labels, status words and keys keep the skill's DIN and mono type. Decided in D25, D26 and D33.
+hardware-ui, drawn flat. The window is all screen, with no faceplate, bezels or LCD boxes (D33). Keys are keycaps and printed labels stay plain (D40). Labels, status words and keys keep the skill's DIN and mono type. Decided in D25, D26, D33 and D40.
 
 | Choice | Value | Why |
 |---|---|---|
@@ -248,7 +248,7 @@ hardware-ui, drawn flat. The window is all screen, with no faceplate, bezels, LC
 Adjustments, each a deliberate break from the skill:
 
 - **The screen is light in light mode.** The skill keeps screens dark in both themes. That suits erg and JPEGmicro, which show data in short looks. Doit is read and typed in all day.
-- **No faceplate.** Controls are words: a switch is its positions with the selected one in ink, and a button is its legend. The skill's bezels and outlines add chrome to a window opened all day.
+- **No faceplate.** The skill's bezels add chrome to a window opened all day. Keys still need a shape: a key is its legend on a keycap, and a switch is a track with its selected position on a raised thumb (D40). Bare words read as labels.
 - **Overdue uses the skill's error red.** The skill reserves that red for error words. With no reminders (D8), overdue is Doit's only alarm, so it gets the one color that already means "something is wrong".
 - **Todo titles use SF Pro, not mono.** The skill puts short lines in mono. A screen of 40 mono titles reads like a log file, and titles are language Pascal reads all day. Ages, dates, counts and tag boxes stay mono.
 - **Rows are 32 pt, not 26.** Titles at 14 pt need the room, and Things sits near this height.

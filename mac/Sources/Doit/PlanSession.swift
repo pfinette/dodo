@@ -561,7 +561,7 @@ struct CandidatesScreen: View {
     @FocusState private var typing: Bool
 
     private static let names = [
-        "dated": "Dated on the day", "overdue": "Overdue, decide each", "waiting": "Waiting, decide each", "inbox": "Inbox", "rest": "Everything else", "search": "Search",
+        "dated": "Dated on the day", "overdue": "Overdue", "waiting": "Waiting", "inbox": "Inbox", "rest": "Everything else", "search": "Search",
     ]
 
     private func name(_ key: String) -> String {
@@ -738,7 +738,7 @@ struct PlanScreen: View {
                         }
                     }
                 }
-                Rule(text: "Drag or ⌥↑ ⌥↓ to rank")
+                Rule(text: "Order")
                 ScrollView {
                     VStack(spacing: 0) {
                         ForEach(Array(m.picked.enumerated()), id: \.element.id) { i, t in step(i, t) }
@@ -748,7 +748,7 @@ struct PlanScreen: View {
                                 .font(.system(size: 12)).foregroundStyle(Color(Theme.overdueText))
                                 .padding(.horizontal, 16).padding(.top, 10)
                         }
-                        Text("Picking leaves each todo's date alone.")
+                        Text("Drag or press ⌥↑ ⌥↓ to change the order. Each overdue and waiting todo needs a decision before you commit. Picking leaves each todo's date alone.")
                             .font(.system(size: 12)).foregroundStyle(Color(Theme.screenDim))
                             .padding(.horizontal, 16).padding(.vertical, 10)
                             .frame(maxWidth: .infinity, alignment: .leading)
