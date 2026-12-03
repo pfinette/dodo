@@ -28,7 +28,7 @@ V1 build in progress. The core (`cli/`) and the app (`mac/`) both run, and `inst
 - **Read `SPEC.md` first.** Answer spec questions from it before asking Pascal.
 - **Log decisions.** When Pascal settles an open question, move it to the decided table in `docs/decisions.md` and update `SPEC.md` in the same change.
 - **Docs move with code.** A change to a command or a screen updates `SPEC.md`.
-- **Keep Claude's guide current.** `~/Claude/reference/doit.md` tells Claude in every other session how to use Doit. A change to a command, view, tag, rule or behavior updates it in the same session. It lives outside the repo, so it never goes into a commit.
+- **Keep Claude's guide current.** `~/Werkstatt/reference/doit.md` tells Claude in every other session how to use Doit. A change to a command, view, tag, rule or behavior updates it in the same session. It lives outside the repo, so it never goes into a commit.
 - **Things access.** The Things MCP server is blocked by macOS privacy settings. Read Things with the scripts in `scripts/things/` (`osascript -l JavaScript scripts/things/snapshot.js`). AppleScript can't see repeat rules or checklists.
 - **Personal data stays out of git.** Things snapshots hold personal data. Write them to `scratch/`, which is gitignored.
 - **Never the real database in tests or screenshots.** Set `DOIT_DB` to a file in `scratch/`. `DOIT_TODAY` pins the date and `DOIT_NO_FETCH` skips page-title fetches.
