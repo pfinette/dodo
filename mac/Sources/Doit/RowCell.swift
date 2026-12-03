@@ -234,6 +234,13 @@ final class RowCell: NSView {
         if !t.tags.compactMap({ letters[$0] }).isEmpty { rx -= 7 }
 
         let title = NSMutableAttributedString(attributedString: attr(t.title, Theme.sans(14), done ? Theme.screenDim : Theme.screenText))
+
+        // A finished plan step is struck through.
+        if done && slot != nil {
+            title.addAttributes([.strikethroughStyle: NSUnderlineStyle.single.rawValue, .strikethroughColor: Theme.screenDim],
+                                range: NSRange(location: 0, length: title.length))
+        }
+
         let maxX = rx - 4
         for (range, url) in MarkdownStyler.links(in: t.title) {
             title.addAttributes([.underlineStyle: MarkdownStyler.dotted, .underlineColor: Theme.screenDim], range: range)

@@ -263,7 +263,7 @@ The mockup draws the earlier faceplate layout. What each screen holds still appl
 
 | Screen | What it shows |
 |---|---|
-| Today | Plan on top, numbered 1–6. The next step's number is lit in full green, and done steps sit back in a faint green tint (D39). "Also today" below, with overdue ages in coral |
+| Today | Plan on top, numbered 1–6. The next step's number is lit in full green, and done steps sit back in a faint green tint with their titles struck through (D39, D41). "Also today" below, with overdue ages in coral |
 | Quick entry | A floating panel with one field. Recognized tokens are underlined, and an LCD shows the parse: `FRI 28 NOV · CALL` |
 | Planning | CANDIDATES on the left, grouped in the 3.83 order. The PLAN for the day on the right, six slots and a warning on a seventh. Overdue todos each need a key: T today, R reschedule, N to Notes, ⌫ delete. COMMIT stays dark until none are left |
 | Detail | The row opens in place, Things-style. Notes render markdown with live links. A meta strip shows date, repeat, tags, age and actor |
