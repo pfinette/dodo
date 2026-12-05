@@ -199,6 +199,7 @@ meta      (key PRIMARY KEY, value)                 -- schema version, settings
 - **Capture time.** The reminder's creation date becomes `created_at`, so ages count from capture.
 - **Links.** A body that is only a URL becomes a todo, and `fetch.rs` fills the title.
 - **When.** The app pulls every 5 minutes and when it becomes active. A dev run (`DOIT_DB` set) never pulls.
+- **iCloud.** The Mac's Reminders store syncs only when something asks. Each pull asks EventKit to refresh its sources, and the app pulls again when the store reports a change, so captures arrive without opening Reminders.
 - **App closed.** Captures wait in Reminders until Doit next runs (3.26).
 
 ### 2.9 Quick-entry parser

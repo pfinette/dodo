@@ -197,6 +197,11 @@ final class Store: ObservableObject {
             // Timers stand still while the Mac sleeps, so the day may have changed without the midnight reload.
             MainActor.assumeIsolated { self?.reload(); self?.pull(); self?.scheduleMidnight() }
         }
+
+        // Fires when an iCloud sync lands in the Mac's Reminders store, which can be seconds after a pull asked for it.
+        NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: reminders, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.pull(force: true) }
+        }
         scheduleMidnight()
         Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.pull() }
@@ -294,12 +299,13 @@ final class Store: ObservableObject {
     private let reminders = EKEventStore()
 
     /// Imports the open reminders on the Doit list, then deletes them. Switching back to the app
-    /// pulls at most once a minute. Imports reach the views through serve's change event.
-    func pull() {
+    /// pulls at most once a minute; `force` skips that limit. Imports reach the views through serve's
+    /// change event.
+    func pull(force: Bool = false) {
 
         // A dev run's scratch database must never drain the real list.
         guard ProcessInfo.processInfo.environment["DOIT_DB"] == nil else { return }
-        guard !pulling, (lastPull.map { Date().timeIntervalSince($0) >= 60 } ?? true) else { return }
+        guard !pulling, force || (lastPull.map { Date().timeIntervalSince($0) >= 60 } ?? true) else { return }
         pulling = true
         reminders.requestFullAccessToReminders { granted, _ in
             Task { @MainActor in
@@ -308,6 +314,9 @@ final class Store: ObservableObject {
                     self.flash("NO REMINDERS ACCESS")
                     return
                 }
+
+                // The Mac's store syncs with iCloud only when asked. The store-changed observer pulls again once it lands.
+                self.reminders.refreshSourcesIfNecessary()
                 self.fetchCaptures()
             }
         }

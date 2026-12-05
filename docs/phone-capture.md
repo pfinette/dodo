@@ -1,6 +1,6 @@
 # Phone capture setup
 
-One-time setup for SPEC 3.2. The phone adds each capture as a reminder on a Reminders list named `Doit`. iCloud syncs it to the Mac. Doit reads the list every 5 minutes and when it becomes active, imports each open reminder into the Inbox, and deletes it.
+One-time setup for SPEC 3.2. The phone adds each capture as a reminder on a Reminders list named `Doit`. iCloud syncs it to the Mac. Doit reads the list every 5 minutes, when it becomes active and when iCloud delivers new reminders, imports each open reminder into the Inbox, and deletes it.
 
 ## 1. The Reminders list
 
