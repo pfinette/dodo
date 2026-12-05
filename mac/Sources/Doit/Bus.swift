@@ -20,6 +20,7 @@ final class Bus: ObservableObject {
 
     private var process: Process?
     private var stdin: FileHandle?
+    private let writer = DispatchQueue(label: "doit.bus.write")
     private var buffer = Data()
     private var nextID = 1
     private var pending: [Int: CheckedContinuation<Data, Error>] = [:]
@@ -72,10 +73,12 @@ final class Bus: ObservableObject {
         return try await withCheckedThrowingContinuation { cont in
             pending[id] = cont
 
-            // The throwing write, since the plain one raises an uncatchable exception on a dead pipe.
-            do { try stdin.write(contentsOf: line + Data([0x0A])) } catch {
-                take(id)
-                cont.resume(throwing: CoreError(message: "CORE OFFLINE"))
+            // Off the main actor, since a stuck core with a full pipe would block the write and freeze the app.
+            // The serial queue keeps requests in order, and the throwing write avoids the uncatchable exception on a dead pipe.
+            writer.async {
+                do { try stdin.write(contentsOf: line + Data([0x0A])) } catch {
+                    Task { @MainActor in self.take(id)?.resume(throwing: CoreError(message: "CORE OFFLINE")) }
+                }
             }
         }
     }

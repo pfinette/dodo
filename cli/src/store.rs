@@ -304,14 +304,14 @@ pub fn wait(tx: &mut Tx, id: &str, date: Option<Date>) -> Res<()> {
 
 /// Creates the next open instance of a series after `due`, if the series is still active.
 pub fn spawn_next(tx: &mut Tx, series_id: &str, due: Option<Date>) -> Res<Option<String>> {
-    let s: Option<(String, String, String, String, i64)> = tx
+    let s: Option<(String, String, String, String, i64, Option<String>)> = tx
         .query_row(
-            "SELECT rule, mode, title, notes, active FROM series WHERE id = ?1",
+            "SELECT rule, mode, title, notes, active, last_due FROM series WHERE id = ?1",
             [series_id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
         )
         .optional()?;
-    let Some((rule, mode, title, notes, active)) = s else { return Ok(None) };
+    let Some((rule, mode, title, notes, active, last_due)) = s else { return Ok(None) };
     let open: bool = tx.query_row(
         "SELECT EXISTS (SELECT 1 FROM todo WHERE series_id = ?1 AND state IN ('open', 'waiting'))",
         [series_id],
@@ -321,12 +321,15 @@ pub fn spawn_next(tx: &mut Tx, series_id: &str, due: Option<Date>) -> Res<Option
         return Ok(None);
     }
     let Some(mode) = repeat::Mode::parse(&mode) else { return err(format!("series {series_id} has bad mode '{mode}'")) };
+    // A todo moved earlier still counts from its scheduled date, or the series would respawn on it.
+    let due = due.max(last_due.as_deref().and_then(Date::parse_iso));
     let Some(next) = repeat::next(&rule, mode, due, tx.today) else { return Ok(None) };
     let tags = owner_tags(tx, "series_tag", "series_id", series_id)?;
     let id = insert_todo(
         tx,
         NewTodo { title, notes, date: Some(next), tags, series_id: Some(series_id.into()), created_at: None },
     )?;
+    tx.update("series", &key(series_id), row(vec![("last_due", json!(next.to_string()))]))?;
     Ok(Some(id))
 }
 
@@ -348,6 +351,7 @@ pub fn create_series(tx: &mut Tx, todo_id: &str, rule: &str, mode: repeat::Mode)
             ("title", json!(t.title)),
             ("notes", json!(t.notes)),
             ("active", json!(1)),
+            ("last_due", json!(first.to_string())),
         ]),
     )?;
     for tag in &t.tags {
@@ -362,11 +366,30 @@ pub fn create_series(tx: &mut Tx, todo_id: &str, rule: &str, mode: repeat::Mode)
     Ok(id)
 }
 
+/// Removes every tag link of one todo, note or series.
+pub fn clear_tags(tx: &mut Tx, link: &'static str, col: &'static str, owner: &str) -> Res<()> {
+    for tag in owner_tags(tx, link, col, owner)? {
+        set_tag(tx, link, col, owner, &tag, false)?;
+    }
+    Ok(())
+}
+
+/// Every (link table, owner column, owner id) row that carries `tag_id`.
+pub fn tag_links(tx: &Tx, tag_id: &str) -> Res<Vec<(&'static str, &'static str, String)>> {
+    let mut out = vec![];
+    for (link, col) in [("todo_tag", "todo_id"), ("note_tag", "note_id"), ("series_tag", "series_id")] {
+        let owners: Vec<String> = tx
+            .prepare(&format!("SELECT {col} FROM {link} WHERE tag_id = ?1"))?
+            .query_map([tag_id], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        out.extend(owners.into_iter().map(|o| (link, col, o)));
+    }
+    Ok(out)
+}
+
 /// Removes a todo and everything that points at it. Used by the daily purge.
 pub fn delete_todo_rows(tx: &mut Tx, id: &str) -> Res<()> {
-    for tag in owner_tags(tx, "todo_tag", "todo_id", id)? {
-        set_tag(tx, "todo_tag", "todo_id", id, &tag, false)?;
-    }
+    clear_tags(tx, "todo_tag", "todo_id", id)?;
     let dates: Vec<String> = tx
         .prepare("SELECT date FROM plan_item WHERE todo_id = ?1")?
         .query_map([id], |r| r.get(0))?
@@ -378,8 +401,6 @@ pub fn delete_todo_rows(tx: &mut Tx, id: &str) -> Res<()> {
 }
 
 pub fn delete_note_rows(tx: &mut Tx, id: &str) -> Res<()> {
-    for tag in owner_tags(tx, "note_tag", "note_id", id)? {
-        set_tag(tx, "note_tag", "note_id", id, &tag, false)?;
-    }
+    clear_tags(tx, "note_tag", "note_id", id)?;
     tx.delete("note", &key(id))
 }

@@ -1,8 +1,9 @@
 // Ivy Lee day plans (SPEC 3.8).
 
 use crate::dates::Date;
-use crate::db::Res;
+use crate::db::{err, Res};
 use crate::log::Tx;
+use crate::views::{NO_TAGS, OPEN, OVERDUE, UNDATED, WAITING};
 use crate::store::{self, row, Todo};
 use rusqlite::types::Value as Sql;
 use rusqlite::Connection;
@@ -38,28 +39,28 @@ pub fn show(conn: &Connection, today: Date, date: Date) -> Res<Value> {
 pub fn candidates(conn: &Connection, today: Date, date: Date) -> Res<Value> {
     let d = Sql::Text(date.to_string());
     let carried = "t.state = 'open' AND t.id IN (SELECT todo_id FROM plan_item WHERE date = (SELECT max(date) FROM plan WHERE date < ?1))";
-    let groups: [(&str, &str, &str); 6] = [
-        ("carried", carried, "(SELECT rank FROM plan_item p WHERE p.todo_id = t.id AND p.date = (SELECT max(date) FROM plan WHERE date < ?1))"),
-        ("dated", "t.state = 'open' AND t.date = ?1", "t.created_at"),
-        ("overdue", "t.state = 'open' AND t.date < ?1", "t.date, t.created_at"),
+    let groups: [(&str, String, &str); 6] = [
+        ("carried", carried.into(), "(SELECT rank FROM plan_item p WHERE p.todo_id = t.id AND p.date = (SELECT max(date) FROM plan WHERE date < ?1))"),
+        ("dated", format!("{OPEN} AND t.date = ?1"), "t.created_at"),
+        ("overdue", format!("{OPEN} AND {OVERDUE}"), "t.date, t.created_at"),
 
         // Due waiting todos, for the review (3.88). They can't be picked until nudged.
-        ("waiting", "t.state = 'waiting' AND t.date <= ?1", "t.date, t.created_at"),
+        ("waiting", format!("{WAITING} AND t.date <= ?1"), "t.date, t.created_at"),
         (
             "inbox",
-            "t.state = 'open' AND t.date IS NULL AND NOT EXISTS (SELECT 1 FROM todo_tag tt WHERE tt.todo_id = t.id)",
+            format!("{OPEN} AND {UNDATED} AND {NO_TAGS}"),
             "t.created_at",
         ),
 
         // Every other open todo, so Pascal can pick one whose name he forgot. Undated newest first,
         // then dated by date.
-        ("rest", "t.state = 'open'", "t.date IS NOT NULL, t.date, t.created_at DESC"),
+        ("rest", OPEN.into(), "t.date IS NOT NULL, t.date, t.created_at DESC"),
     ];
     let mut seen = HashSet::new();
     let mut out = Vec::new();
     for (key, where_sql, order) in groups {
         let args = if where_sql.contains("?1") { vec![d.clone()] } else { vec![] };
-        let todos: Vec<Todo> = store::todos(conn, today, where_sql, order, &args)?
+        let todos: Vec<Todo> = store::todos(conn, today, &where_sql, order, &args)?
             .into_iter()
             .filter(|t| seen.insert(t.id.clone()))
             .collect();
@@ -72,7 +73,9 @@ pub fn candidates(conn: &Connection, today: Date, date: Date) -> Res<Value> {
 pub fn set(tx: &mut Tx, date: Date, ids: &[String]) -> Res<()> {
     let ds = date.to_string();
     for id in ids {
-        store::todo(tx, tx.today, id)?;
+        if store::todo(tx, tx.today, id)?.state == "waiting" {
+            return err("a waiting todo can't be planned");
+        }
     }
     let old: Vec<String> = tx
         .prepare("SELECT todo_id FROM plan_item WHERE date = ?1")?

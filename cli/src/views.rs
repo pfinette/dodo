@@ -20,7 +20,13 @@ pub struct Filter {
 }
 
 const HAS_TAG: &str = "EXISTS (SELECT 1 FROM todo_tag tt JOIN tag g ON g.id = tt.tag_id WHERE tt.todo_id = t.id AND g.name = ?)";
-const NO_TAGS: &str = "NOT EXISTS (SELECT 1 FROM todo_tag tt WHERE tt.todo_id = t.id)";
+pub const NO_TAGS: &str = "NOT EXISTS (SELECT 1 FROM todo_tag tt WHERE tt.todo_id = t.id)";
+
+// Shared with plan.rs so the plan candidates and the views agree.
+pub const OPEN: &str = "t.state = 'open'";
+pub const WAITING: &str = "t.state = 'waiting'";
+pub const UNDATED: &str = "t.date IS NULL";
+pub const OVERDUE: &str = "t.date < ?1";
 
 impl Filter {
     fn apply(&self, clauses: &mut Vec<String>, args: &mut Vec<Sql>) {
@@ -36,10 +42,9 @@ impl Filter {
             args.push(Sql::Text(s.clone()));
         }
         if let Some(q) = self.q.as_deref().filter(|q| !q.is_empty()) {
-            clauses.push("(t.title LIKE ? ESCAPE '\\' OR t.notes LIKE ? ESCAPE '\\')".into());
-            let pat = like(q);
-            args.push(Sql::Text(pat.clone()));
-            args.push(Sql::Text(pat));
+            clauses.push("(contains_ci(t.title, ?) OR contains_ci(t.notes, ?))".into());
+            args.push(Sql::Text(q.into()));
+            args.push(Sql::Text(q.into()));
         }
     }
 }
@@ -50,7 +55,7 @@ const UNDATED_FIRST: &str = "t.date IS NOT NULL, t.date, t.created_at DESC";
 /// The WHERE clause, its arguments and the ORDER BY for a view name.
 fn query(name: &str, today: Date) -> Res<(Vec<String>, Vec<Sql>, &'static str)> {
     let today_s = Sql::Text(today.to_string());
-    let open = "t.state = 'open'".to_string();
+    let open = OPEN.to_string();
     let active = "t.state IN ('open', 'waiting')".to_string();
     Ok(match name {
         // Waiting todos join Today once their check-back date arrives (3.155).
@@ -63,11 +68,11 @@ fn query(name: &str, today: Date) -> Res<(Vec<String>, Vec<Sql>, &'static str)> 
             vec![today_s.clone(), today_s],
             "t.date, t.created_at",
         ),
-        "overdue" => (vec![open, "t.date < ?".into()], vec![today_s], "t.date, t.created_at"),
-        "inbox" => (vec![open, "t.date IS NULL".into(), NO_TAGS.into()], vec![], "t.created_at"),
+        "overdue" => (vec![open, OVERDUE.into()], vec![today_s], "t.date, t.created_at"),
+        "inbox" => (vec![open, UNDATED.into(), NO_TAGS.into()], vec![], "t.created_at"),
         "scheduled" => (vec![open, "t.date IS NOT NULL".into()], vec![], "t.date, t.created_at"),
         "untagged" => (vec![open, NO_TAGS.into()], vec![], UNDATED_FIRST),
-        "waiting" => (vec!["t.state = 'waiting'".into()], vec![], "t.date, t.created_at"),
+        "waiting" => (vec![WAITING.into()], vec![], "t.date, t.created_at"),
         "anytime" => (vec![open, "t.date IS NULL".into(), format!("NOT {NO_TAGS}")], vec![], "t.created_at DESC"),
         "logbook" => (vec!["t.state = 'done'".into()], vec![], "t.completed_at DESC"),
         "trash" => (vec!["t.state = 'deleted'".into()], vec![], "t.deleted_at DESC"),
@@ -89,12 +94,6 @@ pub fn todos(conn: &Connection, today: Date, name: &str, f: &Filter, limit: Opti
         None => order.to_string(),
     };
     store::todos(conn, today, &clauses.join(" AND "), &order, &args)
-}
-
-/// A LIKE pattern for "contains q", with `%`, `_` and `\` matched literally. Pair it with `ESCAPE '\'`.
-pub fn like(q: &str) -> String {
-    let esc = q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
-    format!("%{esc}%")
 }
 
 /// Today's plan, narrowed by the focus filter like every other list (3.65).
@@ -149,18 +148,18 @@ pub fn counts(conn: &Connection, today: Date, f: &Filter) -> Res<Value> {
 
 /// Todos in any state but deleted, and notes, whose text or tags match.
 pub fn search(conn: &Connection, today: Date, q: &str) -> Res<Value> {
-    let pat = Sql::Text(like(q));
+    let pat = Sql::Text(q.into());
     let tag = Sql::Text(q.trim_start_matches('#').to_lowercase());
     let todos = store::todos(
         conn,
         today,
-        &format!("t.state != 'deleted' AND (t.title LIKE ?1 ESCAPE '\\' OR t.notes LIKE ?1 ESCAPE '\\' OR {})", HAS_TAG.replace('?', "?2")),
+        &format!("t.state != 'deleted' AND (contains_ci(t.title, ?1) OR contains_ci(t.notes, ?1) OR {})", HAS_TAG.replace('?', "?2")),
         "t.state = 'done', t.modified_at DESC LIMIT 100",
         &[pat.clone(), tag.clone()],
     )?;
     let notes = store::notes(
         conn,
-        "n.title LIKE ?1 ESCAPE '\\' OR n.body LIKE ?1 ESCAPE '\\' OR EXISTS (SELECT 1 FROM note_tag nt JOIN tag g ON g.id = nt.tag_id WHERE nt.note_id = n.id AND g.name = ?2)",
+        "contains_ci(n.title, ?1) OR contains_ci(n.body, ?1) OR EXISTS (SELECT 1 FROM note_tag nt JOIN tag g ON g.id = nt.tag_id WHERE nt.note_id = n.id AND g.name = ?2)",
         &[pat, tag],
     )?;
     Ok(json!({ "todos": todos, "notes": notes }))

@@ -129,6 +129,12 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
         save(waitForFetch: false)
     }
 
+    /// Saves an open entry on quit, where no resign-key event fires.
+    func flush() {
+        guard panel.isVisible, !dismissing, !busy else { return }
+        save(waitForFetch: false)
+    }
+
     // MARK: Save
 
     /// Return and ⌘↩ wait for a pasted URL's title. Click-away doesn't, since the panel is no longer key.

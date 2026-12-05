@@ -19,7 +19,6 @@ fn key_cols(table: &str) -> Res<&'static [&'static str]> {
         "plan" => &["date"],
         "plan_item" => &["date", "todo_id"],
         "capture_seen" => &["name"],
-        "meta" => &["key"],
         _ => return err(format!("unlogged table {table}")),
     })
 }

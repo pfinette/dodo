@@ -287,7 +287,11 @@ struct DetailHost: View {
     private func commitTitle() {
         let value = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard value != baseTitle else { return }
-        if value.isEmpty { title = baseTitle; return }
+        if value.isEmpty {
+            // A reload re-hosts the open card and blurs the field, which must not undo a cleared title.
+            if store.detailID != todo.id { title = baseTitle }
+            return
+        }
         let (old, id) = (baseTitle, todo.id)
         baseTitle = value
         title = value

@@ -9,12 +9,39 @@ pub fn title(url: &str) -> Option<String> {
     if std::env::var_os("DOIT_NO_FETCH").is_some() {
         return None;
     }
+    if !public_host(url) {
+        return None;
+    }
     let out = Command::new("/usr/bin/curl")
-        .args(["-sgL", "--max-time", "4", "--max-filesize", "2000000", "--proto", "=http,https", "--proto-redir", "=http,https"])
+        .args(["-sgL", "--max-redirs", "3", "--max-time", "4", "--max-filesize", "2000000", "--proto", "=http,https", "--proto-redir", "=http,https"])
         .args(["-A", "Mozilla/5.0 (Macintosh) Doit", "--", url])
         .output()
         .ok()?;
     extract(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// False for localhost, `.local` names and loopback, private or link-local addresses, so a pasted
+/// link can't make Doit probe the local network.
+fn public_host(url: &str) -> bool {
+    let rest = url.split_once("://").map_or(url, |(_, r)| r);
+    let auth = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let auth = auth.rsplit('@').next().unwrap_or("");
+    let host = match auth.strip_prefix('[') {
+        Some(v6) => v6.split(']').next().unwrap_or(""),
+        None => auth.split(':').next().unwrap_or(""),
+    };
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    if host.is_empty() || host == "localhost" || host.ends_with(".localhost") || host.ends_with(".local") {
+        return false;
+    }
+    match host.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(a)) => !(a.is_loopback() || a.is_private() || a.is_link_local() || a.is_unspecified()),
+        Ok(std::net::IpAddr::V6(a)) => {
+            let seg = a.segments()[0];
+            !(a.is_loopback() || a.is_unspecified() || seg & 0xffc0 == 0xfe80 || seg & 0xfe00 == 0xfc00 || a.to_ipv4_mapped().is_some())
+        }
+        Err(_) => true,
+    }
 }
 
 /// The decoded title on one line, without control or bidi characters, at most `TITLE_MAX` characters.
@@ -87,6 +114,16 @@ mod tests {
             Some("Tide Tables — Preview & more's")
         );
         assert_eq!(super::extract("<p>no title</p>"), None);
+    }
+
+    #[test]
+    fn skips_local_hosts() {
+        for u in ["http://localhost:8080/x", "https://192.168.1.1/", "http://10.0.0.5", "http://172.20.1.1/a", "http://169.254.169.254/", "http://127.0.0.1", "http://[::1]/", "http://[fe80::1]/", "http://printer.local/", "http://u:p@10.1.1.1/"] {
+            assert!(!super::public_host(u), "{u}");
+        }
+        for u in ["https://example.com/a?b=http://10.0.0.1", "http://172.32.0.1/", "https://[2606:4700::1]/"] {
+            assert!(super::public_host(u), "{u}");
+        }
     }
 
     #[test]

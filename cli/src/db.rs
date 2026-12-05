@@ -6,7 +6,7 @@ use std::fmt;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const SCHEMA_VERSION: i64 = 3;
+const SCHEMA_VERSION: i64 = 4;
 const SNAPSHOTS_KEPT: usize = 14;
 const TRASH_DAYS: i64 = 30;
 const LOGBOOK_DAYS: i64 = 90;
@@ -62,6 +62,16 @@ pub fn open(path: &std::path::Path) -> Res<Connection> {
     }
     let conn = Connection::open(path)?;
     conn.busy_timeout(std::time::Duration::from_secs(5))?;
+    // SQLite's LIKE folds case for ASCII only.
+    conn.create_scalar_function(
+        "contains_ci",
+        2,
+        rusqlite::functions::FunctionFlags::SQLITE_UTF8 | rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
+        |ctx| {
+            let (h, n) = (ctx.get::<Option<String>>(0)?, ctx.get::<String>(1)?);
+            Ok(h.is_some_and(|h| h.to_lowercase().contains(&n.to_lowercase())))
+        },
+    )?;
     conn.pragma_update(None, "journal_mode", "WAL")?;
     migrate(&conn)?;
     Ok(conn)
@@ -111,7 +121,8 @@ fn migrate(conn: &Connection) -> Res<()> {
            mode   TEXT NOT NULL,
            title  TEXT NOT NULL,
            notes  TEXT NOT NULL DEFAULT '',
-           active INTEGER NOT NULL DEFAULT 1
+           active INTEGER NOT NULL DEFAULT 1,
+           last_due TEXT
          );
          CREATE TABLE IF NOT EXISTS series_tag (series_id TEXT NOT NULL, tag_id TEXT NOT NULL, PRIMARY KEY (series_id, tag_id));
          CREATE TABLE IF NOT EXISTS plan (date TEXT PRIMARY KEY, session TEXT NOT NULL, created_at INTEGER NOT NULL);
@@ -152,6 +163,22 @@ fn migrate(conn: &Connection) -> Res<()> {
     if version < 3 {
         add_waiting_at(conn)?;
     }
+    if version < 4 {
+        add_last_due(conn)?;
+    }
+    Ok(())
+}
+
+/// Version 4 adds `series.last_due`, the date the latest instance was scheduled for. Existing rows
+/// stay NULL. The column check keeps a second process from adding it twice.
+fn add_last_due(conn: &Connection) -> Res<()> {
+    let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)?;
+    let has: bool = tx.query_row("SELECT EXISTS (SELECT 1 FROM pragma_table_info('series') WHERE name = 'last_due')", [], |r| r.get(0))?;
+    if !has {
+        tx.execute("ALTER TABLE series ADD COLUMN last_due TEXT", [])?;
+    }
+    tx.execute("UPDATE meta SET value = '4' WHERE key = 'schema_version'", [])?;
+    tx.commit()?;
     Ok(())
 }
 
@@ -284,8 +311,17 @@ fn snapshot(conn: &Connection, day: &str) -> Res<()> {
         }
         done?;
     }
-    let mut snaps: Vec<PathBuf> = std::fs::read_dir(&dir)?
-        .filter_map(|e| e.ok().map(|e| e.path()))
+    // A killed VACUUM leaves its temp file behind.
+    let stale = SystemTime::now() - std::time::Duration::from_secs(86_400);
+    let entries: Vec<PathBuf> = std::fs::read_dir(&dir)?.filter_map(|e| e.ok().map(|e| e.path())).collect();
+    for p in &entries {
+        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if name.starts_with(".doit-") && name.ends_with(".tmp") && p.metadata().and_then(|m| m.modified()).is_ok_and(|t| t < stale) {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+    let mut snaps: Vec<PathBuf> = entries
+        .into_iter()
         .filter(|p| {
             let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
             name.starts_with("doit-") && name.ends_with(".db")
@@ -323,9 +359,7 @@ fn purge(conn: &mut Connection, today: Date) -> Res<()> {
         .query_map([], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
     for id in &series {
-        for tag in crate::store::owner_tags(&tx, "series_tag", "series_id", id)? {
-            crate::store::set_tag(&mut tx, "series_tag", "series_id", id, &tag, false)?;
-        }
+        crate::store::clear_tags(&mut tx, "series_tag", "series_id", id)?;
         tx.delete("series", &crate::store::key(id))?;
     }
 

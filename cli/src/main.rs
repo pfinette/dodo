@@ -2,6 +2,8 @@
 // the same function `doit serve` calls for the app.
 
 use serde_json::{json, Map, Value};
+use std::cell::RefCell;
+use std::collections::HashSet;
 use std::process::exit;
 use doit::cmd::{dispatch, Ctx};
 use doit::db;
@@ -53,11 +55,13 @@ struct Cli {
     pos: Vec<String>,
     flags: Map<String, Value>,
     tags: Vec<String>,
+    // Flags an accessor asked for; the rest are typos or flags the command ignores.
+    used: RefCell<HashSet<String>>,
 }
 
 impl Cli {
     fn parse(argv: Vec<String>) -> Result<Cli, String> {
-        let mut cli = Cli { pos: vec![], flags: Map::new(), tags: vec![] };
+        let mut cli = Cli { pos: vec![], flags: Map::new(), tags: vec![], used: RefCell::new(HashSet::new()) };
         let mut it = argv.into_iter();
         while let Some(a) = it.next() {
             if a == "--" {
@@ -79,11 +83,30 @@ impl Cli {
     }
 
     fn has(&self, f: &str) -> bool {
+        self.used.borrow_mut().insert(f.into());
         self.flags.contains_key(f)
     }
 
     fn get(&self, f: &str) -> Option<&str> {
+        self.used.borrow_mut().insert(f.into());
         self.flags.get(f).and_then(Value::as_str)
+    }
+
+    fn tags(&self) -> &[String] {
+        self.used.borrow_mut().insert("--tag".into());
+        &self.tags
+    }
+
+    /// Errors on the first flag no accessor read.
+    fn check_used(&self) -> Result<(), String> {
+        let used = self.used.borrow();
+        let bad = self.flags.keys().map(String::as_str).chain((!self.tags.is_empty()).then_some("--tag"));
+        for f in bad {
+            if !used.contains(f) {
+                return Err(format!("{f} does not apply to this command"));
+            }
+        }
+        Ok(())
     }
 
     fn arg(&self, i: usize, what: &str) -> Result<&str, String> {
@@ -97,6 +120,7 @@ impl Cli {
     /// Copies `--flag value` pairs into request args under new names.
     fn copy(&self, args: &mut Value, pairs: &[(&str, &str)]) {
         for (flag, key) in pairs {
+            self.used.borrow_mut().insert((*flag).into());
             if let Some(v) = self.flags.get(*flag) {
                 args[*key] = v.clone();
             }
@@ -134,16 +158,19 @@ fn run(argv: Vec<String>) -> Result<(), String> {
         return doit::serve::run(&path, actor).map_err(|e| e.0);
     }
     let (cmd, mut args) = request(&cli)?;
-    if cli.has("--dry-run") {
+    let json_out = cli.has("--json");
+    let dry = cli.has("--dry-run");
+    cli.check_used()?;
+    if dry {
         let Some(m) = args.as_object_mut() else { return Err("args must be a JSON object".into()) };
         m.insert("dry_run".into(), json!(true));
     }
     let mut conn = db::open(&path).map_err(|e| e.0)?;
     let out = dispatch(&mut conn, &Ctx { actor }, &cmd, &args).map_err(|e| e.0)?;
-    if cli.has("--json") || cli.pos.first().map(String::as_str) == Some("raw") {
+    if json_out || cli.pos.first().map(String::as_str) == Some("raw") {
         println!("{}", serde_json::to_string_pretty(&out).unwrap_or_default());
     } else {
-        print_human(&cmd, &out, cli.has("--dry-run"));
+        print_human(&cmd, &out, dry);
     }
     Ok(())
 }
@@ -162,7 +189,7 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
     let cmd = match first {
         "add" => {
             args["text"] = json!(cli.rest(1));
-            args["tags"] = json!(cli.tags);
+            args["tags"] = json!(cli.tags());
             args["parse"] = json!(!cli.has("--raw"));
             cli.copy(&mut args, &[("--notes", "notes"), ("--date", "date"), ("--repeat", "repeat")]);
             "todo.add"
@@ -231,7 +258,7 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
         }
         "to-note" => { args["ids"] = ids(1)?; "todo.to_note" }
         "search" => { args["q"] = json!(cli.rest(1)); "search" }
-        "counts" => { args["tags"] = json!(cli.tags); "counts" }
+        "counts" => { args["tags"] = json!(cli.tags()); "counts" }
         "parse" => { args["text"] = json!(cli.rest(1)); "parse" }
         "log" => {
             cli.copy(&mut args, &[("--limit", "limit"), ("--by", "actor")]);
@@ -301,7 +328,7 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
             }
             Some("add") => {
                 args["body"] = json!(cli.rest(2));
-                args["tags"] = json!(cli.tags);
+                args["tags"] = json!(cli.tags());
                 cli.copy(&mut args, &[("--title", "title")]);
                 "note.add"
             }
@@ -312,7 +339,7 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
                 if cli.has("--unpin") { args["pinned"] = json!(false) }
                 if cli.has("--archive") { args["archived"] = json!(true) }
                 if cli.has("--unarchive") { args["archived"] = json!(false) }
-                if !cli.tags.is_empty() { args["tags"] = json!(cli.tags) }
+                if !cli.tags().is_empty() { args["tags"] = json!(cli.tags()) }
                 "note.edit"
             }
             Some("rm") => {
@@ -325,6 +352,11 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
         "raw" => {
             let cmd = cli.arg(1, "command")?.to_string();
             let a = match cli.pos.get(2) {
+                Some(s) if s == "-" => {
+                    let mut buf = String::new();
+                    std::io::Read::read_to_string(&mut std::io::stdin(), &mut buf).map_err(|e| format!("stdin: {e}"))?;
+                    serde_json::from_str(&buf).map_err(|e| format!("bad JSON args: {e}"))?
+                }
                 Some(s) => serde_json::from_str(s).map_err(|e| format!("bad JSON args: {e}"))?,
                 None => json!({}),
             };
@@ -332,7 +364,7 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
         }
         view => {
             args["name"] = json!(if view == "list" { cli.pos.get(1).map(String::as_str).unwrap_or("today") } else { view });
-            args["tags"] = json!(cli.tags);
+            args["tags"] = json!(cli.tags());
             cli.copy(&mut args, &[("--by", "source"), ("--q", "q"), ("--limit", "limit")]);
             "view"
         }

@@ -29,7 +29,6 @@ enum Theme {
     static let tagEdge = dyn(0xA9A7A1, 0x6A6D74)
     static let card = dyn(0xFFFFFF, 0x2C2E32)
     static let cardEdge = dyn(0xE0DED8, 0x3D4045)
-    static let btnOffText = dyn(0x8F8B82, 0x444442)
     static let onAccent = rgb(0x1B1B1A)
     /// Keycaps: a face a step lighter than anything they sit on, and a hairline edge.
     static let keyFace = dyn(0xFFFFFF, 0x34363B)

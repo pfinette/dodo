@@ -534,3 +534,38 @@ fn waiting_todos_leave_lists_and_come_back_when_due() {
     assert_eq!((n["state"].as_str(), n["date"].as_str()), (Some("open"), Some("2026-11-20")));
     assert_eq!(t.ok("todo.complete", json!({ "ids": [sent] }))["todos"][0]["state"], "done");
 }
+
+#[test]
+fn fixed_repeat_keeps_its_grid_when_a_todo_moves() {
+    let mut t = T::new();
+    let a = t.ok("todo.add", json!({ "text": "Pay rent", "date": "2026-12-04", "repeat": "every fri", "parse": false }))["id"].as_str().unwrap().to_string();
+    t.ok("todo.date", json!({ "ids": [a], "date": "2026-12-03" }));
+    let out = t.ok("todo.complete", json!({ "ids": [a] }));
+    assert_eq!(out["next"][0]["date"], "2026-12-11");
+
+    let b = t.ok("todo.add", json!({ "text": "Water", "date": "2026-12-04", "repeat": "every fri", "parse": false }))["id"].as_str().unwrap().to_string();
+    t.ok("todo.date", json!({ "ids": [b], "date": "2026-12-07" }));
+    let out = t.ok("todo.complete", json!({ "ids": [b] }));
+    assert_eq!(out["next"][0]["date"], "2026-12-11");
+}
+
+#[test]
+fn waiting_todos_keep_their_date_and_stay_unplanned() {
+    let mut t = T::new();
+    let id = t.add("Proposal");
+    t.ok("todo.wait", json!({ "ids": [id] }));
+    assert!(t.err("todo.date", json!({ "ids": [id], "date": null })).contains("needs a date"));
+    assert!(t.err("todo.edit", json!({ "id": id, "date": null })).contains("needs a date"));
+    assert!(t.err("plan.set", json!({ "ids": [id] })).contains("waiting"));
+}
+
+#[test]
+fn search_ignores_case_beyond_ascii() {
+    let mut t = T::new();
+    t.add("Über uns page");
+    t.ok("note.add", json!({ "body": "Überraschung 50% off" }));
+    let found = t.ok("search", json!({ "q": "über" }));
+    assert_eq!(found["todos"].as_array().unwrap().len(), 1);
+    assert_eq!(t.ok("note.list", json!({ "q": "ÜBERR" })).as_array().unwrap().len(), 1);
+    assert_eq!(t.ok("search", json!({ "q": "%" }))["notes"].as_array().unwrap().len(), 1);
+}

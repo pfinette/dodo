@@ -282,7 +282,6 @@ final class Store: ObservableObject {
             todos = newTodos
             plan = newPlan
             notes = newNotes
-            status = nil
             rebuild()
         } catch {
             flash(error.localizedDescription)
@@ -360,7 +359,9 @@ final class Store: ObservableObject {
         Task.detached {
             let p = Process()
             p.executableURL = bin
-            p.arguments = ["raw", "capture.import", args]
+            p.arguments = ["raw", "capture.import", "-"]
+            let input = Pipe()
+            p.standardInput = input
             p.standardOutput = FileHandle.nullDevice
             p.standardError = FileHandle.nullDevice
             let ok = await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
@@ -368,7 +369,18 @@ final class Store: ObservableObject {
                 do { try p.run() } catch {
                     p.terminationHandler = nil
                     cont.resume(returning: false)
+                    return
                 }
+
+                // A hung import would otherwise leave `pulling` set forever.
+                Task.detached {
+                    try? await Task.sleep(nanoseconds: 60_000_000_000)
+                    if p.isRunning { p.terminate() }
+                }
+
+                // Stdin carries the JSON, since a large argv fails with E2BIG. A kill ends a blocked write with EPIPE.
+                try? input.fileHandleForWriting.write(contentsOf: Data(args.utf8))
+                try? input.fileHandleForWriting.close()
             }
             await MainActor.run {
                 self.pulling = false

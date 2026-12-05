@@ -8,6 +8,10 @@ The contract between the Rust core (`cli/`) and its two clients, the `doit` CLI 
 - Request: `{"id":7,"cmd":"todo.complete","args":{"id":"k3f9qa"}}`
 - Success: `{"id":7,"ok":<result>}`
 - Failure: `{"id":7,"err":"no todo k3f9qa"}`
+
+One-shot: `doit raw CMD '{"json":"args"}'` runs one command and prints its result. `doit raw CMD -` reads the args JSON from stdin, which suits payloads too big for argv (`doit raw capture.import -`).
+
+The CLI errors on a flag the command doesn't read (`doit wait ID --date fri`) instead of ignoring it.
 - A line that isn't UTF-8 or JSON gets `{"id":null,"err":"bad request: …"}`, and `serve` reads on.
 - Event: `{"event":"changed"}`, sent within about 250 ms of a commit by another process, such as the CLI or a phone pull. `serve`'s own commits raise none, since the app refetches after each write. The app refetches what it shows.
 - Replies carry the request's `id` and can arrive out of order. A `todo.add` whose text holds a link runs beside other requests, since its title lookup can take seconds, and its commit raises a change event.
@@ -97,11 +101,11 @@ The contract between the Rust core (`cli/`) and its two clients, the `doit` CLI 
 |---|---|---|
 | `todo.add` | `text`, `notes?`, `date?`, `tags?`, `repeat?`, `parse?` (default true) | Todo |
 | `todo.show` | `id` | Todo |
-| `todo.edit` | `id`, `title?`, `notes?`, `date?`, `scope?` (`this` or `all`) | Todo |
+| `todo.edit` | `id`, `title?`, `notes?`, `date?`, `scope?` (`this` or `all`) | Todo. A null `date` on a waiting todo is an error |
 | `todo.complete` | `ids` | `{"todos":[Todo], "next":[Todo]}`, where `next` holds new repeat instances. Works on open and waiting todos |
 | `todo.reopen` | `ids` | `{"todos":[Todo]}`. Works on done and deleted todos |
 | `todo.delete` | `ids` | `{"todos":[Todo], "next":[Todo]}`. Deleting a repeat instance skips to the next one |
-| `todo.date` | `ids`, `date` | `{"todos":[Todo]}` |
+| `todo.date` | `ids`, `date` | `{"todos":[Todo]}`. A null date on a waiting todo is an error |
 | `todo.wait` | `ids`, `on?` (default true), `date?` | `{"todos":[Todo]}`. On marks open todos waiting until `date`, default a week out. On a waiting todo it only moves the date, when one is given. Off makes waiting todos open and keeps their date. Other todos are skipped |
 | `todo.tag` | `ids`, `add?`, `remove?`, `toggle?` (tag names), `scope?` | `{"todos":[Todo]}`. Unknown names create the tag. Toggle removes the tag when every todo has it, else adds it to all |
 | `todo.repeat` | `id`, `repeat` (rule text such as `every 2 weeks`, or `null` to end the series). Any other value is an error | Todo |
@@ -117,7 +121,7 @@ The contract between the Rust core (`cli/`) and its two clients, the `doit` CLI 
 |---|---|---|
 | `view` | `name`, `tags?` (focus filter, any of), `source?`, `q?`, `limit?` | `{"name":…, "todos":[Todo], "plan":[PlanItem]?}` |
 | `counts` | `tags?` | `{"inbox":2, "today":7, "overdue":3, "scheduled":31, "anytime":14, "waiting":4, "untagged":6, "notes":12, "plan_done":2, "plan_total":6, "tags":{"work":5}}` |
-| `search` | `q` | `{"todos":[Todo], "notes":[Note]}`. Open and done todos, open first, at most 100. Deleted todos are left out |
+| `search` | `q` | `{"todos":[Todo], "notes":[Note]}`. Open and done todos, open first, at most 100. Deleted todos are left out. Matching ignores case for all of Unicode |
 
 View names:
 
@@ -142,7 +146,7 @@ PlanItem is `{"rank":1, "todo":Todo}`.
 |---|---|---|
 | `plan.show` | `date?` (default today) | `{"date":…, "items":[PlanItem]}` |
 | `plan.candidates` | `date?` (default tomorrow) | `{"date":…, "groups":[{"key":"carried","todos":[Todo]}, …]}` |
-| `plan.set` | `date?` (default tomorrow), `ids` (ranked) | the plan, as `plan.show` returns it |
+| `plan.set` | `date?` (default tomorrow), `ids` (ranked) | the plan, as `plan.show` returns it. A waiting todo in `ids` is an error |
 
 - Candidate groups come in the order of SPEC 3.83: `carried`, `dated`, `overdue`, `waiting`, `inbox`, `rest`. A todo appears in the first group that holds it, so `rest` holds every open todo the others don't, undated newest first, then dated by date.
 - `carried` holds the open items of the latest earlier plan. `dated` holds todos dated on the plan's date. `overdue` holds todos dated before the plan's date. `waiting` holds waiting todos due by the plan's date, for review only. The other groups hold open todos.

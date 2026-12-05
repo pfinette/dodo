@@ -561,7 +561,7 @@ struct CandidatesScreen: View {
     @FocusState private var typing: Bool
 
     private static let names = [
-        "dated": "Dated on the day", "overdue": "Overdue", "waiting": "Waiting", "inbox": "Inbox", "rest": "Everything else", "search": "Search",
+        "dated": "Dated on the day", "overdue": "Overdue", "waiting": "Waiting", "inbox": "Inbox", "rest": "Everything else",
     ]
 
     private func name(_ key: String) -> String {

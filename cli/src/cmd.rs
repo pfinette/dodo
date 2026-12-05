@@ -32,8 +32,8 @@ pub fn dispatch(conn: &mut Connection, ctx: &Ctx, cmd: &str, args: &Value) -> Re
             let mut sql = String::from("n.archived = ?1");
             let mut params = vec![rusqlite::types::Value::Integer(a.bool("archived") as i64)];
             if let Some(q) = a.opt_str("q").filter(|q| !q.is_empty()) {
-                sql.push_str(" AND (n.title LIKE ?2 ESCAPE '\\' OR n.body LIKE ?2 ESCAPE '\\')");
-                params.push(rusqlite::types::Value::Text(views::like(q)));
+                sql.push_str(" AND (contains_ci(n.title, ?2) OR contains_ci(n.body, ?2))");
+                params.push(rusqlite::types::Value::Text(q.into()));
             }
             return Ok(json!(store::notes(conn, &sql, &params)?));
         }
@@ -83,6 +83,9 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
                 set.insert("notes".into(), json!(notes));
             }
             if let Some(d) = a.date("date", today)? {
+                if d.is_none() && t.state == "waiting" {
+                    return err("a waiting todo needs a date");
+                }
                 set.insert("date".into(), json!(d.map(|d| d.to_string())));
             }
             store::update_todo(tx, id, set.clone())?;
@@ -155,7 +158,10 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
             let Some(date) = a.date("date", today)? else { return err("date is required (null clears it)") };
             let mut todos = vec![];
             for id in a.ids()? {
-                store::todo(tx, today, &id)?;
+                let t = store::todo(tx, today, &id)?;
+                if date.is_none() && t.state == "waiting" {
+                    return err("a waiting todo needs a date");
+                }
                 store::update_todo(tx, &id, row(vec![("date", json!(date.map(|d| d.to_string())))]))?;
                 todos.push(store::todo(tx, today, &id)?);
             }
@@ -230,7 +236,7 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
                             tx.update(
                                 "series",
                                 &key(&s.id),
-                                row(vec![("rule", json!(rule)), ("mode", json!(r.mode.as_str())), ("active", json!(1))]),
+                                row(vec![("rule", json!(rule)), ("mode", json!(r.mode.as_str())), ("active", json!(1)), ("last_due", Value::Null)]),
                             )?;
                             if t.state != "open" {
                                 store::spawn_next(tx, &s.id, t.date.as_deref().and_then(Date::parse_iso))?;
@@ -307,16 +313,10 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
             }
 
             // Every todo, note and series with `name` gets `into`, then `name` goes.
-            for (link, col) in [("todo_tag", "todo_id"), ("note_tag", "note_id"), ("series_tag", "series_id")] {
-                let owners: Vec<String> = tx
-                    .prepare(&format!("SELECT {col} FROM {link} WHERE tag_id = ?1"))?
-                    .query_map([&id], |r| r.get(0))?
-                    .collect::<Result<_, _>>()?;
-                for o in owners {
-                    tx.delete(link, &[(col, json!(o)), ("tag_id", json!(id))])?;
-                    if tx.get(link, &[(col, json!(o)), ("tag_id", json!(into_id))])?.is_none() {
-                        tx.insert(link, row(vec![(col, json!(o)), ("tag_id", json!(into_id))]))?;
-                    }
+            for (link, col, o) in store::tag_links(tx, &id)? {
+                tx.delete(link, &[(col, json!(o)), ("tag_id", json!(id))])?;
+                if tx.get(link, &[(col, json!(o)), ("tag_id", json!(into_id))])?.is_none() {
+                    tx.insert(link, row(vec![(col, json!(o)), ("tag_id", json!(into_id))]))?;
                 }
             }
             tx.delete("tag", &key(&id))?;
@@ -325,14 +325,8 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
         "tag.delete" => {
             let name = store::tag_name(a.str("name")?)?;
             let Some(id) = store::tag_id(tx, &name)? else { return err(format!("no tag {name}")) };
-            for (link, col) in [("todo_tag", "todo_id"), ("note_tag", "note_id"), ("series_tag", "series_id")] {
-                let owners: Vec<String> = tx
-                    .prepare(&format!("SELECT {col} FROM {link} WHERE tag_id = ?1"))?
-                    .query_map([&id], |r| r.get(0))?
-                    .collect::<Result<_, _>>()?;
-                for o in owners {
-                    tx.delete(link, &[(col, json!(o)), ("tag_id", json!(id))])?;
-                }
+            for (link, col, o) in store::tag_links(tx, &id)? {
+                tx.delete(link, &[(col, json!(o)), ("tag_id", json!(id))])?;
             }
             tx.delete("tag", &key(&id))?;
             (format!("tag delete {name}"), json!({}))

@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Ending editing commits the open card. Quit then waits up to 2 s for its write to land.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        QuickEntry.shared.flush()
         NSApp.windows.forEach { $0.makeFirstResponder(nil) }
         Task { @MainActor in
             // The commit starts on SwiftUI's next turn, so give it a moment before checking.
