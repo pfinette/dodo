@@ -48,7 +48,7 @@ Global: --json  --dry-run  --actor A   ($DOIT_DB, $DOIT_ACTOR, $DOIT_TODAY)";
 
 const BOOL_FLAGS: &[&str] = &[
     "--json", "--dry-run", "--all", "--raw", "--archived", "--pin", "--unpin", "--force", "--md",
-    "--archive", "--unarchive", "--help", "--off",
+    "--archive", "--unarchive", "--help", "--off", "--version",
 ];
 
 struct Cli {
@@ -143,6 +143,10 @@ fn run(argv: Vec<String>) -> Result<(), String> {
     let cli = Cli::parse(argv)?;
     if cli.has("--help") || cli.pos.first().map(String::as_str) == Some("help") {
         println!("{HELP}");
+        return Ok(());
+    }
+    if cli.has("--version") {
+        println!("doit {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
     let actor = cli
