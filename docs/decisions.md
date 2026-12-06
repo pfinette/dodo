@@ -45,6 +45,7 @@
 | D39 | 2026-11-30 | In the plan, the next step's number is a full green fill. Done steps' numbers are accent text on accent at 20% over the screen (`doneTint`). Unplanned slots stay outlined. Supersedes the lit done steps and outlined next step of D25 | Full green on done steps pulled the eye to finished work. The next step is the one to do, and the title meter already counts what's done |
 | D40 | 2026-12-01 | Keys are keycaps: a capsule with a hairline edge, a face a step lighter than the screen, and the legend in DIN. The main key on a screen (PLAN, COMMIT, SET) is lit, a green fill with an ink legend. Switches are a track with a raised thumb. ⌘/ opens its own window, picking a date opens a flat month calendar, and planning captions are short names with the instructions in a plain sentence. Supersedes "no outlined buttons" in plan §3.1 | Bare-word keys in the same DIN capitals as captions read as captions (PLAN the key beside PLAN the heading). The shortcuts sheet was wider than the window, which blocked dragging and Quit. The system calendar brought system blue. Learned on rdcl Invoice first |
 | D41 | 2026-12-03 | A done plan step's title is struck through, on top of its dimmed text and tinted number. Todos outside the plan are not | A dimmed title alone reads as quieter, not finished. The line makes a finished step read as crossed off the list |
+| D42 | 2026-12-06 | Doit is renamed Dodo, for the bird and for "do do". The app, Swift target and Reminders list are `Dodo`, the bundle is `local.dodo`, the CLI and crate are `dodo`, data lives in `~/.config/dodo/dodo.db`, and env vars start `DODO_`. The Keychain item and Storage Box folder keep `al1-capture`. Supersedes D35's names | Dodo is free to publish. The repo is public with MIT-licensed releases again. The icon is a dodo head in ink on the Braun face, with a green eye |
 
 ## Open
 
@@ -57,6 +58,6 @@ Calls made during the build. Each is implemented as stated, and confirming it mo
 | Q24 | Should D23's spikes be throwaway code? | No. Each spike became the production component, and all three risks are retired (plan §1.5) |
 | Q25 | What does closing quick entry by clicking away do? | Saves non-empty text, as Things does. Esc discards |
 | Q28 | Which keys, syntax and view slot does waiting get? | ⌘⇧K toggles in lists and the palette, W toggles and K resolves in planning, `~` marks captures, and the Waiting view sits after Anytime at ⌘5, which moves Untagged … Trash down one key. The card has a WAITING chip next to TO NOTE and takes ⌘⇧K. Waiting rows draw a dashed checkbox |
-| Q27 | Does closing the window quit Doit? | No. The app keeps running for the ⌃Space hotkey and the phone pull. A Dock click reopens the window, and ⌘Q quits |
+| Q27 | Does closing the window quit Dodo? | No. The app keeps running for the ⌃Space hotkey and the phone pull. A Dock click reopens the window, and ⌘Q quits |
 
 Proposals and their reasoning are in `docs/plan.md`.

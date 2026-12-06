@@ -1,6 +1,6 @@
 // capture.import on a temp database.
 
-use doit::cmd::{dispatch, Ctx};
+use dodo::cmd::{dispatch, Ctx};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -12,11 +12,11 @@ struct T {
 
 impl T {
     fn new() -> T {
-        std::env::set_var("DOIT_TODAY", "2026-11-24");
-        std::env::set_var("DOIT_NO_FETCH", "1");
-        let dir = std::env::temp_dir().join(format!("doit-cap-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
+        std::env::set_var("DODO_TODAY", "2026-11-24");
+        std::env::set_var("DODO_NO_FETCH", "1");
+        let dir = std::env::temp_dir().join(format!("dodo-cap-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
         let _ = std::fs::remove_dir_all(&dir);
-        T { conn: doit::db::open(&dir.join("doit.db")).unwrap() }
+        T { conn: dodo::db::open(&dir.join("dodo.db")).unwrap() }
     }
 
     fn run(&mut self, cmd: &str, args: Value) -> Result<Value, String> {

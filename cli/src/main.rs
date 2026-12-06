@@ -1,50 +1,50 @@
-// doit: the CLI. Each subcommand builds a protocol request (docs/protocol.md) and calls `cmd::dispatch`,
-// the same function `doit serve` calls for the app.
+// dodo: the CLI. Each subcommand builds a protocol request (docs/protocol.md) and calls `cmd::dispatch`,
+// the same function `dodo serve` calls for the app.
 
 use serde_json::{json, Map, Value};
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::process::exit;
-use doit::cmd::{dispatch, Ctx};
-use doit::db;
+use dodo::cmd::{dispatch, Ctx};
+use dodo::db;
 
-const HELP: &str = "doit — Pascal's todos
+const HELP: &str = "dodo — Pascal's todos
 
-  doit [VIEW]                       list a view: today (default), inbox, scheduled, anytime,
+  dodo [VIEW]                       list a view: today (default), inbox, scheduled, anytime,
                                    waiting, untagged, logbook, trash, tag:NAME
       --tag T --by ACTOR --q TEXT --limit N
-  doit add TEXT [--notes N] [--date D] [--tag T]... [--repeat R] [--raw]
-  doit show ID
-  doit edit ID [--title T] [--notes N] [--date D|none] [--all]
-  doit done|reopen|rm ID...
-  doit date ID... WHEN             WHEN: tomorrow, fri, next week, in 3w, dec 3, none
-  doit wait ID... [WHEN]            waiting, check back WHEN (default in a week)
-  doit wait --off ID...             open again
-  doit tag ID... +NAME -NAME ~NAME [--all]    add, remove, toggle
-  doit repeat ID RULE|none          RULE: \"every 2 weeks\", \"every mon after done\"
-  doit to-note ID...
-  doit search TEXT
-  doit counts
-  doit plan [--date D]              show a day's plan
-  doit plan set ID... [--date D]    plan a day, default tomorrow
-  doit plan candidates [--date D]
-  doit tags                         list tags
-  doit tags add|edit|rm NAME [--letter L|none] [--pin|--unpin] [--rename N] [--sort N]
-  doit tags merge NAME INTO         move NAME's todos and notes to INTO, then delete NAME
-  doit note [list] [--archived] [--q TEXT]
-  doit note add BODY [--title T] [--tag T]...
-  doit note edit ID [--title T] [--body B] [--pin|--unpin] [--archive|--unarchive]
-  doit note rm ID...
-  doit note todo ID
-  doit log [--limit N] [--by ACTOR]
-  doit undo [BATCH] [--force]
-  doit export [--md]
-  doit import things FILE
-  doit parse TEXT
-  doit raw CMD [JSON]               send any protocol command
-  doit serve                        JSON lines on stdin/stdout, for the app
+  dodo add TEXT [--notes N] [--date D] [--tag T]... [--repeat R] [--raw]
+  dodo show ID
+  dodo edit ID [--title T] [--notes N] [--date D|none] [--all]
+  dodo done|reopen|rm ID...
+  dodo date ID... WHEN             WHEN: tomorrow, fri, next week, in 3w, dec 3, none
+  dodo wait ID... [WHEN]            waiting, check back WHEN (default in a week)
+  dodo wait --off ID...             open again
+  dodo tag ID... +NAME -NAME ~NAME [--all]    add, remove, toggle
+  dodo repeat ID RULE|none          RULE: \"every 2 weeks\", \"every mon after done\"
+  dodo to-note ID...
+  dodo search TEXT
+  dodo counts
+  dodo plan [--date D]              show a day's plan
+  dodo plan set ID... [--date D]    plan a day, default tomorrow
+  dodo plan candidates [--date D]
+  dodo tags                         list tags
+  dodo tags add|edit|rm NAME [--letter L|none] [--pin|--unpin] [--rename N] [--sort N]
+  dodo tags merge NAME INTO         move NAME's todos and notes to INTO, then delete NAME
+  dodo note [list] [--archived] [--q TEXT]
+  dodo note add BODY [--title T] [--tag T]...
+  dodo note edit ID [--title T] [--body B] [--pin|--unpin] [--archive|--unarchive]
+  dodo note rm ID...
+  dodo note todo ID
+  dodo log [--limit N] [--by ACTOR]
+  dodo undo [BATCH] [--force]
+  dodo export [--md]
+  dodo import things FILE
+  dodo parse TEXT
+  dodo raw CMD [JSON]               send any protocol command
+  dodo serve                        JSON lines on stdin/stdout, for the app
 
-Global: --json  --dry-run  --actor A   ($DOIT_DB, $DOIT_ACTOR, $DOIT_TODAY)";
+Global: --json  --dry-run  --actor A   ($DODO_DB, $DODO_ACTOR, $DODO_TODAY)";
 
 const BOOL_FLAGS: &[&str] = &[
     "--json", "--dry-run", "--all", "--raw", "--archived", "--pin", "--unpin", "--force", "--md",
@@ -133,7 +133,7 @@ fn main() {
     match run(argv) {
         Ok(()) => {}
         Err(e) => {
-            eprintln!("doit: {e}");
+            eprintln!("dodo: {e}");
             exit(1);
         }
     }
@@ -146,20 +146,20 @@ fn run(argv: Vec<String>) -> Result<(), String> {
         return Ok(());
     }
     if cli.has("--version") {
-        println!("doit {}", env!("CARGO_PKG_VERSION"));
+        println!("dodo {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
     let actor = cli
         .get("--actor")
         .map(String::from)
-        .or_else(|| std::env::var("DOIT_ACTOR").ok())
+        .or_else(|| std::env::var("DODO_ACTOR").ok())
         .unwrap_or_else(|| {
             if std::env::var("CLAUDECODE").as_deref() == Ok("1") { "claude".into() } else { "cli".into() }
         });
     let path = db::default_path();
     if cli.pos.first().map(String::as_str) == Some("serve") {
         let actor = cli.get("--actor").unwrap_or("pascal");
-        return doit::serve::run(&path, actor).map_err(|e| e.0);
+        return dodo::serve::run(&path, actor).map_err(|e| e.0);
     }
     let (cmd, mut args) = request(&cli)?;
     let json_out = cli.has("--json");
@@ -218,7 +218,7 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
             let rest = cli.pos.get(1..).unwrap_or(&[]);
             let n = rest.iter().take_while(|p| is_id(p)).count();
             if n == 0 || n == rest.len() {
-                return Err("usage: doit date ID... WHEN".into());
+                return Err("usage: dodo date ID... WHEN".into());
             }
             let when = rest[n..].join(" ");
             args["ids"] = json!(rest[..n]);
@@ -229,7 +229,7 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
             let rest = cli.pos.get(1..).unwrap_or(&[]);
             let n = rest.iter().take_while(|p| is_id(p)).count();
             if n == 0 {
-                return Err("usage: doit wait ID... [WHEN]".into());
+                return Err("usage: dodo wait ID... [WHEN]".into());
             }
             args["ids"] = json!(rest[..n]);
             args["on"] = json!(!cli.has("--off"));
@@ -278,7 +278,7 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
         "export" => { args["format"] = json!(if cli.has("--md") { "md" } else { "json" }); "export" }
         "import" => {
             if cli.arg(1, "source")? != "things" {
-                return Err("usage: doit import things FILE".into());
+                return Err("usage: dodo import things FILE".into());
             }
             args["path"] = json!(cli.arg(2, "file")?);
             "import.things"

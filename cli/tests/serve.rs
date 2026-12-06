@@ -1,4 +1,4 @@
-// `doit serve` as the app runs it: the real binary on a temp database.
+// `dodo serve` as the app runs it: the real binary on a temp database.
 
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
@@ -15,10 +15,10 @@ struct Serve {
 
 impl Serve {
     fn start(name: &str) -> Serve {
-        let dir = std::env::temp_dir().join(format!("doit-serve-{}-{name}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("dodo-serve-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let db = dir.join("doit.db");
-        let mut child = Self::doit(&db).arg("serve").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        let db = dir.join("dodo.db");
+        let mut child = Self::dodo(&db).arg("serve").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
         let stdin = child.stdin.take().unwrap();
         let out = BufReader::new(child.stdout.take().unwrap());
         let (tx, lines) = channel();
@@ -30,9 +30,9 @@ impl Serve {
         Serve { child, stdin, lines, db }
     }
 
-    fn doit(db: &std::path::Path) -> Command {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_doit"));
-        c.env("DOIT_DB", db).env("DOIT_TODAY", "2026-11-24").env("DOIT_NO_FETCH", "1");
+    fn dodo(db: &std::path::Path) -> Command {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_dodo"));
+        c.env("DODO_DB", db).env("DODO_TODAY", "2026-11-24").env("DODO_NO_FETCH", "1");
         c
     }
 
@@ -65,7 +65,7 @@ fn reads_do_not_swallow_an_outside_commit() {
     assert!(s.wait(|v| v["id"] == 1).is_some());
 
     // Reads keep arriving around the CLI's commit, as they do while quick entry parses each keystroke.
-    let mut cli = Serve::doit(&s.db).args(["add", "from the cli"]).stdout(Stdio::null()).spawn().unwrap();
+    let mut cli = Serve::dodo(&s.db).args(["add", "from the cli"]).stdout(Stdio::null()).spawn().unwrap();
     for id in 2..60 {
         s.send(id, "parse", json!({ "text": "x" }));
         std::thread::sleep(Duration::from_millis(10));

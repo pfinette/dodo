@@ -2,7 +2,7 @@
 
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU64, Ordering};
-use doit::cmd::{dispatch, Ctx};
+use dodo::cmd::{dispatch, Ctx};
 
 static N: AtomicU64 = AtomicU64::new(0);
 
@@ -13,12 +13,12 @@ struct T {
 
 impl T {
     fn new() -> T {
-        std::env::set_var("DOIT_TODAY", "2026-11-24");
-        std::env::set_var("DOIT_NO_FETCH", "1");
-        let dir = std::env::temp_dir().join(format!("doit-test-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
+        std::env::set_var("DODO_TODAY", "2026-11-24");
+        std::env::set_var("DODO_NO_FETCH", "1");
+        let dir = std::env::temp_dir().join(format!("dodo-test-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
         let _ = std::fs::remove_dir_all(&dir);
-        let path = dir.join("doit.db");
-        T { conn: doit::db::open(&path).unwrap(), ctx: Ctx { actor: "pascal".into() } }
+        let path = dir.join("dodo.db");
+        T { conn: dodo::db::open(&path).unwrap(), ctx: Ctx { actor: "pascal".into() } }
     }
 
     fn ok(&mut self, cmd: &str, args: Value) -> Value {
@@ -327,7 +327,7 @@ fn opening_a_version_1_database_anchors_its_series() {
     let path = t.conn.path().unwrap().to_string();
     t.conn.execute("UPDATE series SET rule = 'FREQ=WEEKLY;INTERVAL=2;BYDAY=TU'", []).unwrap();
     t.conn.execute("UPDATE meta SET value = '1' WHERE key = 'schema_version'", []).unwrap();
-    t.conn = doit::db::open(std::path::Path::new(&path)).unwrap();
+    t.conn = dodo::db::open(std::path::Path::new(&path)).unwrap();
     let rule: String = t.conn.query_row("SELECT rule FROM series", [], |r| r.get(0)).unwrap();
     assert_eq!(rule, "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU;DTSTART=2026-11-24");
     t.ok("todo.date", json!({ "ids": [id], "date": "2026-12-01" }));
@@ -407,7 +407,7 @@ fn daily_upkeep_purges_old_trash_and_logbook() {
     t.ok("todo.complete", json!({ "ids": [old_done, new_done] }));
     t.ok("todo.delete", json!({ "ids": [old_trash, new_trash] }));
     let day = 86_400_000i64;
-    let now = doit::db::now_ms();
+    let now = dodo::db::now_ms();
     let set = |t: &T, col: &str, id: &str, at: i64| {
         t.conn.execute(&format!("UPDATE todo SET {col} = ?1 WHERE id = ?2"), rusqlite::params![at, id]).unwrap();
     };
@@ -429,7 +429,7 @@ fn daily_upkeep_drops_change_log_older_than_90_days() {
     t.add("Old");
     t.add("Recent");
     let day = 86_400_000i64;
-    t.conn.execute("UPDATE batch SET at = ?1 WHERE id = 1", [doit::db::now_ms() - 91 * day]).unwrap();
+    t.conn.execute("UPDATE batch SET at = ?1 WHERE id = 1", [dodo::db::now_ms() - 91 * day]).unwrap();
     t.conn.execute("DELETE FROM meta WHERE key = 'last_snapshot'", []).unwrap();
     t.add("trigger");
     let count = |t: &T, sql: &str| t.conn.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
@@ -444,7 +444,7 @@ fn daily_upkeep_drops_a_series_with_no_todos_left() {
     let id = t.add("Water plants every week #home");
     t.ok("todo.repeat", json!({ "id": id, "repeat": null }));
     t.ok("todo.complete", json!({ "ids": [id] }));
-    t.conn.execute("UPDATE todo SET completed_at = ?1 WHERE id = ?2", rusqlite::params![doit::db::now_ms() - 91 * 86_400_000i64, id]).unwrap();
+    t.conn.execute("UPDATE todo SET completed_at = ?1 WHERE id = ?2", rusqlite::params![dodo::db::now_ms() - 91 * 86_400_000i64, id]).unwrap();
     t.conn.execute("DELETE FROM meta WHERE key = 'last_snapshot'", []).unwrap();
     t.add("trigger");
     let count = |t: &T, sql: &str| t.conn.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
@@ -457,7 +457,7 @@ fn age_counts_calendar_days_to_the_pinned_today() {
     let mut t = T::new();
     let id = t.add("Old idea");
 
-    // 2026-11-20 12:00 UTC, the 20th in any US time zone. DOIT_TODAY is 2026-11-24.
+    // 2026-11-20 12:00 UTC, the 20th in any US time zone. DODO_TODAY is 2026-11-24.
     t.conn.execute("UPDATE todo SET created_at = 1795176000000 WHERE id = ?1", [&id]).unwrap();
     assert_eq!(t.ok("todo.show", json!({ "id": id }))["age_days"], 4);
 }

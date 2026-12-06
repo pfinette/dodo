@@ -4,9 +4,9 @@ use std::process::Command;
 
 const TITLE_MAX: usize = 300;
 
-/// The page's `<title>`, or None when the page can't be fetched. `$DOIT_NO_FETCH` skips the network.
+/// The page's `<title>`, or None when the page can't be fetched. `$DODO_NO_FETCH` skips the network.
 pub fn title(url: &str) -> Option<String> {
-    if std::env::var_os("DOIT_NO_FETCH").is_some() {
+    if std::env::var_os("DODO_NO_FETCH").is_some() {
         return None;
     }
     if !public_host(url) {
@@ -14,14 +14,14 @@ pub fn title(url: &str) -> Option<String> {
     }
     let out = Command::new("/usr/bin/curl")
         .args(["-sgL", "--max-redirs", "3", "--max-time", "4", "--max-filesize", "2000000", "--proto", "=http,https", "--proto-redir", "=http,https"])
-        .args(["-A", "Mozilla/5.0 (Macintosh) Doit", "--", url])
+        .args(["-A", "Mozilla/5.0 (Macintosh) Dodo", "--", url])
         .output()
         .ok()?;
     extract(&String::from_utf8_lossy(&out.stdout))
 }
 
 /// False for localhost, `.local` names and loopback, private or link-local addresses, so a pasted
-/// link can't make Doit probe the local network.
+/// link can't make Dodo probe the local network.
 fn public_host(url: &str) -> bool {
     let rest = url.split_once("://").map_or(url, |(_, r)| r);
     let auth = rest.split(['/', '?', '#']).next().unwrap_or("");

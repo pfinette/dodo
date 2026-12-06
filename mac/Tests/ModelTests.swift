@@ -1,5 +1,5 @@
 import XCTest
-@testable import Doit
+@testable import Dodo
 
 // Decodes real output of the core into the app's Codable mirrors, so a shape change on either side fails here.
 // Needs `cargo build` first. Runs on a temp database.
@@ -9,19 +9,19 @@ final class ModelTests: XCTestCase {
     private var db = ""
 
     override func setUp() {
-        db = NSTemporaryDirectory() + "doit-model-\(UUID().uuidString)/doit.db"
+        db = NSTemporaryDirectory() + "dodo-model-\(UUID().uuidString)/dodo.db"
     }
 
     private func core(_ args: [String]) throws -> Data {
         let bin = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../target/debug/doit").standardized
+            .appendingPathComponent("../../target/debug/dodo").standardized
         guard FileManager.default.isExecutableFile(atPath: bin.path) else {
             throw XCTSkip("run cargo build first")
         }
         let p = Process()
         p.executableURL = bin
         p.arguments = args
-        p.environment = ["DOIT_DB": db, "DOIT_TODAY": "2026-11-24", "DOIT_NO_FETCH": "1", "DOIT_ACTOR": "pascal"]
+        p.environment = ["DODO_DB": db, "DODO_TODAY": "2026-11-24", "DODO_NO_FETCH": "1", "DODO_ACTOR": "pascal"]
         let out = Pipe()
         p.standardOutput = out
         try p.run()

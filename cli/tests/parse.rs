@@ -1,6 +1,6 @@
-use doit::dates::Date;
-use doit::parse::{parse, parse_date, parse_repeat, Span};
-use doit::repeat::Mode;
+use dodo::dates::Date;
+use dodo::parse::{parse, parse_date, parse_repeat, Span};
+use dodo::repeat::Mode;
 
 fn d(s: &str) -> Date {
     Date::parse_iso(s).unwrap()

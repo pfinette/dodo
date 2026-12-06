@@ -1,4 +1,4 @@
-# Doit — Spec v0.3
+# Dodo — Spec v0.3
 
 Settled spec. The stack and look are decided (§7), and the V1 build is under way. Decisions and their dates are in `docs/decisions.md`.
 
@@ -16,7 +16,7 @@ Settled spec. The stack and look are decided (§7), and the V1 build is under wa
 
 ## 1. Background
 
-Doit replaces Things. How Things was actually used shaped the concept list: no projects, checklists or deadlines, tags instead of areas, and a daily plan in place of This Evening.
+Dodo replaces Things. How Things was actually used shaped the concept list: no projects, checklists or deadlines, tags instead of areas, and a daily plan in place of This Evening.
 
 ---
 
@@ -54,7 +54,7 @@ Doit replaces Things. How Things was actually used shaped the concept list: no p
   - Only a one-line capture of at most 1,000 characters is parsed. A longer or multi-line one arrives with no tags, date or repeat. Its first line, cut to 200 characters, is the title, and its text, cut to 10,000 characters, is the notes.
 - 3.26 Items arrive when the Mac next picks them up. The Mac does not need to be awake when the phone captures.
 - 3.27 Transport:
-  - an iOS Shortcut adds each capture as a reminder on a Reminders list named `Doit`, which iCloud syncs
+  - an iOS Shortcut adds each capture as a reminder on a Reminders list named `Dodo`, which iCloud syncs
   - the Mac app checks the list every few minutes and on focus, imports each open reminder into the Inbox, then deletes it
 - 3.28 Capture works offline. Reminders holds the capture on the phone until it syncs.
 
@@ -116,7 +116,7 @@ There is no Someday. Parked ideas go to Notes. Parked todos stay in Anytime.
 The method: at the end of each day, pick up to six todos for tomorrow, rank them, work them in order, carry the unfinished ones forward.
 
 - 3.81 Planning is for tomorrow by default. A TODAY | TOMORROW switch in the planning window plans today instead.
-- 3.82 Planning for tomorrow opens at a set time, or on demand. The time is the `planTime` default ("HH:mm", default 20:00). Doit opens it once a day if it is running and tomorrow has no plan, and does not reopen it after Pascal cancels. The timed prompt comes to the front without taking the keyboard, and the Dock icon bounces.
+- 3.82 Planning for tomorrow opens at a set time, or on demand. The time is the `planTime` default ("HH:mm", default 20:00). Dodo opens it once a day if it is running and tomorrow has no plan, and does not reopen it after Pascal cancels. The timed prompt comes to the front without taking the keyboard, and the Dock icon bounces.
 - 3.83 Candidates are listed in this order: unfinished plan items from today, todos dated tomorrow, overdue todos, Inbox, then every other open todo, then search across everything. Due waiting todos are listed after overdue ones for review but can't be picked. A nudged one is open again and can be picked.
 - 3.84 Pascal picks and drags to rank. The cap is a soft 6. A seventh pick works but shows a warning.
 - 3.85 Picking a todo for the plan leaves its date unchanged.
@@ -165,7 +165,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 
 ### 3.13 Data
 
-- 3.131 One local SQLite file at `~/.config/doit/doit.db`, which restic backs up through `~/dotfiles`. The first write each day saves a `VACUUM INTO` snapshot, and 14 are kept.
+- 3.131 One local SQLite file at `~/.config/dodo/dodo.db`, which restic backs up through `~/dotfiles`. The first write each day saves a `VACUUM INTO` snapshot, and 14 are kept.
 - 3.132 Export to JSON and Markdown.
 - 3.133 One-time import from Things:
   - open todos with notes, dates and areas → tags
@@ -183,7 +183,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
   - The list's footer holds NEW, SEARCH and PLAN keys on the right, with PLAN lit green.
   - Status words show top right only when they have something to say: core offline, focus, overdue, and the plan when Today isn't showing.
   - Dates read "Wed 25 Nov", with the year added for dates outside the current year.
-- 3.142 Closing the window leaves Doit running, so the hotkey and the phone pull keep working. A Dock click reopens the window (Q27).
+- 3.142 Closing the window leaves Dodo running, so the hotkey and the phone pull keep working. A Dock click reopens the window (Q27).
 - 3.143 A core that misses two replies in a row is restarted. A core that keeps exiting waits longer before each restart, up to 30 s.
 
 ### 3.15 Waiting
@@ -194,8 +194,8 @@ A waiting todo is one where Pascal has done his part and someone else owes the n
 - 3.152 Its date is the check-back date. A waiting todo always has one. Marking a todo waiting sets the date a week out unless a date is given.
 - 3.153 Marking a todo waiting:
   - ⌘⇧K on a selected todo marks it waiting. On a waiting todo, ⌘⇧K makes it open again and keeps its date. The palette offers the same action, and the card has a WAITING chip, lit while the todo waits, and the same ⌘⇧K.
-  - In quick entry, phone capture and `doit add`, a lone `~` or a `~` glued to a date ("~fri") marks the capture waiting. A date anywhere in the title becomes the check-back date. A `~` glued to anything else ("~5 min") stays in the title.
-  - `doit wait <id>… [date]` marks todos waiting, and `doit wait --off <id>…` makes them open again.
+  - In quick entry, phone capture and `dodo add`, a lone `~` or a `~` glued to a date ("~fri") marks the capture waiting. A date anywhere in the title becomes the check-back date. A `~` glued to anything else ("~5 min") stays in the title.
+  - `dodo wait <id>… [date]` marks todos waiting, and `dodo wait --off <id>…` makes them open again.
   - The flip keeps the same todo. There is no copy, and the Logbook records the todo once, when it resolves.
 - 3.154 A waiting row draws its checkbox dashed and shows the days since the todo was marked waiting ("9d"), in grey, from its first full day. The number turns red once the check-back date has passed.
 - 3.155 Waiting todos show in the Waiting view, in Today's WAITING section once their date arrives, at the end of tag views, and in search. They never show in Inbox, Scheduled, Anytime or Untagged, and they can't be picked into a plan. Focus mode filters them like any todo.
@@ -255,8 +255,8 @@ None.
 
 | Part | Choice |
 |---|---|
-| Core | Rust crate `doit` in `cli/`: library and CLI, all logic (D20) |
-| App | Swift, in `mac/`. Draws only, and talks to `doit serve` over stdin/stdout (D20) |
+| Core | Rust crate `dodo` in `cli/`: library and CLI, all logic (D20) |
+| App | Swift, in `mac/`. Draws only, and talks to `dodo serve` over stdin/stdout (D20) |
 | Core dependencies | `rusqlite`, `serde`, `serde_json`. `curl` and `security` as subprocesses (D21) |
 | Look | hardware-ui, drawn flat with no faceplate. Paper in light mode, graphite in dark mode. Green for the plan, red for overdue (D25, D26, D33) |
 | Protocol | `docs/protocol.md` |

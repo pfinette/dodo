@@ -3,7 +3,7 @@ import SwiftUI
 
 // DETAIL
 //
-// The expanded card under an open todo (docs/mockups/doit.html, Detail). The list hosts it in a row
+// The expanded card under an open todo (docs/mockups/dodo.html, Detail). The list hosts it in a row
 // whose height follows `onHeight`. Title and notes save on commit or focus loss. The card keeps what
 // the user typed until a save lands, so a refetch never overwrites an edit.
 

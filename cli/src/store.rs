@@ -99,7 +99,7 @@ pub fn todos(conn: &Connection, today: Date, where_sql: &str, order: &str, args:
             tags: tags.map(|s| s.split(SEP).map(String::from).collect()).unwrap_or_default(),
             series,
             date,
-            // Calendar days to `today`, so a pinned DOIT_TODAY moves ages too. A waiting todo counts
+            // Calendar days to `today`, so a pinned DODO_TODAY moves ages too. A waiting todo counts
             // from when it started waiting (3.154).
             age_days: Date::parse_iso(&r.get::<_, String>(16)?).map_or(0, |d| crate::dates::days_between(d, today).max(0)),
             overdue_days,

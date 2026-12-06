@@ -6,13 +6,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
-        // Dev aid: DOIT_APPEARANCE=dark|light pins the appearance, for screenshots.
-        switch ProcessInfo.processInfo.environment["DOIT_APPEARANCE"] {
+        // Dev aid: DODO_APPEARANCE=dark|light pins the appearance, for screenshots.
+        switch ProcessInfo.processInfo.environment["DODO_APPEARANCE"] {
         case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
         case "light": NSApp.appearance = NSAppearance(named: .aqua)
         default: break
         }
-        // `swift run` has no bundle, so the Dock would show the generic icon. The installed app uses Doit.icns.
+        // `swift run` has no bundle, so the Dock would show the generic icon. The installed app uses Dodo.icns.
         if Bundle.main.bundleIdentifier == nil {
             let png = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../assets/icon.png")
             NSApp.applicationIconImage = NSImage(contentsOf: png.standardized)
@@ -49,14 +49,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct DoitApp: App {
+struct DodoApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     /// A write to a core that just exited would otherwise kill the app. Bus catches the error instead.
     init() { signal(SIGPIPE, SIG_IGN) }
 
     var body: some Scene {
-        Window("Doit", id: "main") { MainWindow() }
+        Window("Dodo", id: "main") { MainWindow() }
             .windowStyle(.hiddenTitleBar)
             .defaultSize(width: 760, height: 560)
             .commands {

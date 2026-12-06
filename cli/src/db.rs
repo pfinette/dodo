@@ -47,13 +47,13 @@ pub fn err<T>(msg: impl Into<String>) -> Res<T> {
     Err(Error(msg.into()))
 }
 
-/// `$DOIT_DB`, else `~/.config/doit/doit.db`.
+/// `$DODO_DB`, else `~/.config/dodo/dodo.db`.
 pub fn default_path() -> PathBuf {
-    if let Ok(p) = std::env::var("DOIT_DB") {
+    if let Ok(p) = std::env::var("DODO_DB") {
         return PathBuf::from(p);
     }
     let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
-    PathBuf::from(home).join(".config/doit/doit.db")
+    PathBuf::from(home).join(".config/dodo/dodo.db")
 }
 
 pub fn open(path: &std::path::Path) -> Res<Connection> {
@@ -226,9 +226,9 @@ pub fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
-/// The local date, or `$DOIT_TODAY` for tests and screenshots.
+/// The local date, or `$DODO_TODAY` for tests and screenshots.
 pub fn today(conn: &Connection) -> Res<Date> {
-    if let Some(d) = std::env::var("DOIT_TODAY").ok().and_then(|s| Date::parse_iso(&s)) {
+    if let Some(d) = std::env::var("DODO_TODAY").ok().and_then(|s| Date::parse_iso(&s)) {
         return Ok(d);
     }
     let s: String = conn.query_row("SELECT date('now', 'localtime')", [], |r| r.get(0))?;
@@ -290,7 +290,7 @@ pub fn daily_upkeep(conn: &mut Connection, today: Date) {
         Ok(())
     });
     if let Err(e) = done {
-        eprintln!("doit: daily upkeep failed: {e}");
+        eprintln!("dodo: daily upkeep failed: {e}");
     }
 }
 
@@ -298,10 +298,10 @@ fn snapshot(conn: &Connection, day: &str) -> Res<()> {
     let Some(path) = conn.path().map(PathBuf::from) else { return Ok(()) };
     let dir = path.with_file_name("backups");
     std::fs::create_dir_all(&dir)?;
-    let target = dir.join(format!("doit-{day}.db"));
+    let target = dir.join(format!("dodo-{day}.db"));
     if !target.exists() {
         // A temp name and a rename keep a second process from reading a half-written copy.
-        let tmp = dir.join(format!(".doit-{day}.{}.tmp", std::process::id()));
+        let tmp = dir.join(format!(".dodo-{day}.{}.tmp", std::process::id()));
         let done = conn
             .execute("VACUUM INTO ?1", [tmp.to_string_lossy()])
             .map_err(Error::from)
@@ -316,7 +316,7 @@ fn snapshot(conn: &Connection, day: &str) -> Res<()> {
     let entries: Vec<PathBuf> = std::fs::read_dir(&dir)?.filter_map(|e| e.ok().map(|e| e.path())).collect();
     for p in &entries {
         let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
-        if name.starts_with(".doit-") && name.ends_with(".tmp") && p.metadata().and_then(|m| m.modified()).is_ok_and(|t| t < stale) {
+        if name.starts_with(".dodo-") && name.ends_with(".tmp") && p.metadata().and_then(|m| m.modified()).is_ok_and(|t| t < stale) {
             let _ = std::fs::remove_file(p);
         }
     }
@@ -324,7 +324,7 @@ fn snapshot(conn: &Connection, day: &str) -> Res<()> {
         .into_iter()
         .filter(|p| {
             let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
-            name.starts_with("doit-") && name.ends_with(".db")
+            name.starts_with("dodo-") && name.ends_with(".db")
         })
         .collect();
     snaps.sort();
@@ -338,7 +338,7 @@ fn snapshot(conn: &Connection, day: &str) -> Res<()> {
 /// left with no todos, and change-log batches older than 90 days. Ids are chosen inside the write lock.
 fn purge(conn: &mut Connection, today: Date) -> Res<()> {
     let now = now_ms();
-    let mut tx = crate::log::Tx::begin(conn, "doit", "purge", today)?;
+    let mut tx = crate::log::Tx::begin(conn, "dodo", "purge", today)?;
     let ids = |tx: &crate::log::Tx, sql: &str, days: i64| -> Res<Vec<String>> {
         let cutoff = now - days * 86_400_000;
         Ok(tx.prepare(sql)?.query_map([cutoff], |r| r.get(0))?.collect::<Result<_, _>>()?)

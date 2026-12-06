@@ -4,7 +4,7 @@ import SwiftUI
 // NSTableView for the list: keys, multi-select and drag to rank (docs/plan.md §1.1).
 
 extension NSPasteboard.PasteboardType {
-    static let planStep = NSPasteboard.PasteboardType("dev.pascal.doit.plan-step")
+    static let planStep = NSPasteboard.PasteboardType("dev.pascal.dodo.plan-step")
 }
 
 /// Selected rows draw a flat fill. The next plan step gets a lighter one.

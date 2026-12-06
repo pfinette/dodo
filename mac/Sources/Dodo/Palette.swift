@@ -208,15 +208,15 @@ final class Palette: NSObject, NSWindowDelegate {
     private var monitor: Any?
     private var resizing: Any?
 
-    /// Wires ⌘F and the SEARCH button. `DOIT_OPEN=palette|search` opens it at launch, `DOIT_TYPE` fills the field.
+    /// Wires ⌘F and the SEARCH button. `DODO_OPEN=palette|search` opens it at launch, `DODO_TYPE` fills the field.
     func install() {
         Store.shared.onSearch = { [weak self] in self?.show(commands: false) }
         let env = ProcessInfo.processInfo.environment
-        if let mode = env["DOIT_OPEN"], mode == "palette" || mode == "search" {
+        if let mode = env["DODO_OPEN"], mode == "palette" || mode == "search" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                 self.show(commands: mode == "palette")
-                if let q = env["DOIT_TYPE"] { self.model.query = q }
-                NSLog("Doit palette window id \(self.panel?.windowNumber ?? -1) key \(self.panel?.isKeyWindow ?? false) fr \(String(describing: self.panel?.firstResponder))")
+                if let q = env["DODO_TYPE"] { self.model.query = q }
+                NSLog("Dodo palette window id \(self.panel?.windowNumber ?? -1) key \(self.panel?.isKeyWindow ?? false) fr \(String(describing: self.panel?.firstResponder))")
             }
         }
     }

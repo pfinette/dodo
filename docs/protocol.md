@@ -1,17 +1,17 @@
-# Doit core protocol
+# Dodo core protocol
 
-The contract between the Rust core (`cli/`) and its two clients, the `doit` CLI and Doit.app. The app speaks it through `doit serve`. The CLI builds the same requests from argv.
+The contract between the Rust core (`cli/`) and its two clients, the `dodo` CLI and Dodo.app. The app speaks it through `dodo serve`. The CLI builds the same requests from argv.
 
 ## Transport
 
-- `doit serve` reads one JSON request per line on stdin and writes one JSON line per response on stdout.
+- `dodo serve` reads one JSON request per line on stdin and writes one JSON line per response on stdout.
 - Request: `{"id":7,"cmd":"todo.complete","args":{"id":"k3f9qa"}}`
 - Success: `{"id":7,"ok":<result>}`
 - Failure: `{"id":7,"err":"no todo k3f9qa"}`
 
-One-shot: `doit raw CMD '{"json":"args"}'` runs one command and prints its result. `doit raw CMD -` reads the args JSON from stdin, which suits payloads too big for argv (`doit raw capture.import -`).
+One-shot: `dodo raw CMD '{"json":"args"}'` runs one command and prints its result. `dodo raw CMD -` reads the args JSON from stdin, which suits payloads too big for argv (`dodo raw capture.import -`).
 
-The CLI errors on a flag the command doesn't read (`doit wait ID --date fri`) instead of ignoring it.
+The CLI errors on a flag the command doesn't read (`dodo wait ID --date fri`) instead of ignoring it.
 - A line that isn't UTF-8 or JSON gets `{"id":null,"err":"bad request: …"}`, and `serve` reads on.
 - Event: `{"event":"changed"}`, sent within about 250 ms of a commit by another process, such as the CLI or a phone pull. `serve`'s own commits raise none, since the app refetches after each write. The app refetches what it shows.
 - Replies carry the request's `id` and can arrive out of order. A `todo.add` whose text holds a link runs beside other requests, since its title lookup can take seconds, and its commit raises a change event.
@@ -22,8 +22,8 @@ The CLI errors on a flag the command doesn't read (`doit wait ID --date fri`) in
 
 - Ids are 6 lowercase Crockford base32 characters (`k3f9qa`).
 - Dates are civil `YYYY-MM-DD` strings. Timestamps are Unix milliseconds.
-- "Today" is the local date. `$DOIT_TODAY=YYYY-MM-DD` overrides it for tests and screenshots.
-- `$DOIT_DB` overrides the database path.
+- "Today" is the local date. `$DODO_TODAY=YYYY-MM-DD` overrides it for tests and screenshots.
+- `$DODO_DB` overrides the database path.
 - A date argument takes either `YYYY-MM-DD` or a phrase the parser knows (`tomorrow`, `fri`, `next week`, `in 3w`, `dec 3`). `null` clears it.
 - Commands that act on todos take `"ids":[...]`. A single `"id"` also works.
 - Every write returns `"batch"`, the change-log batch number, so a client can undo it.

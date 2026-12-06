@@ -74,7 +74,7 @@ fn markdown(conn: &Connection, today: Date, todos: &[Todo], notes: &[store::Note
     let today_s = today.to_string();
     let mut open: Vec<&Todo> = todos.iter().filter(|t| t.is_active()).collect();
     open.sort_by(|a, b| (&a.date, a.created_at).cmp(&(&b.date, b.created_at)));
-    let mut out = format!("# Doit export {today_s}\n");
+    let mut out = format!("# Dodo export {today_s}\n");
     let group = |t: &Todo| match &t.date {
         _ if t.state == "waiting" => 4,
         Some(d) if *d <= today_s => 0,

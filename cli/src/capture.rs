@@ -8,7 +8,7 @@ use crate::store::{self, row};
 use rusqlite::Connection;
 use serde_json::{json, Value};
 
-/// Imports reminders the app read from the Doit list as Inbox todos. `items` holds
+/// Imports reminders the app read from the Dodo list as Inbox todos. `items` holds
 /// `{id, text, created_at}`. Every id lands in `capture_seen`, so the app may delete them all
 /// after success, and a resend after a failed delete is skipped.
 pub fn import(conn: &mut Connection, items: &[Value], dry_run: bool) -> Res<Value> {

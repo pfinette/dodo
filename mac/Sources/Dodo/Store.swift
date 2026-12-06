@@ -94,7 +94,7 @@ enum Dates {
         return f
     }()
 
-    private static let pinned = ProcessInfo.processInfo.environment["DOIT_TODAY"]
+    private static let pinned = ProcessInfo.processInfo.environment["DODO_TODAY"]
     static var today: String { pinned ?? iso.string(from: Date()) }
 
     /// "Wed 25 Nov 2027" for a date in another year.
@@ -297,13 +297,13 @@ final class Store: ObservableObject {
     private var pulling = false
     private let reminders = EKEventStore()
 
-    /// Imports the open reminders on the Doit list, then deletes them. Switching back to the app
+    /// Imports the open reminders on the Dodo list, then deletes them. Switching back to the app
     /// pulls at most once a minute; `force` skips that limit. Imports reach the views through serve's
     /// change event.
     func pull(force: Bool = false) {
 
         // A dev run's scratch database must never drain the real list.
-        guard ProcessInfo.processInfo.environment["DOIT_DB"] == nil else { return }
+        guard ProcessInfo.processInfo.environment["DODO_DB"] == nil else { return }
         guard !pulling, force || (lastPull.map { Date().timeIntervalSince($0) >= 60 } ?? true) else { return }
         pulling = true
         reminders.requestFullAccessToReminders { granted, _ in
@@ -323,8 +323,8 @@ final class Store: ObservableObject {
 
     private func fetchCaptures() {
 
-        // No Doit list yet is quiet, the way an unset-up phone capture should be.
-        guard let list = reminders.calendars(for: .reminder).first(where: { $0.title == "Doit" }) else {
+        // No Dodo list yet is quiet, the way an unset-up phone capture should be.
+        guard let list = reminders.calendars(for: .reminder).first(where: { $0.title == "Dodo" }) else {
             pulling = false
             return
         }
@@ -348,7 +348,7 @@ final class Store: ObservableObject {
         return (found.map(\.calendarItemIdentifier), args)
     }
 
-    /// Runs `doit raw capture.import` as its own process, so a slow page-title fetch never stalls `serve`.
+    /// Runs `dodo raw capture.import` as its own process, so a slow page-title fetch never stalls `serve`.
     private func importCaptures(_ ids: [String], _ args: String) {
         guard !ids.isEmpty else {
             pulling = false

@@ -1,6 +1,6 @@
 import Foundation
 
-// Runs `doit serve` as a child process and speaks docs/protocol.md over its stdin and stdout.
+// Runs `dodo serve` as a child process and speaks docs/protocol.md over its stdin and stdout.
 
 extension Notification.Name {
     /// Another process wrote to the database, or this app's own write finished.
@@ -20,7 +20,7 @@ final class Bus: ObservableObject {
 
     private var process: Process?
     private var stdin: FileHandle?
-    private let writer = DispatchQueue(label: "doit.bus.write")
+    private let writer = DispatchQueue(label: "dodo.bus.write")
     private var buffer = Data()
     private var nextID = 1
     private var pending: [Int: CheckedContinuation<Data, Error>] = [:]
@@ -127,7 +127,7 @@ final class Bus: ObservableObject {
             // A restarted core may have missed changes, so every view refetches.
             NotificationCenter.default.post(name: .coreChanged, object: nil)
         } catch {
-            NSLog("Doit: can't start core at \(p.executableURL?.path ?? "?"): \(error)")
+            NSLog("Dodo: can't start core at \(p.executableURL?.path ?? "?"): \(error)")
             scheduleRestart()
         }
     }
@@ -175,14 +175,14 @@ final class Bus: ObservableObject {
         }
     }
 
-    /// `$DOIT_BIN`, then the copy inside the app bundle, then `~/.local/bin/doit`.
+    /// `$DODO_BIN`, then the copy inside the app bundle, then `~/.local/bin/dodo`.
     static func binary() -> URL {
-        if let env = ProcessInfo.processInfo.environment["DOIT_BIN"] {
+        if let env = ProcessInfo.processInfo.environment["DODO_BIN"] {
             return URL(fileURLWithPath: env)
         }
-        if let bundled = Bundle.main.url(forResource: "doit", withExtension: nil) {
+        if let bundled = Bundle.main.url(forResource: "dodo", withExtension: nil) {
             return bundled
         }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin/doit")
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin/dodo")
     }
 }

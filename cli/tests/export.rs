@@ -2,16 +2,16 @@
 
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU64, Ordering};
-use doit::cmd::{dispatch, Ctx};
+use dodo::cmd::{dispatch, Ctx};
 
 static N: AtomicU64 = AtomicU64::new(0);
 
 fn setup() -> rusqlite::Connection {
-    std::env::set_var("DOIT_TODAY", "2026-11-24");
-    std::env::set_var("DOIT_NO_FETCH", "1");
-    let dir = std::env::temp_dir().join(format!("doit-exp-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
+    std::env::set_var("DODO_TODAY", "2026-11-24");
+    std::env::set_var("DODO_NO_FETCH", "1");
+    let dir = std::env::temp_dir().join(format!("dodo-exp-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
     let _ = std::fs::remove_dir_all(&dir);
-    doit::db::open(&dir.join("doit.db")).unwrap()
+    dodo::db::open(&dir.join("dodo.db")).unwrap()
 }
 
 fn run(c: &mut rusqlite::Connection, cmd: &str, args: Value) -> Value {
@@ -50,8 +50,8 @@ fn markdown_groups_and_logbook() {
     let out = run(&mut c, "export", json!({ "format": "md" }));
     let md = out["text"].as_str().unwrap();
 
-    // The Logbook groups by the real completion time, which DOIT_TODAY doesn't pin.
-    let done_day = format!("### {}", doit::db::local_date(&c, doit::db::now_ms()).unwrap());
+    // The Logbook groups by the real completion time, which DODO_TODAY doesn't pin.
+    let done_day = format!("### {}", dodo::db::local_date(&c, dodo::db::now_ms()).unwrap());
     for part in ["## Scheduled", "- [ ] plan trip (2026-12-20)", "## Anytime", "#read", "## Inbox", "- [ ] loose thought", "## Notes", "### Idea #work", "line two", "## Logbook", &done_day, "- [x] pay rent"] {
         assert!(md.contains(part), "missing {part:?} in\n{md}");
     }

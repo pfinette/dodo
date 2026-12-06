@@ -1,4 +1,4 @@
-# Doit: the core and CLI (cli/). The Swift app lives in mac/.
+# Dodo: the core and CLI (cli/). The Swift app lives in mac/.
 
 [workspace]
 members = ["cli"]
