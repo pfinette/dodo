@@ -28,6 +28,18 @@ struct Todo: Codable, Hashable, Identifiable {
     let carried: Int
 
     var isDone: Bool { state == "done" }
+
+    /// "9D" up to two weeks, then "7W", "4M" from two months and "1Y" from a year.
+    var ageLabel: String { Todo.ageLabel(ageDays) }
+
+    static func ageLabel(_ days: Int) -> String {
+        switch days {
+        case ..<14: "\(days)D"
+        case ..<60: "\(days / 7)W"
+        case ..<365: "\(days / 30)M"
+        default: "\(days / 365)Y"
+        }
+    }
 }
 
 struct PlanItem: Codable, Hashable {

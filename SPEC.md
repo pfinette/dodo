@@ -63,7 +63,7 @@ Dodo replaces Things. How Things was actually used shaped the concept list: no p
 - 3.31 One-line title, optional multi-line notes.
 - 3.32 Notes render light markdown.
 - 3.33 URLs, email addresses and phone numbers in titles and notes are clickable (browser, mailto, tel/FaceTime).
-- 3.34 Each todo shows its age in calendar days once it is older than a few days. Dated and repeating todos show no age, since they are scheduled and a missed one already shows as overdue. Waiting todos show their own age (3.154).
+- 3.34 Each todo shows its age once it is older than a few days: days up to two weeks ("9D"), then weeks ("7W"), months from two months ("4M") and years from a year ("1Y"). The card keeps the exact days. Dated and repeating todos show no age, since they are scheduled and a missed one already shows as overdue. Waiting todos show their own age (3.154).
 
 ### 3.4 Date
 
@@ -197,7 +197,7 @@ A waiting todo is one where Pascal has done his part and someone else owes the n
   - In quick entry, phone capture and `dodo add`, a lone `~` or a `~` glued to a date ("~fri") marks the capture waiting. A date anywhere in the title becomes the check-back date. A `~` glued to anything else ("~5 min") stays in the title.
   - `dodo wait <id>… [date]` marks todos waiting, and `dodo wait --off <id>…` makes them open again.
   - The flip keeps the same todo. There is no copy, and the Logbook records the todo once, when it resolves.
-- 3.154 A waiting row draws its checkbox dashed and shows the days since the todo was marked waiting ("9d"), in grey, from its first full day. The number turns red once the check-back date has passed.
+- 3.154 A waiting row draws its checkbox dashed and shows the time since the todo was marked waiting ("9D", then weeks, months and years as in 3.34), in grey, from its first full day. The number turns red once the check-back date has passed.
 - 3.155 Waiting todos show in the Waiting view, in Today's WAITING section once their date arrives, at the end of tag views, and in search. They never show in Inbox, Scheduled, Anytime or Untagged, and they can't be picked into a plan. Focus mode filters them like any todo.
 - 3.156 A due waiting todo needs one of three decisions:
 

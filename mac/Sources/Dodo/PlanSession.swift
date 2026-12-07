@@ -714,7 +714,7 @@ private struct CandidateRow: View {
         } else if t.carried > 0 {
             Text("CARRIED \(t.carried)×").font(font).tracking(0.5).foregroundStyle(Color(Theme.screenText))
         } else if t.ageDays > 3 {
-            Text("\(t.ageDays)D").font(font).tracking(0.5).foregroundStyle(Color(Theme.screenDim))
+            Text(t.ageLabel).font(font).tracking(0.5).foregroundStyle(Color(Theme.screenDim))
         }
     }
 }

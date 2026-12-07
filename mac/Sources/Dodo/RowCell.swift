@@ -197,7 +197,7 @@ final class RowCell: NSView {
         if waiting {
             // Days spent waiting, red once the check-back date has passed (3.154).
             let color = t.overdueDays > 0 ? Theme.overdueText : Theme.screenDim
-            meta = t.ageDays > 0 ? (attr("\(t.ageDays)D", Theme.mono(11, .medium), color, kern: 0.5), false) : nil
+            meta = t.ageDays > 0 ? (attr(t.ageLabel, Theme.mono(11, .medium), color, kern: 0.5), false) : nil
         } else if t.overdueDays > 0 && !done {
             meta = (attr("\(t.overdueDays)D", Theme.mono(11, .medium), Theme.overdueText, kern: 0.5), true)
         } else if let time {
@@ -206,7 +206,7 @@ final class RowCell: NSView {
             meta = (attr("CARRIED \(t.carried)×", Theme.mono(11, .medium), Theme.screenText, kern: 0.5), false)
         } else if t.ageDays > 3, t.date == nil, t.series == nil {
             // Age flags undecided todos. A dated or repeating todo is decided, and overdue covers a missed one.
-            meta = (attr("\(t.ageDays)D", Theme.mono(11, .medium), Theme.screenDim, kern: 0.5), false)
+            meta = (attr(t.ageLabel, Theme.mono(11, .medium), Theme.screenDim, kern: 0.5), false)
         } else {
             meta = nil
         }
