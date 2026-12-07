@@ -5,7 +5,6 @@
 #   dodo      -> ~/.local/bin/dodo
 #   Dodo.app  -> /Applications/Werkzeuge/Dodo.app
 # Pass --build-only to stop after assembling target/bundle.noindex/Dodo.app.
-# Pass --zip to also write target/Dodo-<version>-arm64.zip for a GitHub release, then stop.
 
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -61,13 +60,6 @@ codesign --force --deep --sign - "$APP"
 echo "==> Assembled $APP"
 
 [[ "${1:-}" == "--build-only" ]] && exit 0
-if [[ "${1:-}" == "--zip" ]]; then
-  ZIP="target/Dodo-${VERSION}-arm64.zip"
-  rm -f "$ZIP"
-  ditto -c -k --norsrc --noextattr --keepParent "$APP" "$ZIP"
-  echo "==> Wrote $ZIP"
-  exit 0
-fi
 
 # A running copy would keep the old app talking to the new core, and would hold the database open.
 if pgrep -xq Dodo; then

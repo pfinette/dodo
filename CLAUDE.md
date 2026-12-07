@@ -18,7 +18,7 @@ V1 build in progress. The core (`cli/`) and the app (`mac/`) both run, and `inst
 | `cli/` | Rust crate `dodo`: library, CLI and `dodo serve`. All logic lives here |
 | `mac/` | Swift package for Dodo.app. Draws only, talks to `dodo serve` |
 | `mac/run-dev.sh` | Seeds `scratch/dev.db` with invented data and runs the app on it |
-| `install.sh` | Builds both and installs `~/.local/bin/dodo` and `/Applications/Werkzeuge/Dodo.app`. `--zip` writes the release zip |
+| `install.sh` | Builds both and installs `~/.local/bin/dodo` and `/Applications/Werkzeuge/Dodo.app` |
 | `assets/` | README screenshots, taken from `mac/run-dev.sh` data |
 | `docs/mockups/` | HTML mockups of the main screens |
 | `scripts/things/` | JXA scripts that read Things. `export.js` feeds `dodo import things` |

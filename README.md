@@ -12,33 +12,9 @@ Dodo replaces Things for me. Before I built it, I looked at how I actually used 
 
 ## Install
 
-Requirements:
+Dodo is build-only. There is no download, so you build it on your own Mac as [Build from source](#build-from-source) describes. It needs macOS 15 Sequoia or later and is built and tested on Apple Silicon.
 
-- Apple Silicon Mac (M1 or later). There is no Intel build.
-- macOS 15 Sequoia or later.
-
-Steps:
-
-1. Download `Dodo-<version>-arm64.zip` from [GitHub Releases](https://github.com/pfinette/dodo/releases).
-2. Unzip it and move `Dodo.app` to `/Applications`.
-3. Open it once as described below.
-
-The app is not signed with an Apple Developer ID or notarized, so macOS blocks it the first time. On macOS 15 Sequoia and later, right-click → Open no longer bypasses this. Use one of these instead:
-
-- **System Settings.** Open the app once and dismiss the warning. Go to System Settings → Privacy & Security, scroll to the Security section, and click **Open Anyway** next to Dodo. Confirm with your password.
-- **Terminal.** Remove the quarantine flag that macOS added when you downloaded the zip:
-
-  ```sh
-  xattr -dr com.apple.quarantine /Applications/Dodo.app
-  ```
-
-Either step is needed only once. Building from source avoids it entirely.
-
-The `dodo` CLI ships inside the app. To use it from a shell, link it onto your `PATH`:
-
-```sh
-ln -s /Applications/Dodo.app/Contents/Resources/dodo ~/.local/bin/dodo
-```
+`./install.sh` puts `Dodo.app` in `/Applications/Werkzeuge` and the `dodo` CLI in `~/.local/bin`. A copy you build yourself opens without a Gatekeeper warning.
 
 ## Use
 
@@ -100,7 +76,7 @@ dodo undo                             # undo the last change
 
 ## Privacy
 
-Your todos live in one SQLite file at `~/.config/dodo/dodo.db`. The first change each day saves a copy to `~/.config/dodo/backups/`, and the last 14 are kept. There is no server, no account and no analytics. Dodo goes online only to fetch the title of a link you paste, and it reads the Reminders list only for phone capture.
+Your todos live in one SQLite file at `~/.config/dodo/dodo.db`. The first change each day saves a copy to `~/.config/dodo/backups/`, and the last 14 are kept. There is no server, no account and no analytics. Dodo goes online only to fetch the title of a link you paste. Phone capture reads the `Dodo` folder in iCloud Drive.
 
 ## Build from source
 
@@ -129,16 +105,16 @@ cd dodo
 | `docs/phone-capture.md` | iCloud Drive folder and iOS Shortcut setup |
 | `scripts/things/` | JXA scripts that read Things for the import |
 | `mac/assets/icon.swift` | Draws `mac/assets/icon.png` from the dodo head in `dodo.svg` |
-| `install.sh` | Builds, signs and installs the app and CLI, or zips them for a release |
+| `install.sh` | Builds, signs and installs the app and CLI |
 | `about.toml`, `about.hbs` | `cargo about` config that generates `THIRD_PARTY_LICENSES` |
 
 ## License
 
 Dodo is under the [MIT License](LICENSE). It is provided AS IS, without warranty of any kind. The author accepts no liability for any damage or data loss from using it.
 
-### Notice for binaries
+### Third-party code
 
-Release binaries include SQLite, which is in the public domain, and Rust crates under the MIT and Unicode licenses. [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES) lists each with its full license text. A copy ships inside the app at `Dodo.app/Contents/Resources/`. To regenerate it after changing dependencies:
+A build includes SQLite, which is in the public domain, and Rust crates under the MIT and Unicode licenses. [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES) lists each with its full license text. `install.sh` copies it into the app at `Dodo.app/Contents/Resources/`. To regenerate it after changing dependencies:
 
 ```sh
 cargo install cargo-about --locked --features cli
