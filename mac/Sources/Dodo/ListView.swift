@@ -50,6 +50,18 @@ final class KeyTable: NSTableView {
             case 53: if store.closeDetail() { return }
             default: break
             }
+
+            // J and K replay as ↓ and ↑, so they move exactly as the arrows do.
+            if let ch = event.charactersIgnoringModifiers, ch == "j" || ch == "k" {
+                let down = ch == "j"
+                let arrow = String(Character(UnicodeScalar(UInt16(down ? NSDownArrowFunctionKey : NSUpArrowFunctionKey))!))
+                if let e = NSEvent.keyEvent(with: .keyDown, location: event.locationInWindow, modifierFlags: [.numericPad, .function],
+                                            timestamp: event.timestamp, windowNumber: event.windowNumber, context: nil,
+                                            characters: arrow, charactersIgnoringModifiers: arrow, isARepeat: event.isARepeat,
+                                            keyCode: down ? 125 : 126) {
+                    return super.keyDown(with: e)
+                }
+            }
         } else if mods == .option {
             switch event.keyCode {
             case 126: store.movePlan(by: -1); return

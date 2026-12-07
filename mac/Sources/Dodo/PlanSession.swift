@@ -350,13 +350,16 @@ final class PlanSession: NSObject, NSWindowDelegate {
     private func handle(_ e: NSEvent) -> NSEvent? {
         guard let m = model, let w = window, e.window === w else { return e }
         let mods = e.modifierFlags.intersection([.command, .option, .shift, .control])
-        let code = e.keyCode
         let ch = e.charactersIgnoringModifiers?.lowercased() ?? ""
         let typing = w.firstResponder is NSTextView
+
+        // Outside the search field, J and K act as ↓ and ↑.
+        let code: UInt16 = !typing && mods.isEmpty && ch == "j" ? 125 : !typing && mods.isEmpty && ch == "k" ? 126 : e.keyCode
 
         if mods == .command {
             if code == 36 || code == 76 { m.commit(); return nil }
             if ch == "f" { m.pane = .search; return nil }
+            if ch == "k", !typing, m.menu == nil, m.pane == .candidates, let t = m.cursorTodo { m.decide(t, "k"); return nil }
             return e
         }
 
@@ -406,7 +409,7 @@ final class PlanSession: NSObject, NSWindowDelegate {
         default:
             guard m.pane == .candidates else { break }
             switch ch {
-            case "t", "n", "k": if let t = m.cursorTodo { m.decide(t, ch) }
+            case "t", "n": if let t = m.cursorTodo { m.decide(t, ch) }
             case "w": if let t = m.cursorTodo { m.toggleWaiting(t) }
             case "r": if let t = m.cursorTodo, m.canDecide(t) { m.menu = 0 }
             case "/": m.pane = .search

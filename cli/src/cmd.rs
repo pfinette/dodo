@@ -471,6 +471,9 @@ fn tag_fields(tx: &mut Tx, id: &str, a: &Args) -> Res<()> {
                 if s.chars().count() != 1 || !s.chars().all(|c| c.is_ascii_alphanumeric()) {
                     return err("a tag letter is one letter or digit");
                 }
+                if s == "j" || s == "k" {
+                    return err("j and k move the cursor, so no tag can have them");
+                }
                 let taken: Option<String> = rusqlite::OptionalExtension::optional(tx.query_row(
                     "SELECT name FROM tag WHERE letter = ?1 AND id != ?2",
                     [&s, id],

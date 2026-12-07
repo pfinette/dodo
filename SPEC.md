@@ -85,7 +85,7 @@ Dodo replaces Things. How Things was actually used shaped the concept list: no p
 
 - 3.61 Tags replace areas. A todo can carry several.
 - 3.62 Tag names never appear in a todo's title or its list row. Tags show by name and get edited in the todo's detail view, by keyboard shortcut, and in quick entry.
-- 3.621 Each tag can have a one-key shortcut, a letter or a digit, shown in a box (as in Things). With a todo selected, pressing that key applies or removes the tag.
+- 3.621 Each tag can have a one-key shortcut, a letter or a digit other than J and K (3.126), shown in a box (as in Things). With a todo selected, pressing that key applies or removes the tag.
 - 3.622 Rows show each tag's letter box at the right end, small and grey, so it doesn't pop. Tags without a letter show nothing. Several boxes sit in a fixed order. A tag's own view leaves out its box.
 - 3.63 Pinned tags appear as sidebar views.
 - 3.64 Any view can filter by one or more tags.
@@ -162,6 +162,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 - 3.123 Multi-select with bulk actions (tag, reschedule, complete, delete).
 - 3.124 ⌘/ opens a window that lists every keyboard shortcut, including each tag's letter. The Help menu and the palette open it too, and Esc closes it.
 - 3.125 ⌘Z undoes the last batch and names what it undid in the status line.
+- 3.126 J and K move down and up wherever ↓ and ↑ do, in lists and in planning, except while typing. No tag can take J or K as its letter.
 
 ### 3.13 Data
 
@@ -203,7 +204,7 @@ A waiting todo is one where Pascal has done his part and someone else owes the n
 
   | Decision | List | Planning | Result |
   |---|---|---|---|
-  | Got it | ⌘K | K | Done, into the Logbook |
+  | Got it | ⌘K | ⌘K | Done, into the Logbook |
   | Nudge | ⌘⇧K | W | Open again with its date, so it sits in Today and can be planned. Pascal marks it waiting again once he has nudged |
   | Wait more | ⌘S | R | New check-back date |
 

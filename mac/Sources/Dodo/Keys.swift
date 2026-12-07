@@ -15,6 +15,7 @@ private let anywhere: Section = ("Anywhere", [
 ])
 
 private let list: Section = ("List", [
+    ("↑ ↓ J K", "Move"),
     ("↩", "Open the card"),
     ("Esc", "Close the card"),
     ("⌘K", "Complete"),
@@ -47,13 +48,13 @@ private let palette: Section = ("Palette", [
 ])
 
 private let planning: Section = ("Planning", [
-    ("↑ ↓", "Move"),
+    ("↑ ↓ J K", "Move"),
     ("↩ Space", "Pick or unpick"),
     ("⇥", "Jump to plan and back"),
     ("⌥↑ ⌥↓", "Rank the plan"),
     ("T", "Date today"),
     ("W", "Mark waiting, or nudge"),
-    ("K", "Got it (waiting)"),
+    ("⌘K", "Got it (waiting)"),
     ("N", "Move to Notes"),
     ("R", "Reschedule, then 1–4"),
     ("⌫", "Delete, or drop from plan"),

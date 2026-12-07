@@ -48,6 +48,7 @@
 | D42 | 2026-12-06 | Doit is renamed Dodo, for the bird and for "do do". The app, Swift target and Reminders list are `Dodo`, the bundle is `local.dodo`, the CLI and crate are `dodo`, data lives in `~/.config/dodo/dodo.db`, and env vars start `DODO_`. The Keychain item and Storage Box folder keep `al1-capture`. Supersedes D35's names | Dodo is free to publish. The repo is public with MIT-licensed releases again. The icon is a dodo head in ink on the Braun face, with a green eye |
 | D43 | 2026-12-07 | Phone capture goes through text files in the iCloud Drive folder `Dodo`, one per capture. The app reads the folder, hands the files to `dodo raw capture.import` and deletes them. EventKit and the Reminders permission are gone. Supersedes D38 and D16 | The Mac's reminders daemon fetches from iCloud only when Reminders.app asks, and other apps can't ask, so captures waited until Reminders opened. iCloud Drive syncs in the background, and Pascal uses it again |
 | D44 | 2026-12-07 | Dodo is build-only. GitHub Releases carry notes but no zips, and `install.sh` has no `--zip` | Pascal doesn't want to ship binaries |
+| D45 | 2026-12-07 | J and K move down and up next to the arrows, in lists and planning. Planning's Got it moves from K to ⌘K, as in lists, and no tag can take J or K as its letter | Pascal moves with J/K in Post too. Lists and planning now share one key for Got it |
 
 ## Open
 

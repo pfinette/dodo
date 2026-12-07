@@ -208,6 +208,7 @@ fn tags_toggle_across_a_selection() {
     t.ok("tag.edit", json!({ "name": "work", "letter": "w", "pinned": true }));
     t.ok("tag.add", json!({ "name": "call" }));
     assert!(t.err("tag.edit", json!({ "name": "call", "letter": "w" })).contains("belongs to work"));
+    assert!(t.err("tag.edit", json!({ "name": "call", "letter": "K" })).contains("move the cursor"));
 }
 
 #[test]

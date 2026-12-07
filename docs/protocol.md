@@ -158,7 +158,7 @@ PlanItem is `{"rank":1, "todo":Todo}`.
 |---|---|---|
 | `tag.list` | | `[Tag]` |
 | `tag.add` | `name`, `letter?`, `pinned?` | Tag |
-| `tag.edit` | `name`, `rename?`, `letter?` (`null` clears), `pinned?`, `sort?` | Tag |
+| `tag.edit` | `name`, `rename?`, `letter?` (`null` clears, never `j` or `k`), `pinned?`, `sort?` | Tag |
 | `tag.merge` | `name`, `into` | Tag `into`. Every todo, note and series with `name` gets `into`, then `name` is deleted |
 | `tag.delete` | `name` | `{}` |
 
