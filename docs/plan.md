@@ -76,7 +76,7 @@ dodo/
     src/repeat.rs   the repeat engine
     src/plan.rs     Ivy Lee sessions, candidates, carry counts
     src/log.rs      change log, undo, dry run
-    src/capture.rs  phone-capture importer (reminders from the app)
+    src/capture.rs  phone-capture importer (files from the app)
     src/fetch.rs    page titles for pasted URLs
     src/export.rs   JSON and Markdown export
     src/things.rs   one-time Things import
@@ -192,15 +192,15 @@ meta      (key PRIMARY KEY, value)                 -- schema version, settings
 
 ### 2.8 Phone-capture importer
 
-- **Source.** The app reads the open reminders on the Reminders list `Dodo` with EventKit. A reminder's text is its title, plus its notes on a new line.
-- **Import.** The app runs `dodo raw capture.import` with `{id, text, created_at}` per reminder. The core parses each with the quick-entry grammar and inserts it into the Inbox as `phone`. The same transaction records the reminder id in `capture_seen`.
+- **Source.** The app reads the visible files in the iCloud Drive folder `Dodo` (`~/Library/Mobile Documents/com~apple~CloudDocs/Dodo`). A file's text, trimmed, is the capture. The id is the file name plus its creation time, since a Shortcut may reuse a name.
+- **Import.** The app runs `dodo raw capture.import` with `{id, text, created_at}` per file. The core parses each with the quick-entry grammar and inserts it into the Inbox as `phone`. The same transaction records the id in `capture_seen`.
 - **Size guard.** Only one line of at most 1,000 characters is parsed (SPEC 3.25). Anything bigger, such as a shared page's HTML, would turn its `#` colors and ids into tags.
-- **Clean up.** The app deletes the reminders after the import succeeds. A crash in between leaves them, and `capture_seen` turns the resend into a no-op.
-- **Capture time.** The reminder's creation date becomes `created_at`, so ages count from capture.
+- **Clean up.** The app deletes the files after the import succeeds. A crash in between leaves them, and `capture_seen` turns the resend into a no-op.
+- **Capture time.** The file's creation date on the Mac becomes `created_at`.
 - **Links.** A body that is only a URL becomes a todo, and `fetch.rs` fills the title.
 - **When.** The app pulls every 5 minutes and when it becomes active. A dev run (`DODO_DB` set) never pulls.
-- **iCloud.** The Mac's Reminders store syncs only when something asks. Each pull asks EventKit to refresh its sources, and the app pulls again when the store reports a change, so captures arrive without opening Reminders.
-- **App closed.** Captures wait in Reminders until Dodo runs again (3.26).
+- **iCloud.** iCloud Drive syncs the folder in the background. Reading a file it hasn't downloaded yet waits for it, so the read runs off the main actor.
+- **App closed.** Captures wait in the folder until Dodo runs again (3.26).
 
 ### 2.9 Quick-entry parser
 

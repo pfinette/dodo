@@ -1,5 +1,4 @@
 import AppKit
-import EventKit
 import SwiftUI
 
 // What the main window shows, and every action on it. Reads and writes go through Bus.
@@ -198,10 +197,6 @@ final class Store: ObservableObject {
             MainActor.assumeIsolated { self?.reload(); self?.pull(); self?.scheduleMidnight() }
         }
 
-        // Fires when an iCloud sync lands in the Mac's Reminders store, which can be seconds after a pull asked for it.
-        NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: reminders, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pull(force: true) }
-        }
         scheduleMidnight()
         Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.pull() }
@@ -295,62 +290,49 @@ final class Store: ObservableObject {
     }
 
     private var pulling = false
-    private let reminders = EKEventStore()
 
-    /// Imports the open reminders on the Dodo list, then deletes them. Switching back to the app
+    /// The iCloud Drive folder the phone's Shortcut saves captures to, one text file each.
+    nonisolated static let captureFolder = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/Dodo")
+
+    /// Imports the text files in the capture folder, then deletes them. Switching back to the app
     /// pulls at most once a minute; `force` skips that limit. Imports reach the views through serve's
     /// change event.
     func pull(force: Bool = false) {
 
-        // A dev run's scratch database must never drain the real list.
+        // A dev run's scratch database must never drain the real folder.
         guard ProcessInfo.processInfo.environment["DODO_DB"] == nil else { return }
         guard !pulling, force || (lastPull.map { Date().timeIntervalSince($0) >= 60 } ?? true) else { return }
         pulling = true
-        reminders.requestFullAccessToReminders { granted, _ in
-            Task { @MainActor in
-                guard granted else {
-                    self.pulling = false
-                    self.flash("NO REMINDERS ACCESS")
-                    return
-                }
-
-                // The Mac's store syncs with iCloud only when asked. The store-changed observer pulls again once it lands.
-                self.reminders.refreshSourcesIfNecessary()
-                self.fetchCaptures()
-            }
+        Task.detached {
+            let (files, args) = Store.readCaptures(in: Store.captureFolder)
+            await MainActor.run { self.importCaptures(files, args) }
         }
     }
 
-    private func fetchCaptures() {
+    /// The capture files in `folder` and their `capture.import` args. Reading a file iCloud hasn't
+    /// downloaded yet waits for it, so this runs off the main actor. A missing folder reads as empty.
+    nonisolated static func readCaptures(in folder: URL) -> ([URL], String) {
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .creationDateKey]
+        let urls = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles)) ?? []
+        var files: [URL] = []
+        var items: [[String: Any]] = []
+        for url in urls {
+            guard let v = try? url.resourceValues(forKeys: keys), v.isRegularFile == true,
+                  let text = try? String(contentsOf: url, encoding: .utf8) else { continue }
+            let ms = Int64((v.creationDate ?? Date()).timeIntervalSince1970 * 1000)
 
-        // No Dodo list yet is quiet, the way an unset-up phone capture should be.
-        guard let list = reminders.calendars(for: .reminder).first(where: { $0.title == "Dodo" }) else {
-            pulling = false
-            return
-        }
-        let open = reminders.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: [list])
-        reminders.fetchReminders(matching: open) { found in
-            let (ids, args) = Store.captureArgs(found ?? [])
-            Task { @MainActor in self.importCaptures(ids, args) }
-        }
-    }
-
-    /// The ids and `capture.import` args for `found`. EventKit calls back on its own queue, and a
-    /// closure written inside this main-actor class traps there, so the conversion lives here.
-    nonisolated private static func captureArgs(_ found: [EKReminder]) -> ([String], String) {
-        let items = found.map { r -> [String: Any] in
-            let text = [r.title ?? "", r.notes ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
-            var item: [String: Any] = ["id": r.calendarItemIdentifier, "text": text]
-            if let d = r.creationDate { item["created_at"] = Int64(d.timeIntervalSince1970 * 1000) }
-            return item
+            // A seen id is skipped for good, and a Shortcut may reuse a name once its file is gone.
+            items.append(["id": "\(url.lastPathComponent)@\(ms)", "text": text.trimmingCharacters(in: .whitespacesAndNewlines), "created_at": ms])
+            files.append(url)
         }
         let args = String(decoding: (try? JSONSerialization.data(withJSONObject: ["items": items])) ?? Data(), as: UTF8.self)
-        return (found.map(\.calendarItemIdentifier), args)
+        return (files, args)
     }
 
     /// Runs `dodo raw capture.import` as its own process, so a slow page-title fetch never stalls `serve`.
-    private func importCaptures(_ ids: [String], _ args: String) {
-        guard !ids.isEmpty else {
+    private func importCaptures(_ files: [URL], _ args: String) {
+        guard !files.isEmpty else {
             pulling = false
             lastPull = Date()
             return
@@ -388,12 +370,7 @@ final class Store: ObservableObject {
                 self.lastPull = Date()
 
                 // Every sent id is in capture_seen now, so a failed delete costs only a resend that imports nothing.
-                for id in ids {
-                    if let r = self.reminders.calendarItem(withIdentifier: id) as? EKReminder {
-                        try? self.reminders.remove(r, commit: false)
-                    }
-                }
-                try? self.reminders.commit()
+                for file in files { try? FileManager.default.removeItem(at: file) }
             }
         }
     }

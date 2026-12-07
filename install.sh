@@ -52,7 +52,6 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSRemindersFullAccessUsageDescription</key><string>Dodo imports phone captures from the Dodo list in Reminders, then deletes them.</string>
 </dict>
 </plist>
 PLIST

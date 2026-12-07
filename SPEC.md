@@ -54,9 +54,9 @@ Dodo replaces Things. How Things was actually used shaped the concept list: no p
   - Only a one-line capture of at most 1,000 characters is parsed. A longer or multi-line one arrives with no tags, date or repeat. Its first line, cut to 200 characters, is the title, and its text, cut to 10,000 characters, is the notes.
 - 3.26 Items arrive when the Mac next picks them up. The Mac does not need to be awake when the phone captures.
 - 3.27 Transport:
-  - an iOS Shortcut adds each capture as a reminder on a Reminders list named `Dodo`, which iCloud syncs
-  - the Mac app checks the list every few minutes and on focus, imports each open reminder into the Inbox, then deletes it
-- 3.28 Capture works offline. Reminders holds the capture on the phone until it syncs.
+  - an iOS Shortcut saves each capture as a text file in the iCloud Drive folder `Dodo`, which iCloud syncs
+  - the Mac app checks the folder every few minutes and on focus, imports each file into the Inbox, then deletes it
+- 3.28 Capture works offline. iCloud Drive holds the file on the phone until it syncs.
 
 ### 3.3 Todo anatomy
 
