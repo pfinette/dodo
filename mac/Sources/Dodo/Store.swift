@@ -669,6 +669,6 @@ final class Store: ObservableObject {
     private func pickDate() {
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
         let current = selectedTodos.first?.date.flatMap { Dates.iso.date(from: $0) }
-        if let day = pickDay(current ?? tomorrow) { setDate(Dates.iso.string(from: day)) }
+        pickDay(current ?? tomorrow) { self.setDate(Dates.iso.string(from: $0)) }
     }
 }

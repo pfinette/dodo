@@ -181,7 +181,7 @@ final class PlanModel: ObservableObject {
 
     private func pickDate(_ t: Todo) {
         let start = Dates.iso.date(from: t.date ?? date) ?? Date()
-        if let day = pickDay(start) { setDate(t, Dates.iso.string(from: day)) }
+        pickDay(start) { self.setDate(t, Dates.iso.string(from: $0)) }
     }
 
     private func setDate(_ t: Todo, _ phrase: String) {
