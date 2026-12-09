@@ -101,8 +101,8 @@ Dodo replaces Things. How Things was actually used shaped the concept list: no p
 | Anytime | Open tagged todos without a date |
 | Waiting | Every waiting todo, by check-back date (3.15) |
 | Scheduled | Every todo with a date, grouped by day / week / month. Shows no count in the sidebar |
-| Untagged | Every open todo without a tag, dated ones first by date, so nothing escapes filing |
 | Notes | Stickies |
+| Untagged | Every open todo without a tag, dated ones first by date, so nothing escapes filing |
 | Logbook | Done todos by day, searchable |
 | Trash | Deleted todos, newest first |
 | Tag views | One per pinned tag |

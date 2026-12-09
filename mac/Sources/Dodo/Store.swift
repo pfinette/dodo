@@ -7,7 +7,7 @@ enum ViewKind: Hashable {
     case inbox, today, scheduled, anytime, waiting, untagged, notes, logbook, trash
     case tag(String)
 
-    static let builtins: [ViewKind] = [.inbox, .today, .anytime, .waiting, .scheduled, .untagged, .notes, .logbook, .trash]
+    static let builtins: [ViewKind] = [.inbox, .today, .anytime, .waiting, .scheduled, .notes, .untagged, .logbook, .trash]
 
     /// The ⌘-key for the view at `index` in `builtins`: 1 to 9, then 0.
     static func key(_ index: Int) -> String { index < 9 ? "\(index + 1)" : "0" }
