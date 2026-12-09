@@ -90,6 +90,7 @@ private struct Sidebar: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(ViewKind.builtins.enumerated()), id: \.offset) { i, kind in
+                    if kind == .untagged { Color.clear.frame(height: 16) }
                     NavItem(store: store, kind: kind, key: ViewKind.key(i))
                 }
                 if !store.pinnedTags.isEmpty {

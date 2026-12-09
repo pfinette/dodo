@@ -7,7 +7,7 @@ enum ViewKind: Hashable {
     case inbox, today, scheduled, anytime, waiting, untagged, notes, logbook, trash
     case tag(String)
 
-    static let builtins: [ViewKind] = [.inbox, .today, .scheduled, .anytime, .waiting, .untagged, .notes, .logbook, .trash]
+    static let builtins: [ViewKind] = [.inbox, .today, .anytime, .waiting, .scheduled, .untagged, .notes, .logbook, .trash]
 
     /// The ⌘-key for the view at `index` in `builtins`: 1 to 9, then 0.
     static func key(_ index: Int) -> String { index < 9 ? "\(index + 1)" : "0" }
@@ -220,12 +220,12 @@ final class Store: ObservableObject {
         switch kind {
         case .inbox: return c.inbox
         case .today: return c.today
-        case .scheduled: return c.scheduled
         case .anytime: return c.anytime
         case .waiting: return c.waiting
         case .untagged: return c.untagged
         case .notes: return c.notes
-        case .logbook, .trash: return nil
+        // Scheduled todos come to Pascal on their date, so the view needs no count.
+        case .scheduled, .logbook, .trash: return nil
         case .tag(let t): return c.tags[t] ?? tags.first { $0.name == t }?.count
         }
     }

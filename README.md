@@ -35,7 +35,7 @@ Quick entry (⌃Space, from any app) reads dates and tags as you type:
 | ⌃Space | Quick entry, from any app |
 | ⌘N | New todo, or a note in Notes |
 | ⌘F, ⌘P | Search, command palette |
-| ⌘1 … ⌘9 | Inbox, Today, Scheduled, Anytime, Waiting, Untagged, Notes, Logbook, Trash |
+| ⌘1 … ⌘9 | Inbox, Today, Anytime, Waiting, Scheduled, Untagged, Notes, Logbook, Trash |
 | ↩, Esc | Open the todo's card, close it |
 | ⌘K | Complete |
 | ⌘⇧K | Mark waiting, or open again |
