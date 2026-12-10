@@ -52,6 +52,7 @@
 | D46 | 2026-12-09 | The sidebar runs Inbox, Today, Anytime, Waiting, Scheduled (⌘1–⌘5), then a gap, then Notes, Untagged, Logbook, Trash. Scheduled shows no count. Supersedes the slot in Q28 | Scheduled todos come to Pascal on their date, so he doesn't browse that view for work |
 | D47 | 2026-12-10 | Planning's TODAY \| TOMORROW switch moves unsaved picks to the other day. Otherwise it loads that day's saved plan, so a saved plan never lands on the other day by accident. No separate copy command | The switch threw away unsaved picks, and Pascal had to redo a plan drafted for the wrong day |
 | D48 | 2026-12-10 | Planning no longer requires a decision on each overdue and due waiting todo before commit. The DECIDE counter goes. The decision keys stay, as optional review | The gate blocked Commit with no clear reason, three times. Picking a todo already says Pascal will do it today |
+| D49 | 2026-12-10 | The day switch also moves a saved plan into a day with no plan, and commit takes the moved todos off the day they came from. Refines D47 | Pascal committed a plan to tomorrow by accident and couldn't move it to an empty today |
 
 ## Open
 

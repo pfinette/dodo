@@ -115,7 +115,7 @@ There is no Someday. Parked ideas go to Notes. Parked todos stay in Anytime.
 
 The method: at the end of each day, pick up to six todos for tomorrow, rank them, work them in order, carry the unfinished ones forward.
 
-- 3.81 Planning is for tomorrow by default. A TODAY | TOMORROW switch in the planning window plans today instead. Unsaved picks move with the switch, so a plan drafted for one day can be committed to the other. Otherwise the switch loads that day's saved plan (D47).
+- 3.81 Planning is for tomorrow by default. A TODAY | TOMORROW switch in the planning window plans today instead. The picks move with the switch when they are unsaved or the other day has no plan, and commit takes them off the day they came from. Otherwise the switch loads that day's saved plan (D47).
 - 3.82 Planning for tomorrow opens at a set time, or on demand. The time is the `planTime` default ("HH:mm", default 20:00). Dodo opens it once a day if it is running and tomorrow has no plan, and does not reopen it after Pascal cancels. The timed prompt comes to the front without taking the keyboard, and the Dock icon bounces.
 - 3.83 Candidates are listed in this order: unfinished plan items from today, todos dated tomorrow, overdue todos, Inbox, then every other open todo, then search across everything. Due waiting todos are listed after overdue ones for review but can't be picked. A nudged one is open again and can be picked.
 - 3.84 Pascal picks and drags to rank. The cap is a soft 6. A seventh pick works but shows a warning.

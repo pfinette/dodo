@@ -40,6 +40,8 @@ final class PlanModel: ObservableObject {
     private var doneIDs: [String] = []
     /// The open picks as loaded, to tell unsaved changes from the saved plan.
     private var savedIDs: [String] = []
+    /// The other day's saved plan while its picks sit here. Commit takes them off that day.
+    private var source: (date: String, ids: [String])?
 
     private let bus = Bus.shared
     private var generation = 0
@@ -56,13 +58,15 @@ final class PlanModel: ObservableObject {
 
     // MARK: Loading
 
-    /// Unsaved picks move with the switch to the other day. A saved plan stays with its day (3.81).
+    /// The switch moves the picks to the other day when they are unsaved or that day has no plan.
+    /// Otherwise it shows that day's saved plan (3.81).
     func switchDay(today: Bool) {
-        load(today: today, carry: picked.map(\.id) == savedIDs ? [] : picked)
+        guard loaded else { return load(today: today) }
+        load(today: today, carry: picked, always: picked.map(\.id) != savedIDs, from: (date, doneIDs + savedIDs))
     }
 
-    /// Picks in `carry` replace the day's saved plan.
-    func load(today: Bool, carry: [Todo] = []) {
+    /// Picks in `carry` replace the day's saved plan when `always` is set or that day has no open items.
+    func load(today: Bool, carry: [Todo] = [], always: Bool = false, from: (date: String, ids: [String])? = nil) {
         forToday = today
         loaded = false
         generation += 1
@@ -76,8 +80,10 @@ final class PlanModel: ObservableObject {
                 groups = c.groups.filter { !$0.todos.isEmpty }
                 let items = p.items.sorted { $0.rank < $1.rank }.map(\.todo)
                 let open = items.filter { $0.state == "open" }
+                let take = !carry.isEmpty && (always || open.isEmpty)
                 savedIDs = open.map(\.id)
-                picked = carry.isEmpty ? open : carry
+                picked = take ? carry : open
+                source = take ? from : nil
                 doneIDs = items.filter(\.isDone).map(\.id)
                 planCursor = 0
                 if cursor == nil || !rows.contains(where: { $0.id == cursor }) { cursor = rows.first?.id }
@@ -225,9 +231,13 @@ final class PlanModel: ObservableObject {
 
     func commit() {
         guard loaded else { return }
+        let ids = picked.map(\.id)
         Task {
             do {
-                try await bus.write("plan.set", ["date": date, "ids": doneIDs + picked.map(\.id)])
+                try await bus.write("plan.set", ["date": date, "ids": doneIDs + ids])
+                if let s = source, s.ids.contains(where: ids.contains) {
+                    try await bus.write("plan.set", ["date": s.date, "ids": s.ids.filter { !ids.contains($0) }])
+                }
                 onClose()
             } catch { flash(error.localizedDescription) }
         }
