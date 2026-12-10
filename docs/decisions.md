@@ -50,6 +50,7 @@
 | D44 | 2026-12-07 | Dodo is build-only. GitHub Releases carry notes but no zips, and `install.sh` has no `--zip` | Pascal doesn't want to ship binaries |
 | D45 | 2026-12-07 | J and K move down and up next to the arrows, in lists and planning. Planning's Got it moves from K to ⌘K, as in lists, and no tag can take J or K as its letter | Pascal moves with J/K in Post too. Lists and planning now share one key for Got it |
 | D46 | 2026-12-09 | The sidebar runs Inbox, Today, Anytime, Waiting, Scheduled (⌘1–⌘5), then a gap, then Notes, Untagged, Logbook, Trash. Scheduled shows no count. Supersedes the slot in Q28 | Scheduled todos come to Pascal on their date, so he doesn't browse that view for work |
+| D47 | 2026-12-10 | Planning's TODAY \| TOMORROW switch moves unsaved picks to the other day. Otherwise it loads that day's saved plan, so a saved plan never lands on the other day by accident. No separate copy command | The switch threw away unsaved picks, and Pascal had to redo a plan drafted for the wrong day |
 
 ## Open
 

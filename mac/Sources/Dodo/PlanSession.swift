@@ -38,6 +38,8 @@ final class PlanModel: ObservableObject {
 
     /// Plan items already done. They stay in the plan on commit, so the day's history keeps them.
     private var doneIDs: [String] = []
+    /// The open picks as loaded, to tell unsaved changes from the saved plan.
+    private var savedIDs: [String] = []
 
     private let bus = Bus.shared
     private var generation = 0
@@ -56,7 +58,13 @@ final class PlanModel: ObservableObject {
 
     // MARK: Loading
 
-    func load(today: Bool) {
+    /// Unsaved picks move with the switch to the other day. A saved plan stays with its day (3.81).
+    func switchDay(today: Bool) {
+        load(today: today, carry: picked.map(\.id) == savedIDs ? [] : picked)
+    }
+
+    /// Picks in `carry` replace the day's saved plan.
+    func load(today: Bool, carry: [Todo] = []) {
         forToday = today
         loaded = false
         generation += 1
@@ -69,7 +77,9 @@ final class PlanModel: ObservableObject {
                 date = c.date
                 groups = c.groups.filter { !$0.todos.isEmpty }
                 let items = p.items.sorted { $0.rank < $1.rank }.map(\.todo)
-                picked = items.filter { $0.state == "open" }
+                let open = items.filter { $0.state == "open" }
+                savedIDs = open.map(\.id)
+                picked = carry.isEmpty ? open : carry
                 doneIDs = items.filter(\.isDone).map(\.id)
                 planCursor = 0
                 if cursor == nil || !rows.contains(where: { $0.id == cursor }) { cursor = rows.first?.id }
@@ -480,7 +490,7 @@ struct PlanView: View {
     private var controls: some View {
         HStack(alignment: .bottom, spacing: 22) {
             Printed("Plans for") {
-                PositionSwitch(options: ["Today", "Tomorrow"], selected: model.forToday ? 0 : 1) { model.load(today: $0 == 0) }
+                PositionSwitch(options: ["Today", "Tomorrow"], selected: model.forToday ? 0 : 1) { model.switchDay(today: $0 == 0) }
             }
             Spacer()
             Printed("Esc") { HWButton(title: "Cancel") { model.onClose() } }
