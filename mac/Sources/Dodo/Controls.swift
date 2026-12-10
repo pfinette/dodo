@@ -127,6 +127,8 @@ struct HWButton: View {
         Button(action: action) { Text(title) }
             .buttonStyle(HWButtonStyle(signal: signal, enabled: enabled))
             .disabled(!enabled)
+            // Keys go through each window's shortcuts, so buttons never take focus or draw the system ring.
+            .focusable(false)
     }
 }
 
