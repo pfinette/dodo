@@ -122,10 +122,10 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 - 3.85 Picking a todo for the plan leaves its date unchanged.
 - 3.86 Today shows the plan numbered and prominent. The next unfinished item's number is lit green, and done items' numbers sit back in a faint green tint, with their titles struck through. Only taken slots show, and the bars in the title count to 6. Other todos for today sit below.
 - 3.87 Unfinished plan items carry into the next plan with a "carried 2×" count.
-- 3.88 The planning session doubles as a daily review. Each overdue todo needs a decision: today, reschedule, move to Notes, or delete. Each due waiting todo needs one too: got it, nudge, or wait more (3.156).
+- 3.88 The planning session doubles as a daily review. An overdue todo can take a decision: today, reschedule, move to Notes, or delete. A due waiting todo can take one too: got it, nudge, or wait more (3.156). Decisions are optional (D48).
 - 3.89 Plan vs done is kept per day, so the history is queryable.
 - 3.810 AI can propose a plan through the CLI. Pascal confirms it.
-- 3.811 Commit works only once the candidates and the plan have loaded and every overdue and due waiting todo has a decision. ⌘↩ before then says how many are left and moves to the first.
+- 3.811 Commit works once the candidates and the plan have loaded (D48).
 - 3.812 ⇧↩ in the planning search adds the typed text as a new todo, parsed like quick entry, and picks it. Clicking the field's ⇧↩ NEW hint does the same.
 
 ### 3.9 Notes (stickies)

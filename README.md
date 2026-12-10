@@ -45,7 +45,7 @@ Quick entry (⌃Space, from any app) reads dates and tags as you type:
 | ⌘⇧I | Plan tomorrow |
 | ⌘/ | Every shortcut |
 
-- **Planning.** PLAN or ⌘⇧I opens the session for tomorrow, and a TODAY switch plans today instead. Candidates come in order: today's unfinished picks, tomorrow's todos, overdue ones, the Inbox, then everything else. Each overdue todo needs a decision (today, reschedule, move to Notes, delete) before ⌘↩ commits the plan. The cap of six is soft.
+- **Planning.** PLAN or ⌘⇧I opens the session for tomorrow, and a TODAY switch plans today instead. Candidates come in order: today's unfinished picks, tomorrow's todos, overdue ones, the Inbox, then everything else. Overdue todos can take a decision on the spot (today, reschedule, move to Notes, delete), and ⌘↩ commits the plan. The cap of six is soft.
 - **Evening prompt.** If Dodo is running and tomorrow has no plan, planning opens on its own at 20:00. Change the time with `defaults write local.dodo planTime 21:30`.
 - **Today.** The plan sits on top, numbered, with the next unfinished item highlighted. An item that carries over shows how often it has ("CARRIED 2×").
 - **Waiting.** A waiting todo is one where someone else owes the next move. Its date is the check-back date. It sits in the Waiting view and comes back to Today on that date.

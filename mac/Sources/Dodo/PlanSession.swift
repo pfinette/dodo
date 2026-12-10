@@ -49,10 +49,8 @@ final class PlanModel: ObservableObject {
 
     var rows: [Todo] { found ?? groups.flatMap(\.todos) }
     var pickedIDs: Set<String> { Set(picked.map(\.id)) }
-    /// Overdue todos and due waiting ones, each of which needs a decision (3.88).
+    /// Overdue todos and due waiting ones, which can take a decision (3.88).
     var overdue: [Todo] { groups.filter { $0.key == "overdue" || $0.key == "waiting" }.flatMap(\.todos) }
-    var undecided: [Todo] { overdue.filter { decided[$0.id] == nil && !pickedIDs.contains($0.id) } }
-    var ready: Bool { loaded && undecided.isEmpty }
     func canDecide(_ t: Todo) -> Bool { overdue.contains { $0.id == t.id } }
     var cursorTodo: Todo? { rows.first { $0.id == cursor } }
 
@@ -225,16 +223,8 @@ final class PlanModel: ObservableObject {
 
     // MARK: Commit
 
-    /// Before every overdue and due waiting todo has a decision, ⌘↩ says so and moves to the first one.
     func commit() {
-        if loaded, let first = undecided.first {
-            flash("Decide \(undecided.count) first")
-            query = ""
-            pane = .candidates
-            cursor = first.id
-            return
-        }
-        guard ready else { return }
+        guard loaded else { return }
         Task {
             do {
                 try await bus.write("plan.set", ["date": date, "ids": doneIDs + picked.map(\.id)])
@@ -465,7 +455,6 @@ struct PlanView: View {
 
     private var strip: some View {
         let n = model.picked.count
-        let left = model.undecided.count
         return HStack(spacing: 14) {
             Text("DODO").font(.din(15)).tracking(3).foregroundStyle(Color(Theme.ink))
             Text("Planning \(Dates.day(model.date))")
@@ -476,10 +465,6 @@ struct PlanView: View {
                 Text("Picked")
                 Text("\(n)/6").foregroundStyle(Color(n > 6 ? Theme.overdueText : (n > 0 ? Theme.accentText : Theme.screenDim)))
                 if n > 6 { Text("Over 6").foregroundStyle(Color(Theme.overdueText)) }
-            }
-            LCD {
-                Text("Decide")
-                Text("\(left)").foregroundStyle(Color(left > 0 ? Theme.overdueText : Theme.screenDim))
             }
         }
         .padding(.leading, 80)
@@ -494,7 +479,7 @@ struct PlanView: View {
             }
             Spacer()
             Printed("Esc") { HWButton(title: "Cancel") { model.onClose() } }
-            Printed("⌘↩") { HWButton(title: "Commit", signal: model.ready, enabled: model.ready) { model.commit() } }
+            Printed("⌘↩") { HWButton(title: "Commit", signal: model.loaded, enabled: model.loaded) { model.commit() } }
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 10)
@@ -595,9 +580,7 @@ struct CandidatesScreen: View {
                                     ForEach(found) { row($0) }
                                 } else {
                                     ForEach(m.groups, id: \.key) { g in
-                                        let review = g.key == "overdue" || g.key == "waiting"
-                                        Rule(text: name(g.key), alarm: review,
-                                             count: review ? g.todos.filter { m.undecided.map(\.id).contains($0.id) }.count : g.todos.count)
+                                        Rule(text: name(g.key), alarm: g.key == "overdue" || g.key == "waiting", count: g.todos.count)
                                         ForEach(g.todos) { row($0) }
                                     }
                                     if m.groups.isEmpty { Text("Nothing to pick from").font(.system(size: 13)).foregroundStyle(Color(Theme.screenDim)).padding(16) }
@@ -761,7 +744,7 @@ struct PlanScreen: View {
                                 .font(.system(size: 12)).foregroundStyle(Color(Theme.overdueText))
                                 .padding(.horizontal, 16).padding(.top, 10)
                         }
-                        Text("Drag or press ⌥↑ ⌥↓ to change the order. Each overdue and waiting todo needs a decision before you commit. Picking leaves each todo's date alone.")
+                        Text("Drag or press ⌥↑ ⌥↓ to change the order. Picking leaves each todo's date alone.")
                             .font(.system(size: 12)).foregroundStyle(Color(Theme.screenDim))
                             .padding(.horizontal, 16).padding(.vertical, 10)
                             .frame(maxWidth: .infinity, alignment: .leading)
