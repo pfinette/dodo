@@ -146,7 +146,9 @@ private struct Footer: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            if store.lastPull != nil {
+            if store.phoneLive {
+                Word("Phone live")
+            } else if store.lastPull != nil {
                 TimelineView(.periodic(from: .now, by: 20)) { _ in Word("Phone \(pullText)") }
             }
             Spacer()

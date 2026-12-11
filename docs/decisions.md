@@ -53,6 +53,7 @@
 | D47 | 2026-12-10 | Planning's TODAY \| TOMORROW switch moves unsaved picks to the other day. Otherwise it loads that day's saved plan, so a saved plan never lands on the other day by accident. No separate copy command | The switch threw away unsaved picks, and Pascal had to redo a plan drafted for the wrong day |
 | D48 | 2026-12-10 | Planning no longer requires a decision on each overdue and due waiting todo before commit. The DECIDE counter goes. The decision keys stay, as optional review | The gate blocked Commit with no clear reason, three times. Picking a todo already says Pascal will do it today |
 | D49 | 2026-12-10 | The day switch also moves a saved plan into a day with no plan, and commit takes the moved todos off the day they came from. Refines D47 | Pascal committed a plan to tomorrow by accident and couldn't move it to an empty today |
+| D50 | 2026-12-11 | Phone capture posts to the ntfy topic `dodo` on IMSAI. The app streams the topic and imports each message as it arrives. The Shortcut saves an iCloud Drive backup file first and deletes it after a good send, so the iCloud folder stays as the offline path. The phone's token can only write to `dodo` and the Mac's can only read it. Refines D43 | iCloud Drive took minutes to a day to bring captures to an awake Mac, and up to 43 minutes after wake. ntfy delivers in about a second and replays a sleeping Mac's backlog on wake. An own iPhone app could queue offline, but a free signing team makes it expire weekly |
 
 ## Open
 

@@ -14,7 +14,7 @@ V1 build in progress. The core (`cli/`) and the app (`mac/`) both run, and `inst
 | `docs/decisions.md` | Decision log and open questions |
 | `docs/plan.md` | Stack, architecture and design proposal |
 | `docs/protocol.md` | The core's JSON commands, shared by the CLI and the app |
-| `docs/phone-capture.md` | iCloud Drive folder and iOS Shortcut setup |
+| `docs/phone-capture.md` | ntfy topic, iCloud Drive backup folder and iOS Shortcut setup |
 | `cli/` | Rust crate `dodo`: library, CLI and `dodo serve`. All logic lives here |
 | `mac/` | Swift package for Dodo.app. Draws only, talks to `dodo serve` |
 | `mac/run-dev.sh` | Seeds `scratch/dev.db` with invented data and runs the app on it |

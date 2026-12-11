@@ -57,7 +57,7 @@ Quick entry (⌃Space, from any app) reads dates and tags as you type:
 
 ## Phone capture
 
-The iPhone only captures. A Shortcut saves each capture as a text file in the iCloud Drive folder `Dodo`, iCloud syncs it, and the Mac app imports it into the Inbox and deletes the file. The same inline syntax works on the phone. [docs/phone-capture.md](docs/phone-capture.md) has the setup.
+The iPhone only captures. A Shortcut posts each capture to a topic on your own [ntfy](https://ntfy.sh) server, and the Mac app streams the topic and drops each capture into the Inbox within a second or two. A Mac that was asleep or closed picks up what it missed when it wakes. Offline, the Shortcut leaves the capture as a text file in the iCloud Drive folder `Dodo`, which the app imports when iCloud syncs it. The same inline syntax works on the phone. [docs/phone-capture.md](docs/phone-capture.md) has the setup.
 
 ## Command line
 
@@ -76,7 +76,7 @@ dodo undo                             # undo the last change
 
 ## Privacy
 
-Your todos live in one SQLite file at `~/.config/dodo/dodo.db`. The first change each day saves a copy to `~/.config/dodo/backups/`, and the last 14 are kept. There is no server, no account and no analytics. Dodo goes online only to fetch the title of a link you paste. Phone capture reads the `Dodo` folder in iCloud Drive.
+Your todos live in one SQLite file at `~/.config/dodo/dodo.db`. The first change each day saves a copy to `~/.config/dodo/backups/`, and the last 14 are kept. There is no account and no analytics. Dodo goes online only to fetch the title of a link you paste and to read phone captures from your ntfy topic and the `Dodo` folder in iCloud Drive.
 
 ## Build from source
 
@@ -102,7 +102,7 @@ cd dodo
 | `SPEC.md` | What Dodo does, feature by feature |
 | `docs/protocol.md` | The JSON commands the CLI and the app share |
 | `docs/decisions.md` | Decision log |
-| `docs/phone-capture.md` | iCloud Drive folder and iOS Shortcut setup |
+| `docs/phone-capture.md` | ntfy topic, iCloud Drive backup folder and iOS Shortcut setup |
 | `scripts/things/` | JXA scripts that read Things for the import |
 | `mac/assets/icon.swift` | Draws `mac/assets/icon.png` from the dodo head in `dodo.svg` |
 | `install.sh` | Builds, signs and installs the app and CLI |

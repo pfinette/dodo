@@ -167,6 +167,10 @@ final class Store: ObservableObject {
     static let draftID = "new"
     @Published private(set) var lastPull: Date?
 
+    /// True while the ntfy stream is connected, so captures arrive as they're sent.
+    @Published private(set) var phoneLive = false
+    private var phoneStream: PhoneStream?
+
     /// Whole minutes since the last phone pull, or nil before the first.
     var minutesSincePull: Int? { lastPull.map { Int(Date().timeIntervalSince($0) / 60) } }
     @Published private(set) var status: String?
@@ -194,7 +198,7 @@ final class Store: ObservableObject {
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             // Timers stand still while the Mac sleeps, so the day may have changed without the midnight reload.
-            MainActor.assumeIsolated { self?.reload(); self?.pull(); self?.scheduleMidnight() }
+            MainActor.assumeIsolated { self?.reload(); self?.pull(); self?.phoneStream?.restart(); self?.scheduleMidnight() }
         }
 
         scheduleMidnight()
@@ -203,6 +207,7 @@ final class Store: ObservableObject {
         }
         reload()
         pull()
+        startPhoneStream()
     }
 
     // MARK: Derived
@@ -291,7 +296,21 @@ final class Store: ObservableObject {
 
     private var pulling = false
 
-    /// The iCloud Drive folder the phone's Shortcut saves captures to, one text file each.
+    /// Connects to the ntfy topic in `PhoneStream.configFile`, if there is one.
+    private func startPhoneStream() {
+
+        // A dev run's scratch database must never take the real captures.
+        guard ProcessInfo.processInfo.environment["DODO_DB"] == nil else { return }
+        phoneStream = PhoneStream(
+            importer: { [weak self] args in await self?.runImport(args) ?? false },
+            onLive: { [weak self] live in
+                self?.phoneLive = live
+                if live { self?.lastPull = Date() }
+            })
+        phoneStream?.restart()
+    }
+
+    /// The iCloud Drive folder the phone's Shortcut saves captures to when it's offline, one text file each.
     nonisolated static let captureFolder = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/Dodo")
 
@@ -306,7 +325,7 @@ final class Store: ObservableObject {
         pulling = true
         Task.detached {
             let (files, args) = Store.readCaptures(in: Store.captureFolder)
-            await MainActor.run { self.importCaptures(files, args) }
+            await MainActor.run { self.importFiles(files, args) }
         }
     }
 
@@ -322,23 +341,44 @@ final class Store: ObservableObject {
                   let text = try? String(contentsOf: url, encoding: .utf8) else { continue }
             let ms = Int64((v.creationDate ?? Date()).timeIntervalSince1970 * 1000)
 
-            // A seen id is skipped for good, and a Shortcut may reuse a name once its file is gone.
-            items.append(["id": "\(url.lastPathComponent)@\(ms)", "text": text.trimmingCharacters(in: .whitespacesAndNewlines), "created_at": ms])
+            // A `dodo-` file is the Shortcut's backup and shares its id with the ntfy message.
+            // Other names may repeat once their file is gone, so their id adds the creation time.
+            let stem = stem(url.lastPathComponent)
+            let id = stem.hasPrefix("dodo-") ? stem : "\(url.lastPathComponent)@\(ms)"
+            items.append(["id": id, "text": text.trimmingCharacters(in: .whitespacesAndNewlines), "created_at": ms])
             files.append(url)
         }
         let args = String(decoding: (try? JSONSerialization.data(withJSONObject: ["items": items])) ?? Data(), as: UTF8.self)
         return (files, args)
     }
 
-    /// Runs `dodo raw capture.import` as its own process, so a slow page-title fetch never stalls `serve`.
-    private func importCaptures(_ files: [URL], _ args: String) {
+    /// `name` without a `.txt` extension.
+    nonisolated static func stem(_ name: String) -> String {
+        name.lowercased().hasSuffix(".txt") ? String(name.dropLast(4)) : name
+    }
+
+    private func importFiles(_ files: [URL], _ args: String) {
         guard !files.isEmpty else {
             pulling = false
             lastPull = Date()
             return
         }
+        Task {
+            let ok = await runImport(args)
+            pulling = false
+            guard ok else { return }
+            lastPull = Date()
+
+            // Every sent id is in capture_seen now, so a failed delete costs only a resend that imports nothing.
+            for file in files { try? FileManager.default.removeItem(at: file) }
+        }
+    }
+
+    /// Runs `dodo raw capture.import` as its own process, so a slow page-title fetch never stalls `serve`.
+    /// Flashes on failure.
+    func runImport(_ args: String) async -> Bool {
         let bin = Bus.binary()
-        Task.detached {
+        let ok = await Task.detached {
             let p = Process()
             p.executableURL = bin
             p.arguments = ["raw", "capture.import", "-"]
@@ -346,7 +386,7 @@ final class Store: ObservableObject {
             p.standardInput = input
             p.standardOutput = FileHandle.nullDevice
             p.standardError = FileHandle.nullDevice
-            let ok = await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
+            return await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
                 p.terminationHandler = { cont.resume(returning: $0.terminationStatus == 0) }
                 do { try p.run() } catch {
                     p.terminationHandler = nil
@@ -354,7 +394,7 @@ final class Store: ObservableObject {
                     return
                 }
 
-                // A hung import would otherwise leave `pulling` set forever.
+                // A hung import would otherwise block every later one.
                 Task.detached {
                     try? await Task.sleep(nanoseconds: 60_000_000_000)
                     if p.isRunning { p.terminate() }
@@ -364,15 +404,9 @@ final class Store: ObservableObject {
                 try? input.fileHandleForWriting.write(contentsOf: Data(args.utf8))
                 try? input.fileHandleForWriting.close()
             }
-            await MainActor.run {
-                self.pulling = false
-                guard ok else { return self.flash("PHONE PULL FAILED") }
-                self.lastPull = Date()
-
-                // Every sent id is in capture_seen now, so a failed delete costs only a resend that imports nothing.
-                for file in files { try? FileManager.default.removeItem(at: file) }
-            }
-        }
+        }.value
+        if !ok { flash("PHONE PULL FAILED") }
+        return ok
     }
 
     private var midnight: Timer?

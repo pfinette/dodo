@@ -192,13 +192,16 @@ meta      (key PRIMARY KEY, value)                 -- schema version, settings
 
 ### 2.8 Phone-capture importer
 
-- **Source.** The app reads the visible files in the iCloud Drive folder `Dodo` (`~/Library/Mobile Documents/com~apple~CloudDocs/Dodo`). A file's text, trimmed, is the capture. The id is the file name plus its creation time, since a Shortcut may reuse a name.
-- **Import.** The app runs `dodo raw capture.import` with `{id, text, created_at}` per file. The core parses each with the quick-entry grammar and inserts it into the Inbox as `phone`. The same transaction records the id in `capture_seen`.
+- **Source.** Two of them (D50):
+  - **ntfy.** `PhoneStream.swift` streams `<url>/<topic>/json?since=<last id>` with the token in `~/.config/dodo/ntfy.json` (`{url, topic, token}`, mode 600). Without the file the stream stays off. The last imported message id sits in the `ntfySince` default; without it the stream replays all cached messages and `capture_seen` skips the old ones. The cursor moves only after an import succeeds. A failed import reconnects and replays.
+  - **iCloud Drive.** The visible files in the folder `Dodo` (`~/Library/Mobile Documents/com~apple~CloudDocs/Dodo`), the Shortcut's offline backup. A file's text, trimmed, is the capture.
+- **Ids.** The Shortcut names its backup `dodo-<time>.txt` and sends that name as the message title. Both sources then use `dodo-<time>` as the id, so a backup that reaches the Mac before its delete imports nothing. A message without such a title gets `ntfy-<id>`. A file without the prefix gets its name plus its creation time, since names may repeat.
+- **Import.** The app runs `dodo raw capture.import` with `{id, text, created_at}` per capture. The core parses each with the quick-entry grammar and inserts it into the Inbox as `phone`. The same transaction records the id in `capture_seen`.
 - **Size guard.** Only one line of at most 1,000 characters is parsed (SPEC 3.25). Anything bigger, such as a shared page's HTML, would turn its `#` colors and ids into tags.
-- **Clean up.** The app deletes the files after the import succeeds. A crash in between leaves them, and `capture_seen` turns the resend into a no-op.
-- **Capture time.** The file's creation date on the Mac becomes `created_at`.
+- **Clean up.** The app deletes iCloud files after the import succeeds. A crash in between leaves them, and `capture_seen` turns the resend into a no-op.
+- **Capture time.** A message's ntfy time, or a file's creation date, becomes `created_at`.
 - **Links.** A body that is only a URL becomes a todo, and `fetch.rs` fills the title.
-- **When.** The app pulls every 5 minutes and when it becomes active. A dev run (`DODO_DB` set) never pulls.
+- **When.** The stream imports as messages arrive, and the footer reads "Phone live" while it's connected. The app reads the iCloud folder every 5 minutes and when it becomes active. A dev run (`DODO_DB` set) does neither.
 - **iCloud.** iCloud Drive syncs the folder in the background. Reading a file it hasn't downloaded yet waits for it, so the read runs off the main actor.
 - **App closed.** Captures wait in the folder until Dodo runs again (3.26).
 

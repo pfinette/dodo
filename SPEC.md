@@ -54,9 +54,10 @@ Dodo replaces Things. How Things was actually used shaped the concept list: no p
   - Only a one-line capture of at most 1,000 characters is parsed. A longer or multi-line one arrives with no tags, date or repeat. Its first line, cut to 200 characters, is the title, and its text, cut to 10,000 characters, is the notes.
 - 3.26 Items arrive when the Mac next picks them up. The Mac does not need to be awake when the phone captures.
 - 3.27 Transport:
-  - an iOS Shortcut saves each capture as a text file in the iCloud Drive folder `Dodo`, which iCloud syncs
-  - the Mac app checks the folder every few minutes and on focus, imports each file into the Inbox, then deletes it
-- 3.28 Capture works offline. iCloud Drive holds the file on the phone until it syncs.
+  - an iOS Shortcut posts each capture to the topic `dodo` on Pascal's ntfy server, which keeps messages 30 days
+  - the Mac app holds a stream open to the topic. It imports each message into the Inbox as it arrives, and on connect it replays every message since the last import
+  - the stream reconnects on launch, after wake and after an error
+- 3.28 Capture works offline. The Shortcut first saves the capture as a text file in the iCloud Drive folder `Dodo`, and deletes the file once ntfy accepts the message. An offline or failed send leaves the file, which the Mac app imports every few minutes and on focus. The file and the message share one id, so a capture never imports twice.
 
 ### 3.3 Todo anatomy
 
