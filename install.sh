@@ -23,7 +23,7 @@ cp "$(swift build -c release --package-path mac --show-bin-path)/Dodo" "$APP/Con
 cp target/release/dodo "$APP/Contents/Resources/dodo"
 cp LICENSE THIRD_PARTY_LICENSES "$APP/Contents/Resources/"
 
-# Icon: 1024 px PNG -> .icns. mac/assets/icon.swift draws the PNG.
+# Icon: 1024 px PNG -> .icns. mac/assets/icon.png renders from icon.svg.
 ICONSET="target/Dodo.iconset"
 rm -rf "$ICONSET"
 mkdir -p "$ICONSET"

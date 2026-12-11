@@ -104,7 +104,7 @@ cd dodo
 | `docs/decisions.md` | Decision log |
 | `docs/phone-capture.md` | ntfy topic, iCloud Drive backup folder and iOS Shortcut setup |
 | `scripts/things/` | JXA scripts that read Things for the import |
-| `mac/assets/icon.swift` | Draws `mac/assets/icon.png` from the dodo head in `dodo.svg` |
+| `mac/assets/icon.svg` | App icon source. `icon.png` is its 1024 px render, made with the hardware-ui `render_icon.swift` |
 | `install.sh` | Builds, signs and installs the app and CLI |
 | `about.toml`, `about.hbs` | `cargo about` config that generates `THIRD_PARTY_LICENSES` |
 
