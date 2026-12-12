@@ -73,25 +73,34 @@ final class RowCell: NSView {
     private var textX: CGFloat { Layout.left + Layout.marker }
     private var rightX: CGFloat { bounds.width - Layout.right }
 
+    private func style(_ font: NSFont) -> [NSAttributedString.Key: Any] {
+        var a: [NSAttributedString.Key: Any] = [.font: font]
+        a[.kern] = Theme.kern(font.pointSize)
+        return a
+    }
+
     private func attr(_ s: String, _ font: NSFont, _ color: NSColor) -> NSAttributedString {
         let p = NSMutableParagraphStyle()
         p.lineBreakMode = .byTruncatingTail
-        return NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: p])
+        // Otherwise a cut title is squeezed first.
+        p.tighteningFactorForTruncation = 0
+        return NSAttributedString(string: s, attributes: style(font).merging([.foregroundColor: color, .paragraphStyle: p]) { $1 })
     }
 
-    /// The baseline that centers a line of `font` on `midY`.
-    private func baseline(_ font: NSFont, midY: CGFloat) -> CGFloat { midY + (font.ascender + font.descender) / 2 }
+    /// The baseline that centers a line of `font` on `midY`. Akkurat's own metrics are off, but its capitals are as tall as the system font's.
+    private func baseline(_ font: NSFont, midY: CGFloat) -> CGFloat {
+        let f = NSFont.systemFont(ofSize: font.pointSize)
+        return midY + (f.ascender + f.descender) / 2
+    }
 
     /// Draws one line and returns the width it took. Right-aligns against `x` when `right` is set.
     @discardableResult
     private func put(_ a: NSAttributedString, x: CGFloat, baseline: CGFloat, maxX: CGFloat? = nil, right: Bool = false) -> CGFloat {
-        let font = a.attribute(.font, at: 0, effectiveRange: nil) as? NSFont ?? Theme.sans(15)
         let full = width(a)
         let left = right ? x - full : x
         let w = max(0, min(full, (maxX ?? bounds.width) - left))
-        // Text layout rounds the ascent up, so lines of different sizes share a baseline only on whole points.
-        let up = ceil(font.ascender)
-        a.draw(in: NSRect(x: left, y: baseline.rounded(.down) - up, width: w, height: up + ceil(font.leading - font.descender)))
+        // Without line fragment origins, the rect's origin is the baseline.
+        a.draw(with: NSRect(x: left, y: baseline.rounded(.down), width: w, height: 0), options: .truncatesLastVisibleLine)
         return w
     }
 
@@ -140,13 +149,13 @@ final class RowCell: NSView {
         guard bounds.height > 2 else { return }
         checkRect = NSRect(x: Layout.left - Layout.outset, y: 0, width: Layout.marker + Layout.outset - 4, height: bounds.height)
 
-        let fact = t.fact(done: done, time: time).map { attr($0.text, Theme.sans(12, $0.late ? .semibold : .regular), $0.late ? Theme.ink : Theme.soft) }
+        let fact = t.fact(done: done, time: time).map { attr($0.text, Theme.sans(12), $0.late ? Theme.ink : Theme.soft) }
         let maxX = rightX - (fact.map { width($0) + 12 } ?? 0)
 
         // The next step is the headline. A title too long for 26 pt shrinks before it truncates.
         var font = Theme.sans(15)
         if slot != nil && next {
-            let full = (t.title as NSString).size(withAttributes: [.font: Theme.sans(26)]).width
+            let full = (t.title as NSString).size(withAttributes: style(Theme.sans(26))).width
             font = Theme.sans(max(18, min(26, floor(26 * (maxX - textX) / max(full, 1)))))
         }
         let base = baseline(font, midY: bounds.midY)
@@ -160,7 +169,7 @@ final class RowCell: NSView {
             let right = min(left + width(title.attributedSubstring(from: range)), maxX)
             if right > left { linkRects.append((NSRect(x: left, y: 0, width: right - left, height: bounds.height), url)) }
         }
-        if t.series != nil { title.append(attr("  ↻", Theme.sans(12), Theme.soft)) }
+        if t.series != nil { title.append(attr("  ↻", .systemFont(ofSize: 12), Theme.soft)) }
         let w = put(title, x: textX, baseline: base, maxX: maxX)
         drawTags(t.tags, x: textX + w + 8, baseline: base, maxX: maxX)
         setAccessibilityLabel(t.title)

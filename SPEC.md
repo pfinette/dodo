@@ -70,7 +70,7 @@ Dodo replaces Things. How Things was actually used shaped the concept list: no p
 
 - 3.41 A todo has at most one date. There are no deadlines.
 - 3.42 A dated todo appears in Today on its date and stays there until done or moved. The date says both "show up" and "due".
-- 3.43 A todo past its date shows how late it is, in bold ("4 days late"). With no reminders, this is the main signal.
+- 3.43 A todo past its date shows how late it is, in darker text than other facts ("4 days late"). With no reminders, this is the main signal.
 - 3.44 One-key reschedule: tomorrow, next week, next month, pick a date, clear. Pick a date opens a month calendar on the todo's current date.
 - 3.45 Dates can be far out (years). The tickler use case must stay cheap.
 
@@ -198,7 +198,7 @@ A waiting todo is one where Pascal has done his part and someone else owes the n
   - In quick entry, phone capture and `dodo add`, a lone `~` or a `~` glued to a date ("~fri") marks the capture waiting. A date anywhere in the title becomes the check-back date. A `~` glued to anything else ("~5 min") stays in the title.
   - `dodo wait <id>… [date]` marks todos waiting, and `dodo wait --off <id>…` makes them open again.
   - The flip keeps the same todo. There is no copy, and the Logbook records the todo once, when it resolves.
-- 3.154 A waiting row draws its ring dashed and shows when it comes back ("back Fri 27 Nov"). Once that date has passed it shows how late it is, in bold.
+- 3.154 A waiting row draws its ring dashed and shows when it comes back ("back Fri 27 Nov"). Once that date has passed it shows how late it is.
 - 3.155 Waiting todos show in the Waiting view, at the end of Today once their date arrives, at the end of tag views, and in search. They never show in Inbox, Scheduled, Anytime or Untagged, and they can't be picked into a plan. Focus mode filters them like any todo.
 - 3.156 A due waiting todo needs one of three decisions:
 

@@ -479,7 +479,7 @@ private struct Title: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            (Text(t.title) + Text(t.series == nil ? "" : "  ↻").font(.sans(12)).foregroundColor(Color(Theme.soft)))
+            (Text(t.title) + Text(t.series == nil ? "" : "  ↻").font(.system(size: 12)).foregroundColor(Color(Theme.soft)))
                 .font(.sans(size))
                 .foregroundStyle(Color(taken ? Theme.soft : Theme.ink))
                 .lineLimit(1)
@@ -614,7 +614,7 @@ private struct CandidateRow: View {
                 } else if let decision {
                     Text(decision).meta(strong: true).fixedSize()
                 } else if let fact = t.fact(done: false, time: nil) {
-                    Text(fact.text).meta(strong: fact.late).fixedSize()
+                    Text(fact.text).meta(late: fact.late).fixedSize()
                 }
             }
         }

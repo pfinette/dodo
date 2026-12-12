@@ -286,7 +286,7 @@ private struct TodoLine: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).font(.sans(now ? 17 : 13)).foregroundStyle(Color(done ? Theme.soft : Theme.ink))
                     .lineLimit(2).lineSpacing(2).frame(minHeight: now ? 22 : 18)
-                if let late { Text(late).meta(strong: true) }
+                if let late { Text(late).meta() }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())

@@ -154,7 +154,7 @@ struct DetailHost: View {
                 .onSubmit(commitTitle)
                 .onChange(of: titleFocus) { _, on in if !on { commitTitle() } }
 
-            if let fact = todo.fact(done: todo.isDone, time: nil) { Text(fact.text).meta(strong: fact.late).padding(.leading, 12) }
+            if let fact = todo.fact(done: todo.isDone, time: nil) { Text(fact.text).meta(late: fact.late).padding(.leading, 12) }
         }
         .frame(height: 34)
     }

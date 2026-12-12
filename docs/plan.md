@@ -222,10 +222,10 @@ Less, but better, after Dieter Rams (D52). The window shows the day and the todo
 
 | Choice | Value | Why |
 |---|---|---|
-| Type | The system font, regular and semibold, in sentence case | One voice for a window read all day |
+| Type | Akkurat, regular and bold, in sentence case. The system font, regular and semibold, on a Mac without Akkurat. `Theme.swift` corrects Akkurat's height in the line and its headline spacing | One voice for a window read all day |
 | Sizes | 26 for the next step, 15 for text, 13 for buttons and facts, 12 for small grey text | Size says what matters now |
 | Color | Warm greys, and one orange | Orange means now: the pointer on the day scale and the number of the step you are on |
-| Late | Bold ink, such as "4 days late" | With one color in the window, weight carries the alarm |
+| Late | "4 days late" in ink, where other facts are grey. Grey in the week, where it sits under the title | Bold was too loud once the text moved to Akkurat (D54) |
 | Separation | Space, and one step of tone for the sidebar | No rules, boxes or lines between rows |
 | Controls | 28 pt buttons with a 6 pt radius, none highlighted | The orange stays free to mean now |
 

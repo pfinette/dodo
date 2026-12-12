@@ -172,7 +172,7 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
         for m in Self.heading.matches(in: text, range: full) {
             let line = (text as NSString).lineRange(for: m.range)
             let size = baseFont.pointSize + (m.range(at: 1).length == 1 ? 4 : 2)
-            s.addAttribute(.font, value: NSFont.systemFont(ofSize: size, weight: .semibold), range: line)
+            s.addAttribute(.font, value: Theme.sans(size, .semibold), range: line)
             dim(m.range)
         }
         for m in Self.list.matches(in: text, range: full) {

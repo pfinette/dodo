@@ -26,10 +26,17 @@ enum Theme {
     /// Orange means now: the pointer on the day and the number of the step you are on.
     static let now = dyn(0xEC5B13, 0xF4793A)
 
-    /// The system font, with digits of one width so times and counts line up.
+    /// Akkurat is a paid font, so the repo can't carry it. Macs without it get the system font.
+    static let akkurat = ["Akkurat-Regular", "Akkurat-Bold"].allSatisfy { NSFont(name: $0, size: 12) != nil }
+
+    /// Both fonts have digits of one width, so times and counts line up.
     static func sans(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont {
-        .monospacedDigitSystemFont(ofSize: size, weight: weight)
+        (akkurat ? NSFont(name: weight == .regular ? "Akkurat-Regular" : "Akkurat-Bold", size: size) : nil)
+            ?? .monospacedDigitSystemFont(ofSize: size, weight: weight)
     }
+
+    /// Letter spacing for Akkurat's headlines. The system font tightens itself, and a kern of 0 would stop that.
+    static func kern(_ size: CGFloat) -> CGFloat? { akkurat && size > 16 ? -size * 0.018 : nil }
 
     /// A color that follows the system appearance.
     private static func dyn(_ light: UInt32, _ dark: UInt32) -> NSColor {
@@ -50,8 +57,23 @@ extension Color {
     init(_ ns: NSColor) { self.init(nsColor: ns) }
 }
 
-extension Font {
-    static func sans(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> Font { Font(Theme.sans(size, weight)) }
+/// A font for SwiftUI text. Akkurat sits high in its line box, so `drop` lowers it to center its capitals.
+struct Sans {
+    let font: Font, drop: CGFloat, kern: CGFloat?
+
+    static func sans(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> Sans {
+        Sans(font: Font(Theme.sans(size, weight)), drop: Theme.akkurat ? size * 0.2 : 0, kern: Theme.kern(size))
+    }
+}
+
+extension Text {
+    /// The lower baseline also makes Akkurat's lines as tall as the system font's.
+    func font(_ s: Sans) -> Text { s.drop == 0 ? font(s.font) : font(s.font).baselineOffset(-s.drop).kerning(s.kern ?? 0) }
+}
+
+extension View {
+    /// For fields, which ignore a baseline offset.
+    func font(_ s: Sans) -> some View { font(s.font).offset(y: s.drop / 2) }
 }
 
 /// A plain one-line field. Its empty text is as dark as other quiet text, since the system's own is too pale.
@@ -69,8 +91,8 @@ struct PlainField: View {
 }
 
 extension Text {
-    /// The small grey line for counts, tags and ages. `strong` sets it in bold ink, for late todos and errors.
-    func meta(strong: Bool = false) -> Text {
-        font(.sans(12, strong ? .semibold : .regular)).foregroundStyle(Color(strong ? Theme.ink : Theme.soft))
+    /// The small grey line for counts, tags and ages. `strong` sets it in bold ink, for errors. `late` only darkens it.
+    func meta(strong: Bool = false, late: Bool = false) -> Text {
+        font(.sans(12, strong ? .semibold : .regular)).foregroundStyle(Color(strong || late ? Theme.ink : Theme.soft))
     }
 }

@@ -29,7 +29,7 @@ struct Todo: Codable, Hashable, Identifiable {
 
     var isDone: Bool { state == "done" }
 
-    /// The one fact a row shows at its right edge. `late` sets it bold.
+    /// The one fact a row shows at its right edge. `late` darkens it.
     func fact(done: Bool, time: String?) -> (text: String, late: Bool)? {
         if done { return time.map { ($0, false) } }
         if overdueDays > 0 { return ("\(Self.count(overdueDays, "day")) late", true) }

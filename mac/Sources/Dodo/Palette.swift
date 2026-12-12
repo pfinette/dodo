@@ -371,7 +371,7 @@ struct PaletteView: View {
     static func marked(_ title: String, _ words: [String]) -> AttributedString {
         var out = AttributedString(title)
         for w in words {
-            if let r = out.range(of: w, options: [.caseInsensitive, .diacriticInsensitive]) { out[r].font = .sans(15, .semibold) }
+            if let r = out.range(of: w, options: [.caseInsensitive, .diacriticInsensitive]) { out[r].font = Font(Theme.sans(15, .semibold)) }
         }
         return out
     }

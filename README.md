@@ -20,7 +20,7 @@ Dodo is build-only. There is no download, so you build it on your own Mac as [Bu
 
 ## Use
 
-Todos land in the Inbox unless you give them a date or a tag. A dated todo shows in Today on its date and stays there until you finish or move it. Past its date it shows in bold how many days it is late.
+Todos land in the Inbox unless you give them a date or a tag. A dated todo shows in Today on its date and stays there until you finish or move it. Past its date it shows how many days it is late.
 
 Quick entry (⌃Space, from any app) reads dates and tags as you type:
 
