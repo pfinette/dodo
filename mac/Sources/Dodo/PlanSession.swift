@@ -21,6 +21,7 @@ final class PlanModel: ObservableObject {
     @Published var date = ""
     @Published var groups: [CandidateGroup] = []
     @Published var picked: [Todo] = []
+    @Published private(set) var agenda: Agenda?
     /// Overdue todos that have an answer, with the label the row shows.
     @Published var decided: [String: String] = [:]
     @Published var query = "" { didSet { if query != oldValue { search() } } }
@@ -69,6 +70,7 @@ final class PlanModel: ObservableObject {
     func load(today: Bool, carry: [Todo] = [], always: Bool = false, from: (date: String, ids: [String])? = nil) {
         forToday = today
         loaded = false
+        agenda = nil
         generation += 1
         let gen = generation
         Task {
@@ -89,6 +91,10 @@ final class PlanModel: ObservableObject {
                 if cursor == nil || !rows.contains(where: { $0.id == cursor }) { cursor = rows.first?.id }
                 loaded = true
             } catch { flash(error.localizedDescription) }
+        }
+        Task {
+            let a = try? await bus.call("agenda", ["date": today ? "today" : "tomorrow"], as: Agenda.self)
+            if gen == generation { agenda = a }
         }
     }
 
@@ -744,6 +750,7 @@ struct PlanScreen: View {
                         }
                     }
                 }
+                if let a = m.agenda { DayStrip(agenda: a, planning: true).padding(.top, 4) }
                 Rule(text: "Order")
                 ScrollView {
                     VStack(spacing: 0) {

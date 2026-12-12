@@ -1,5 +1,6 @@
 // Dodo core. Every rule, query and write lives here. The CLI and `dodo serve` are thin shells over `cmd::dispatch`.
 
+pub mod agenda;
 pub mod capture;
 pub mod cmd;
 pub mod dates;

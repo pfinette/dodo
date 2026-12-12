@@ -17,6 +17,7 @@ enum Layout {
         case .note: return noteHeight
         case .header: return headerHeight
         case .message: return messageHeight
+        case .strip: return DayStrip.height
         case .detail, .noteDetail: return detailHeight
         default: return rowHeight
         }
@@ -60,7 +61,7 @@ final class RowCell: NSView {
         case .note(let n): drawNote(n)
         case .message(let a, let b): drawMessage(a, b)
         case .noteHead(let n, let archived): drawNoteHead(n, archived)
-        case .detail, .noteDetail: break
+        case .detail, .noteDetail, .strip: break
         }
     }
 

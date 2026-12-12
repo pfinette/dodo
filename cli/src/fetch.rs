@@ -44,14 +44,20 @@ fn public_host(url: &str) -> bool {
     }
 }
 
-/// The decoded title on one line, without control or bidi characters, at most `TITLE_MAX` characters.
+/// The decoded title, cleaned.
 pub fn extract(html: &str) -> Option<String> {
     let lower = html.to_ascii_lowercase();
     let open = lower.find("<title")?;
     let start = open + lower[open..].find('>')? + 1;
     let end = start + lower[start..].find("</title")?;
     let raw = html.get(start..end)?;
-    let text: String = decode(raw)
+    let text = clean(&decode(raw));
+    (!text.is_empty()).then_some(text)
+}
+
+/// Outside text on one line, without control or bidi characters, at most `TITLE_MAX` characters.
+pub fn clean(s: &str) -> String {
+    let text: String = s
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
@@ -59,8 +65,7 @@ pub fn extract(html: &str) -> Option<String> {
         .filter(|c| !c.is_control() && !matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}'))
         .take(TITLE_MAX)
         .collect();
-    let text = text.trim();
-    (!text.is_empty()).then(|| text.to_string())
+    text.trim().to_string()
 }
 
 fn decode(s: &str) -> String {

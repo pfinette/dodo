@@ -282,6 +282,7 @@ struct ListView: NSViewRepresentable {
             let r = rows[row]
             if case .detail(let todo) = r { return detailHost(for: todo) }
             if case .noteDetail(let note) = r { return noteHost(for: note) }
+            if case .strip(let a) = r { return NSHostingView(rootView: DayStrip(agenda: a)) }
             let cell = RowCell()
             cell.row = r
             cell.letters = letters

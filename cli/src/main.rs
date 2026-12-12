@@ -28,6 +28,8 @@ const HELP: &str = "dodo — Pascal's todos
   dodo plan [--date D]              show a day's plan
   dodo plan set ID... [--date D]    plan a day, default tomorrow
   dodo plan candidates [--date D]
+  dodo agenda [--date D]            a day's meetings and open time, from Google Calendar
+  dodo agenda --login               sign in to Google
   dodo tags                         list tags
   dodo tags add|edit|rm NAME [--letter L|none] [--pin|--unpin] [--rename N] [--sort N]
   dodo tags merge NAME INTO         move NAME's todos and notes to INTO, then delete NAME
@@ -48,7 +50,7 @@ Global: --json  --dry-run  --actor A   ($DODO_DB, $DODO_ACTOR, $DODO_TODAY)";
 
 const BOOL_FLAGS: &[&str] = &[
     "--json", "--dry-run", "--all", "--raw", "--archived", "--pin", "--unpin", "--force", "--md",
-    "--archive", "--unarchive", "--help", "--off", "--version",
+    "--archive", "--unarchive", "--help", "--off", "--version", "--login",
 ];
 
 struct Cli {
@@ -161,6 +163,9 @@ fn run(argv: Vec<String>) -> Result<(), String> {
         let actor = cli.get("--actor").unwrap_or("pascal");
         return dodo::serve::run(&path, actor).map_err(|e| e.0);
     }
+    if cli.pos.first().map(String::as_str) == Some("agenda") && cli.has("--login") {
+        return dodo::agenda::login().map_err(|e| e.0);
+    }
     let (cmd, mut args) = request(&cli)?;
     let json_out = cli.has("--json");
     let dry = cli.has("--dry-run");
@@ -263,6 +268,7 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
         "to-note" => { args["ids"] = ids(1)?; "todo.to_note" }
         "search" => { args["q"] = json!(cli.rest(1)); "search" }
         "counts" => { args["tags"] = json!(cli.tags()); "counts" }
+        "agenda" => { cli.copy(&mut args, &[("--date", "date")]); "agenda" }
         "parse" => { args["text"] = json!(cli.rest(1)); "parse" }
         "log" => {
             cli.copy(&mut args, &[("--limit", "limit"), ("--by", "actor")]);
@@ -459,6 +465,14 @@ fn print_human(cmd: &str, out: &Value, dry_run: bool) {
                     print_todos(&g["todos"]);
                 }
             }
+        }
+        "agenda" => {
+            println!("agenda {}", out["date"].as_str().unwrap_or(""));
+            let clock = |v: &Value| v.as_i64().map_or(String::new(), |m| format!("{:02}:{:02}", m / 60, m % 60));
+            for e in out["events"].as_array().into_iter().flatten() {
+                println!("{}–{}  {}", clock(&e["start"]), clock(&e["end"]), e["title"].as_str().unwrap_or(""));
+            }
+            println!("open {}, longest stretch {}", clock(&out["open"]), clock(&out["longest"]));
         }
         "search" => {
             print_todos(&out["todos"]);

@@ -58,6 +58,7 @@ enum Row: Hashable {
     case noteHead(count: Int, archived: Bool)
     case noteDetail(Note)
     case message(String, String?)
+    case strip(Agenda)
     case detail(Todo)
 
     /// The id a selection tracks. Nil for rows that can't be selected.
@@ -95,6 +96,12 @@ enum Dates {
 
     private static let pinned = ProcessInfo.processInfo.environment["DODO_TODAY"]
     static var today: String { pinned ?? iso.string(from: Date()) }
+
+    /// Minutes since midnight.
+    static var minute: Int {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
+        return (c.hour ?? 0) * 60 + (c.minute ?? 0)
+    }
 
     /// "Wed 25 Nov 2027" for a date in another year.
     static let humanYear: DateFormatter = {
@@ -178,6 +185,7 @@ final class Store: ObservableObject {
     private var todos: [Todo] = []
     private var plan: [PlanItem] = []
     private var notes: [Note] = []
+    private var agenda: Agenda?
     private var lingering: [String: (todo: Todo, index: Int)] = [:]
 
     /// Card text whose save failed after its card closed, by todo or note id. The card takes it back
@@ -194,19 +202,20 @@ final class Store: ObservableObject {
             MainActor.assumeIsolated { self?.reload() }
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.reload(); self?.pull() }
+            MainActor.assumeIsolated { self?.reload(); self?.pull(); self?.refreshAgenda() }
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             // Timers stand still while the Mac sleeps, so the day may have changed without the midnight reload.
-            MainActor.assumeIsolated { self?.reload(); self?.pull(); self?.phoneStream?.restart(); self?.scheduleMidnight() }
+            MainActor.assumeIsolated { self?.reload(); self?.pull(); self?.refreshAgenda(); self?.phoneStream?.restart(); self?.scheduleMidnight() }
         }
 
         scheduleMidnight()
         Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pull() }
+            MainActor.assumeIsolated { self?.pull(); self?.refreshAgenda() }
         }
         reload()
         pull()
+        refreshAgenda()
         startPhoneStream()
     }
 
@@ -285,6 +294,16 @@ final class Store: ObservableObject {
             rebuild()
         } catch {
             flash(error.localizedDescription)
+        }
+    }
+
+    /// Reads today's meetings. Without a sign-in or a network there is no strip, rather than an old one.
+    private func refreshAgenda() {
+        Task {
+            let new = try? await bus.call("agenda", as: Agenda.self)
+            guard new != agenda else { return }
+            agenda = new
+            rebuild()
         }
     }
 
@@ -415,7 +434,7 @@ final class Store: ObservableObject {
         midnight?.invalidate()
         guard let next = Calendar.current.nextDate(after: Date(), matching: DateComponents(hour: 0, minute: 0, second: 2), matchingPolicy: .nextTime) else { return }
         midnight = Timer.scheduledTimer(withTimeInterval: next.timeIntervalSinceNow, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.reload(); self?.scheduleMidnight() }
+            MainActor.assumeIsolated { self?.reload(); self?.refreshAgenda(); self?.scheduleMidnight() }
         }
     }
 
@@ -450,6 +469,7 @@ final class Store: ObservableObject {
             let items = plan.sorted { $0.rank < $1.rank }
             let doneCount = items.filter { isDone($0.todo) }.count
             out.append(.head(title: "Today", sub: Dates.todayLabel(), done: doneCount, total: max(6, items.count)))
+            if let agenda, agenda.date == Dates.today { out.append(.strip(agenda)) }
             out.append(.header(title: "Plan", right: items.isEmpty ? "no plan set" : nil))
             let nextID = items.first { !isDone($0.todo) }?.todo.id
             for item in items { add(item.todo, slot: item.rank, next: item.todo.id == nextID) }

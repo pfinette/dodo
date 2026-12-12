@@ -53,6 +53,22 @@ struct ViewResult: Codable {
     let plan: [PlanItem]?
 }
 
+/// A day's meetings, in minutes since midnight.
+struct Agenda: Codable, Hashable {
+    struct Event: Codable, Hashable {
+        let title: String
+        let start: Int
+        let end: Int
+        let routine: Bool
+        let url: String?
+    }
+
+    let date: String
+    let events: [Event]
+    let open: Int
+    let longest: Int
+}
+
 struct Plan: Codable {
     let date: String
     let items: [PlanItem]

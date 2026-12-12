@@ -46,3 +46,22 @@ fn daily_upkeep_prunes_stale_snapshot_temp_files() {
     assert!(dodo("prune", &["add", "x", "--raw"], None).status.success());
     assert!(!old.exists() && fresh.exists());
 }
+
+#[test]
+fn agenda_reads_a_day() {
+    let db = std::env::temp_dir().join(format!("dodo-cli-{}-agenda", std::process::id())).join("dodo.db");
+    let out = Command::new(env!("CARGO_BIN_EXE_dodo"))
+        .args(["agenda", "--date", "tomorrow", "--json"])
+        .env("DODO_DB", db)
+        .env("DODO_TODAY", "2026-11-24")
+        .env("DODO_AGENDA", concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/agenda.json"))
+        .env("TZ", "America/Denver")
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let rows: Vec<_> = v["events"].as_array().unwrap().iter().map(|e| (e["title"].as_str().unwrap(), e["start"].as_i64().unwrap(), e["end"].as_i64().unwrap(), e["routine"] == true)).collect();
+    assert_eq!(rows, [("Dana 1:1", 600, 630, false), ("Lunch", 720, 780, true), ("Berlin call", 810, 840, false), ("Night train", 1320, 1440, false)]);
+    assert_eq!((v["events"][0]["url"].as_str(), v["date"].as_str()), (Some("https://example.com/call"), Some("2026-11-25")));
+    assert_eq!((v["open"].as_i64(), v["longest"].as_i64()), (Some(360), Some(180)));
+}

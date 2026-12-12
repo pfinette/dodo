@@ -29,14 +29,15 @@ pub fn run(path: &Path, actor: &str) -> Res<()> {
                 let cmd = req.get("cmd").and_then(Value::as_str).unwrap_or("");
                 let args = req.get("args").cloned().unwrap_or(json!({}));
 
-                // A link's title lookup can take seconds. It runs on its own connection, so other
-                // requests don't wait behind it. Its commit raises a change event like any outside write.
-                if cmd == "todo.add" && args["text"].as_str().is_some_and(|t| t.contains("://")) {
-                    let (path, ctx, out) = (path.to_owned(), ctx.clone(), out.clone());
+                // The network can take seconds, for a link's title or the calendar. These run on their
+                // own connection, so other requests don't wait behind them. A commit raises a change
+                // event like any outside write.
+                if cmd == "agenda" || cmd == "todo.add" && args["text"].as_str().is_some_and(|t| t.contains("://")) {
+                    let (path, ctx, out, cmd) = (path.to_owned(), ctx.clone(), out.clone(), cmd.to_owned());
                     std::thread::spawn(move || {
                         // A panic still answers, or the app would wait out its timeout.
                         let res = std::panic::catch_unwind(|| {
-                            db::open(&path).and_then(|mut c| dispatch(&mut c, &ctx, "todo.add", &args))
+                            db::open(&path).and_then(|mut c| dispatch(&mut c, &ctx, &cmd, &args))
                         })
                         .unwrap_or_else(|_| Err(db::Error("internal error".into())));
                         send(&out, &reply_json(id, res));

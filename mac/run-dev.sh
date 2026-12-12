@@ -5,6 +5,7 @@ set -e
 ROOT=${0:A:h:h}
 export DODO_BIN=${DODO_BIN:-$ROOT/target/debug/dodo}
 export DODO_DB=$ROOT/scratch/dev.db
+export DODO_AGENDA=$ROOT/scratch/agenda.json
 export DODO_TODAY=${DODO_TODAY:-2026-11-24}
 
 [[ -n $SKIP_CARGO ]] || (cd $ROOT && cargo build)
@@ -13,7 +14,7 @@ if [[ $1 != --keep ]]; then
   mkdir -p $ROOT/scratch
   rm -f $DODO_DB $DODO_DB-wal $DODO_DB-shm
   python3 -I - <<'PY'
-import json, os, subprocess
+import datetime, json, os, subprocess
 
 p = subprocess.Popen([os.environ["DODO_BIN"], "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 n = 0
@@ -64,6 +65,18 @@ call("todo.wait", ids=[add("Quote from the roofer", None, ["personal"])], date="
 call("todo.wait", ids=[add("Dana's sign-off on the harbor contract", None, ["work"])])
 call("note.add", title="Boat names", body="Brainstorm\n- Lemon Squeezy\n- Second Wind", tags=[])
 call("note.add", title="", body="Ask the landlord about the porch light", tags=[])
+
+def event(day, start, end, title, **more):
+    at = lambda h: {"dateTime": datetime.datetime(2026, 11, day, int(h), int(h % 1 * 60)).astimezone().isoformat()}
+    return {"summary": title, "start": at(start), "end": at(end), **more}
+
+call_link = {"location": "https://example.com/call"}
+json.dump({"items": [
+    event(24, 10, 10.5, "Dana 1:1", **call_link), event(24, 12, 13, "Lunch", colorId="8"),
+    event(24, 13.5, 14, "Standup", **call_link), event(24, 15, 16, "Roof inspection"),
+    event(25, 9.5, 10, "Planning call", **call_link), event(25, 11, 12, "Harbor board"),
+    event(25, 12, 13, "Lunch", colorId="8"), event(25, 14, 15.5, "Client workshop"),
+]}, open(os.environ["DODO_AGENDA"], "w"))
 p.stdin.close()
 p.wait()
 PY

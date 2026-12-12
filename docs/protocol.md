@@ -14,7 +14,7 @@ One-shot: `dodo raw CMD '{"json":"args"}'` runs one command and prints its resul
 The CLI errors on a flag the command doesn't read (`dodo wait ID --date fri`) instead of ignoring it.
 - A line that isn't UTF-8 or JSON gets `{"id":null,"err":"bad request: …"}`, and `serve` reads on.
 - Event: `{"event":"changed"}`, sent within about 250 ms of a commit by another process, such as the CLI or a phone pull. `serve`'s own commits raise none, since the app refetches after each write. The app refetches what it shows.
-- Replies carry the request's `id` and can arrive out of order. A `todo.add` whose text holds a link runs beside other requests, since its title lookup can take seconds, and its commit raises a change event.
+- Replies carry the request's `id` and can arrive out of order. A `todo.add` whose text holds a link runs beside other requests, since its title lookup can take seconds, and its commit raises a change event. `agenda` runs beside them too.
 - `serve` writes as actor `pascal` unless started with `--actor`.
 - Any write command accepts `"dry_run":true` in `args`. It runs, returns its result with `"batch":null`, and rolls back.
 
@@ -151,6 +151,17 @@ PlanItem is `{"rank":1, "todo":Todo}`.
 - Candidate groups come in the order of SPEC 3.83: `carried`, `dated`, `overdue`, `waiting`, `inbox`, `rest`. A todo appears in the first group that holds it, so `rest` holds every open todo the others don't, undated newest first, then dated by date.
 - `carried` holds the open items of the latest earlier plan. `dated` holds todos dated on the plan's date. `overdue` holds todos dated before the plan's date. `waiting` holds waiting todos due by the plan's date, for review only. The other groups hold open todos.
 - An AI proposes a plan by calling `plan.set` as `claude`. The planning session opens pre-filled with it, and Pascal's commit replaces it.
+
+### Calendar
+
+| cmd | args | ok |
+|---|---|---|
+| `agenda` | `date?` (default today) | `{"date":…, "events":[{"title":"Standup", "start":810, "end":840, "routine":false, "url":"https://…"}], "open":240, "longest":90}` |
+
+- Every number is in minutes, and `start` and `end` count from local midnight. `url` is the call link or `null`.
+- `open` is the free time between 9:00 and 17:00, and `longest` its longest stretch. For today both count from now.
+- It asks Google on every call. Without a sign-in or a network it is an error.
+- `$DODO_AGENDA` names a file to read in place of Google's reply, for tests and dev runs.
 
 ### Tags
 

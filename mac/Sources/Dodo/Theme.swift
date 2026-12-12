@@ -20,6 +20,7 @@ enum Theme {
     static let doneTint = dyn(0xD9EED8, 0x314836)
     static let overdueText = dyn(0xB5342B, 0xFF6B5B)
     static let overdueLamp = dyn(0xD9473A, 0xFF6B5B)
+    static let stripBlock = dyn(0xCFCDC6, 0x565960)
     static let segLit = dyn(0x77756F, 0x9A9DA3)
     static let screenFaint = dyn(0x7A7872, 0x8A8C92)
     static let rowLine = dyn(0xECEBE6, 0x323439)

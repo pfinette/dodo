@@ -7,7 +7,7 @@ use crate::parse;
 use crate::repeat::{self, Mode};
 use crate::store::{self, key, row, NewTodo};
 use crate::views::{self, Filter};
-use crate::{capture, export, fetch, plan, things};
+use crate::{agenda, capture, export, fetch, plan, things};
 use rusqlite::Connection;
 use serde_json::{json, Map, Value};
 
@@ -27,6 +27,7 @@ pub fn dispatch(conn: &mut Connection, ctx: &Ctx, cmd: &str, args: &Value) -> Re
         "search" => return views::search(conn, today, a.str("q")?),
         "plan.show" => return plan::show(conn, today, a.date("date", today)?.flatten().unwrap_or(today)),
         "plan.candidates" => return plan::candidates(conn, today, plan_date(&a, today)?),
+        "agenda" => return agenda::show(conn, a.date("date", today)?.flatten().unwrap_or(today), today),
         "tag.list" => return store::tags(conn),
         "note.list" => {
             let mut sql = String::from("n.archived = ?1");

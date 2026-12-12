@@ -59,6 +59,17 @@ Quick entry (⌃Space, from any app) reads dates and tags as you type:
 
 The iPhone only captures. A Shortcut posts each capture to a topic on your own [ntfy](https://ntfy.sh) server, and the Mac app streams the topic and drops each capture into the Inbox within a second or two. A Mac that was asleep or closed picks up what it missed when it wakes. Offline, the Shortcut leaves the capture as a text file in the iCloud Drive folder `Dodo`, which the app imports when iCloud syncs it. The same inline syntax works on the phone. [docs/phone-capture.md](docs/phone-capture.md) has the setup.
 
+## Calendar
+
+Dodo can show your day's meetings from Google Calendar as a strip in Today and in planning, with the open time they leave between 9:00 and 17:00. It only reads the calendar. Clicking a meeting opens its call link. Events in Google's graphite color count as routine and draw as stripes.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable the **Google Calendar API**.
+2. Set up the OAuth consent screen. On Google Workspace choose **Internal**. On a personal account choose **External** and add yourself as a test user, which makes Google ask for a new sign-in every 7 days.
+3. Create an **OAuth client ID** of type **Desktop app** and save its JSON file as `~/.config/dodo/google.json`.
+4. Run `dodo agenda --login`.
+
+The sign-in lives in the Keychain item `dodo-calendar`. Delete that item to sign out.
+
 ## Command line
 
 ```sh
@@ -76,7 +87,7 @@ dodo undo                             # undo the last change
 
 ## Privacy
 
-Your todos live in one SQLite file at `~/.config/dodo/dodo.db`. The first change each day saves a copy to `~/.config/dodo/backups/`, and the last 14 are kept. There is no account and no analytics. Dodo goes online only to fetch the title of a link you paste and to read phone captures from your ntfy topic and the `Dodo` folder in iCloud Drive.
+Your todos live in one SQLite file at `~/.config/dodo/dodo.db`. The first change each day saves a copy to `~/.config/dodo/backups/`, and the last 14 are kept. There is no account and no analytics. Dodo goes online only to fetch the title of a link you paste, to read your Google Calendar if you sign in, and to read phone captures from your ntfy topic and the `Dodo` folder in iCloud Drive.
 
 ## Build from source
 

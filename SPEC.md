@@ -212,6 +212,19 @@ A waiting todo is one where Pascal has done his part and someone else owes the n
   In planning, W on an open todo marks it waiting.
 - 3.157 A repeating instance can wait. Getting it completes it, and the series moves on as usual.
 
+### 3.16 Calendar
+
+Dodo reads the day's meetings from Google Calendar, so a plan can fit the day. It never writes to the calendar and stores no events.
+
+- 3.161 A day strip shows the meetings between 8:00 and 18:00 as blocks on one bar, with the open time beside it.
+- 3.162 Today shows the strip under its title, with a line at the current time and the meeting that is on or next. Planning shows it above the six slots for the day being planned, with the longest open stretch.
+- 3.163 Open time is what meetings leave free between 9:00 and 17:00. Today counts only what is left of the day.
+- 3.164 A meeting isn't a todo. It has no checkbox, is never overdue and never takes a plan slot. Clicking one opens its call link, if it has one.
+- 3.165 Events in Google's graphite color are routine (lunch, drives, training). They draw as stripes and take up time, but Today never names one as the next meeting.
+- 3.166 All-day, declined, free and working-location events are left out. Only the account's primary calendar is read.
+- 3.167 `dodo agenda` prints a day's meetings and open time. `dodo agenda --login` signs in to Google.
+- 3.168 The app reads the calendar every 5 minutes, on focus and on wake. Without a sign-in or a network it shows no strip.
+
 ---
 
 ## 4. Out of scope
@@ -228,7 +241,7 @@ A waiting todo is one where Pascal has done his part and someone else owes the n
 | This Evening | Out. Ivy Lee covers the shape of the day |
 | Sync, multiple Macs, viewing todos on the phone | Out. One Mac; the phone only captures |
 | Sharing, accounts | Out. One user |
-| Calendar events in Today | V2 candidate |
+| Writing to the calendar | Out. Meetings are read only (3.16) |
 
 ---
 
@@ -247,7 +260,7 @@ None.
 | Todo anatomy, date, repeats, waiting | MCP wrapper |
 | Tags, focus mode | Menu bar item showing the plan |
 | All views, Notes, Logbook | Plan-vs-done stats |
-| Ivy Lee mode | Calendar events in Today (V2) |
+| Ivy Lee mode | Week view with meetings and todos |
 | CLI with full parity | |
 | Things import | |
 
