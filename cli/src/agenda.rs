@@ -20,11 +20,24 @@ const SCOPE: &str = "https://www.googleapis.com/auth/calendar.events.readonly";
 const FIELDS: &str = "items(summary,start,end,colorId,transparency,eventType,hangoutLink,location,attendees(self,responseStatus),conferenceData(entryPoints(entryPointType,uri)))";
 
 /// `$DODO_AGENDA` names a file to read in place of Google, for tests and dev runs.
-pub fn show(conn: &Connection, day: Date, today: Date) -> Res<Value> {
+/// With `days` the answer is a list, one entry per day from `day` on.
+pub fn show(conn: &Connection, day: Date, days: Option<i64>, today: Date) -> Res<Value> {
+    let n = days.unwrap_or(1);
+    if !(1..=7).contains(&n) {
+        return err("days must be 1 to 7");
+    }
     let raw = match std::env::var("DODO_AGENDA") {
         Ok(file) => serde_json::from_str(&std::fs::read_to_string(file)?).map_err(|e| Error(format!("calendar: {e}")))?,
-        Err(_) => download(conn, day)?,
+        Err(_) => download(conn, day, n)?,
     };
+    if days.is_none() {
+        return one(conn, &raw, day, today);
+    }
+    (0..n).map(|i| one(conn, &raw, day.add_days(i), today)).collect()
+}
+
+/// The part of `raw` that falls on `day`.
+fn one(conn: &Connection, raw: &Value, day: Date, today: Date) -> Res<Value> {
     let mut events = vec![];
     for e in raw["items"].as_array().into_iter().flatten() {
         // All-day events have a date and no time. Free, declined and working-location events take no time.
@@ -80,7 +93,7 @@ fn link(e: &Value) -> Option<&str> {
 
 // Google
 
-fn download(conn: &Connection, day: Date) -> Res<Value> {
+fn download(conn: &Connection, day: Date, days: i64) -> Res<Value> {
     let Some(refresh) = run("/usr/bin/security", &["find-generic-password", "-s", "dodo-calendar", "-a", "google", "-w"], "").ok().filter(|t| !t.is_empty()) else {
         return err("calendar: not signed in. Run `dodo agenda --login`");
     };
@@ -91,7 +104,7 @@ fn download(conn: &Connection, day: Date) -> Res<Value> {
     let url = format!(
         "https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&timeMin={}&timeMax={}&fields={FIELDS}",
         utc(day)?,
-        utc(day.add_days(1))?
+        utc(day.add_days(days))?
     );
     curl(&url, &format!("header = \"Authorization: Bearer {token}\""))
 }
@@ -137,7 +150,7 @@ pub fn login() -> Res<()> {
 
     // `security -i` exits 0 even when its command fails, so a real read proves the sign-in.
     let conn = Connection::open_in_memory()?;
-    download(&conn, crate::db::today(&conn)?)?;
+    download(&conn, crate::db::today(&conn)?, 1)?;
     println!("Signed in.");
     Ok(())
 }

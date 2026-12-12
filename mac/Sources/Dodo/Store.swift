@@ -32,30 +32,16 @@ enum ViewKind: Hashable {
         if case .tag(let t) = self { return t }
         return name.capitalized
     }
-
-    var glyph: String {
-        switch self {
-        case .inbox: return "▢"
-        case .today: return "★"
-        case .scheduled: return "▦"
-        case .anytime: return "≡"
-        case .waiting: return "◌"
-        case .untagged: return "∅"
-        case .notes: return "✎"
-        case .logbook: return "✓"
-        case .trash: return "✕"
-        case .tag: return ""
-        }
-    }
 }
 
 /// One line of the list.
 enum Row: Hashable {
-    case head(title: String, sub: String?, done: Int, total: Int)
-    case header(title: String, right: String?)
-    case todo(Todo, slot: Int?, next: Bool, done: Bool, indent: Bool, time: String?)
+    case head(String, right: String?)
+    case header(String)
+    case gap
+    case todo(Todo, slot: Int?, next: Bool, done: Bool, time: String?)
     case note(Note)
-    case noteHead(count: Int, archived: Bool)
+    case noteHead(archived: Bool)
     case noteDetail(Note)
     case message(String, String?)
     case strip(Agenda)
@@ -64,7 +50,7 @@ enum Row: Hashable {
     /// The id a selection tracks. Nil for rows that can't be selected.
     var selectableID: String? {
         switch self {
-        case .todo(let t, _, _, _, _, _): return t.id
+        case .todo(let t, _, _, _, _): return t.id
         case .note(let n): return n.id
         default: return nil
         }
@@ -125,19 +111,49 @@ enum Dates {
         let days = Calendar.current.dateComponents([.day], from: t, to: d).day ?? 0
         let base = label(d)
         switch days {
-        case 0: return "Today · \(base)"
-        case 1: return "Tomorrow · \(base)"
+        case 0: return "Today, \(base)"
+        case 1: return "Tomorrow, \(base)"
         default: return base
         }
     }
 
-    /// "Today", "Tomorrow" or "Wed 25 Nov", for a row's right-hand column.
+    /// "today", "tomorrow" or "Wed 25 Nov", for a row's right-hand column.
     static func short(_ s: String) -> String {
-        heading(s).components(separatedBy: " · ").first ?? s
+        let parts = heading(s).components(separatedBy: ", ")
+        return parts.count > 1 ? parts[0].lowercased() : s.isEmpty ? s : day(s)
     }
 
-    static func todayLabel() -> String {
-        iso.date(from: today).map { human.string(from: $0) } ?? today
+    static var tomorrow: String { shift(today, 1) }
+
+    private static func shift(_ s: String, _ days: Int) -> String {
+        iso.date(from: s).flatMap { Calendar.current.date(byAdding: .day, value: days, to: $0) }.map(iso.string) ?? s
+    }
+
+    /// The seven days from Monday of the week `s` is in, moved by `plus` weeks.
+    static func week(of s: String, plus: Int) -> [String] {
+        let sunday = iso.date(from: s).map { Calendar.current.component(.weekday, from: $0) } ?? 2
+        let monday = plus * 7 - (sunday + 5) % 7
+        return (0..<7).map { shift(s, monday + $0) }
+    }
+
+    /// "23 to 29 November" or "30 November to 6 December", with the year when it isn't this year.
+    static func span(_ from: String, _ to: String) -> String {
+        let a = full(from).split(separator: " "), b = full(to).split(separator: " ")
+        guard a.count == 3, b.count == 3 else { return "\(from) to \(to)" }
+        let year = to.prefix(4) == today.prefix(4) ? "" : " \(to.prefix(4))"
+        return "\(a[1])\(a[2] == b[2] ? "" : " \(a[2])") to \(b[1]) \(b[2])\(year)"
+    }
+
+    /// "Mon 23", for a column of the week.
+    static func column(_ s: String) -> String { iso.date(from: s).map { String(human.string(from: $0).dropLast(4)) } ?? s }
+
+    /// "Tuesday 24 November", for the line above the day.
+    static func full(_ s: String) -> String {
+        guard let d = iso.date(from: s) else { return s }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "EEEE d MMMM"
+        return f.string(from: d)
     }
 }
 
@@ -149,6 +165,7 @@ final class Store: ObservableObject {
     var onNewTodo: () -> Void = {}
     var onSearch: () -> Void = {}
     var onPlan: () -> Void = {}
+    var onWeek: () -> Void = {}
 
     private let bus = Bus.shared
 
@@ -230,17 +247,11 @@ final class Store: ObservableObject {
     }
 
     func count(for kind: ViewKind) -> Int? {
-        guard let c = counts else { return nil }
         switch kind {
-        case .inbox: return c.inbox
-        case .today: return c.today
-        case .anytime: return c.anytime
-        case .waiting: return c.waiting
-        case .untagged: return c.untagged
-        case .notes: return c.notes
-        // Scheduled todos come to Pascal on their date, so the view needs no count.
-        case .scheduled, .logbook, .trash: return nil
-        case .tag(let t): return c.tags[t] ?? tags.first { $0.name == t }?.count
+        case .inbox: return counts?.inbox
+        case .waiting: return counts?.waiting
+        case .untagged: return counts?.untagged
+        default: return nil
         }
     }
 
@@ -459,31 +470,26 @@ final class Store: ObservableObject {
         }
 
         func isDone(_ t: Todo) -> Bool { t.isDone || lingering[t.id] != nil }
-        func add(_ t: Todo, slot: Int? = nil, next: Bool = false, indent: Bool = false, time: String? = nil) {
-            out.append(.todo(t, slot: slot, next: next, done: isDone(t), indent: indent, time: time))
+        let head = Row.head(current.title, right: list.isEmpty ? nil : "\(list.count)")
+        func add(_ t: Todo, slot: Int? = nil, next: Bool = false, time: String? = nil) {
+            out.append(.todo(t, slot: slot, next: next, done: isDone(t), time: time))
             if detailID == t.id { out.append(.detail(t)) }
         }
 
         switch current {
         case .today:
+            let day = agenda.flatMap { $0.date == Dates.today ? $0 : nil }
+            out.append(.head(Dates.full(Dates.today), right: day.map(DayStrip.openLabel)))
+            if let day { out.append(.strip(day)) }
             let items = plan.sorted { $0.rank < $1.rank }
-            let doneCount = items.filter { isDone($0.todo) }.count
-            out.append(.head(title: "Today", sub: Dates.todayLabel(), done: doneCount, total: max(6, items.count)))
-            if let agenda, agenda.date == Dates.today { out.append(.strip(agenda)) }
-            out.append(.header(title: "Plan", right: items.isEmpty ? "no plan set" : nil))
             let nextID = items.first { !isDone($0.todo) }?.todo.id
+            if items.isEmpty { out.append(.message("No plan yet", "Press ⌘P and choose Plan Today.")) }
             for item in items { add(item.todo, slot: item.rank, next: item.todo.id == nextID) }
-            let open = list.filter { $0.state != "waiting" }, waiting = list.filter { $0.state == "waiting" }
-            if !open.isEmpty {
-                out.append(.header(title: "Also today", right: "\(open.count)"))
-                for t in open { add(t, indent: true) }
-            }
-            if !waiting.isEmpty {
-                out.append(.header(title: "Waiting", right: "\(waiting.count)"))
-                for t in waiting { add(t, indent: true) }
-            }
+            if !list.isEmpty { out.append(.gap) }
+            for t in list where t.state != "waiting" { add(t) }
+            for t in list where t.state == "waiting" { add(t) }
         case .notes:
-            out.append(.noteHead(count: notes.count, archived: showArchived))
+            out.append(.noteHead(archived: showArchived))
             if detailID == Self.draftID {
                 out.append(.noteDetail(Note(id: Self.draftID, title: "", body: "", tags: [], pinned: false, archived: false, createdAt: 0, modifiedAt: 0)))
             }
@@ -494,27 +500,27 @@ final class Store: ObservableObject {
             if notes.isEmpty && detailID != Self.draftID {
                 out.append(.message(showArchived ? "No archived notes" : "No notes", showArchived ? nil : "Ideas and scraps that aren't todos go here."))
             }
-        case .scheduled, .waiting:
-            out.append(.head(title: current.title, sub: "\(list.count)", done: 0, total: 0))
+        case .scheduled:
+            out.append(head)
             var last: String?
             for t in list {
                 let d = t.date ?? ""
-                if d != last { out.append(.header(title: d.isEmpty ? "No date" : Dates.heading(d), right: nil)); last = d }
+                if d != last { out.append(.header(d.isEmpty ? "No date" : Dates.heading(d))); last = d }
                 add(t)
             }
         case .logbook:
-            out.append(.head(title: "Logbook", sub: "\(list.count)", done: 0, total: 0))
+            out.append(head)
             var last: String?
             for t in list {
                 let when = t.completedAt.map { Date(timeIntervalSince1970: Double($0) / 1000) }
                 let day = when.map { Dates.iso.string(from: $0) } ?? ""
-                if day != last { out.append(.header(title: day.isEmpty ? "Earlier" : Dates.heading(day), right: nil)); last = day }
+                if day != last { out.append(.header(day.isEmpty ? "Earlier" : Dates.heading(day))); last = day }
                 add(t, time: when.map(Dates.clock.string))
             }
         case .untagged, .tag:
             // Undecided todos first, then scheduled ones by date, then repeats, then waiting ones. The
             // core sends them undated first, then by date, so filtering keeps each group in order.
-            out.append(.head(title: current.title, sub: "\(list.count)", done: 0, total: 0))
+            out.append(head)
             for t in list where t.date == nil && t.series == nil && t.state != "waiting" { add(t) }
             for (title, kind) in [("Scheduled", 0), ("Repeating", 1), ("Waiting", 2)] {
                 let group = list.filter { t in
@@ -522,11 +528,11 @@ final class Store: ObservableObject {
                     return kind == 1 ? t.series != nil : kind == 0 && t.date != nil && t.series == nil
                 }
                 guard !group.isEmpty else { continue }
-                out.append(.header(title: title, right: nil))
+                out.append(.header(title))
                 for t in group { add(t, time: t.date.map(Dates.short)) }
             }
         default:
-            out.append(.head(title: current.title, sub: "\(list.count)", done: 0, total: 0))
+            out.append(head)
             for t in list { add(t) }
         }
 

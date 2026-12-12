@@ -7,7 +7,6 @@ import SwiftUI
 
 struct PaletteItem: Identifiable {
     let id: String
-    let glyph: String
     let title: String
     let meta: String
     let run: () -> Void
@@ -62,7 +61,7 @@ final class PaletteModel: ObservableObject {
 
     // MARK: Search
 
-    private var words: [String] { query.lowercased().split(separator: " ").map(String.init) }
+    var words: [String] { query.lowercased().split(separator: " ").map(String.init) }
 
     private func refresh() {
         searchTask?.cancel()
@@ -90,14 +89,14 @@ final class PaletteModel: ObservableObject {
         let cmds = commands(store).filter { c in words.allSatisfy { c.title.lowercased().contains($0) } }
         let q = words
         let tagHits = q.isEmpty ? [] : store.tags.filter { t in q.allSatisfy { t.name.lowercased().contains($0) } }.prefix(4).map { t in
-            PaletteItem(id: "tag:\(t.name)", glyph: "#", title: t.name, meta: "TAG") { store.current = .tag(t.name) }
+            PaletteItem(id: "tag:\(t.name)", title: t.name, meta: "") { store.current = .tag(t.name) }
         }
         let todoHits = todos.prefix(10).map { t in
-            PaletteItem(id: "todo:\(t.id)", glyph: t.isDone ? "✓" : "○", title: t.title, meta: Self.meta(t)) { Self.reveal(t) }
+            PaletteItem(id: "todo:\(t.id)", title: t.title, meta: Self.meta(t)) { Self.reveal(t) }
         }
         let noteHits = notes.prefix(5).map { n in
             let first = n.body.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
-            return PaletteItem(id: "note:\(n.id)", glyph: "✎", title: n.title.isEmpty ? first : n.title, meta: "NOTE") { Self.reveal(note: n) }
+            return PaletteItem(id: "note:\(n.id)", title: n.title.isEmpty ? first : n.title, meta: "") { Self.reveal(note: n) }
         }
         var out: [PaletteEntry] = []
         func section(_ name: String, _ list: [PaletteItem]) {
@@ -116,9 +115,9 @@ final class PaletteModel: ObservableObject {
     }
 
     private static func meta(_ t: Todo) -> String {
-        if t.isDone { return "LOGBOOK" }
-        if t.state == "waiting" { return "WAITING " + (t.date.map { Dates.day($0).uppercased() } ?? "") }
-        return t.date.map { Dates.day($0).uppercased() } ?? (t.tags.isEmpty ? "INBOX" : t.tags.joined(separator: " ").uppercased())
+        if t.isDone { return "Logbook" }
+        if t.state == "waiting" { return "Waiting" + (t.date.map { ", back \(Dates.short($0))" } ?? "") }
+        return t.date.map(Dates.day) ?? (t.tags.isEmpty ? "Inbox" : t.tags.joined(separator: ", "))
     }
 
     // MARK: Jumping
@@ -131,16 +130,17 @@ final class PaletteModel: ObservableObject {
         return .anytime
     }
 
-    private static func reveal(_ t: Todo) {
+    /// Shows `t` in its view. `open` unfolds it too.
+    static func reveal(_ t: Todo, open: Bool = false) {
         let s = Store.shared
         if let f = s.focus, !t.tags.contains(f) { s.setFocus(nil) }
-        go(view(for: t), select: t.id)
+        go(view(for: t), select: t.id, open: open)
     }
 
     private static func reveal(note n: Note) { go(.notes, select: n.id) }
 
     /// Switches view, then selects the row once it loads.
-    private static func go(_ kind: ViewKind, select id: String) {
+    private static func go(_ kind: ViewKind, select id: String, open: Bool = false) {
         let s = Store.shared
         if s.current == kind { s.reload() } else { s.current = kind }
         Task {
@@ -148,6 +148,7 @@ final class PaletteModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: 100_000_000)
                 if s.current == kind, s.rows.contains(where: { $0.selectableID == id }) {
                     s.selection = [id]
+                    if open, s.detailID != id { s.openDetail() }
                     return
                 }
             }
@@ -158,32 +159,34 @@ final class PaletteModel: ObservableObject {
 
     private func commands(_ s: Store) -> [PaletteItem] {
         var out: [PaletteItem] = []
-        func add(_ title: String, _ glyph: String = "›", _ meta: String = "", _ run: @escaping () -> Void) {
-            out.append(PaletteItem(id: "cmd:\(title)", glyph: glyph, title: title, meta: meta, run: run))
+        func add(_ title: String, _ meta: String = "", _ run: @escaping () -> Void) {
+            out.append(PaletteItem(id: "cmd:\(title)", title: title, meta: meta, run: run))
         }
         let n = s.selectedTodos.count
         if n > 0 {
-            let sel = n == 1 ? "SELECTED" : "\(n) SELECTED"
-            add("Complete", "✓", "⌘K · \(sel)") { s.complete() }
-            add("Date Today", "★", "⌘T · \(sel)") { s.setDate("today") }
-            add("Reschedule: Tomorrow", "▦", sel) { s.setDate("tomorrow") }
-            add("Reschedule: Next Week", "▦", sel) { s.setDate("next week") }
-            add("Reschedule: Next Month", "▦", sel) { s.setDate("next month") }
+            let sel = n == 1 ? "" : "\(n) selected"
+            let key = { (k: String) in n == 1 ? k : "\(sel), \(k)" }
+            add("Complete", key("⌘K")) { s.complete() }
+            add("Date Today", key("⌘T")) { s.setDate("today") }
+            add("Reschedule: Tomorrow", sel) { s.setDate("tomorrow") }
+            add("Reschedule: Next Week", sel) { s.setDate("next week") }
+            add("Reschedule: Next Month", sel) { s.setDate("next month") }
             let waiting = s.selectedTodos.allSatisfy { $0.state == "waiting" }
-            add(waiting ? "Open Again" : "Mark Waiting", "◌", "⌘⇧K · \(sel)") { s.toggleWaiting() }
-            add("Move to Notes", "✎", sel) { s.toNote() }
-            add("Delete", "✕", "⌫ · \(sel)") { s.delete() }
+            add(waiting ? "Open Again" : "Mark Waiting", key("⌘⇧K")) { s.toggleWaiting() }
+            add("Move to Notes", sel) { s.toNote() }
+            add("Delete", key("⌫")) { s.delete() }
         }
-        add("New Todo", "+") { s.onNewTodo() }
-        add("New Note", "✎", "⌘N") { s.current = .notes; s.newItem() }
-        add("Plan Tomorrow", "★", "⌘⇧I") { PlanSession.shared.show() }
-        add("Plan Today", "★") { PlanSession.shared.show(today: true) }
-        for (i, k) in ViewKind.builtins.enumerated() { add("Go to \(k.title)", k.glyph, "⌘\(ViewKind.key(i))") { s.current = k } }
-        for t in s.pinnedTags { add("Go to \(t.name)", "#", "TAG") { s.current = .tag(t.name) } }
-        if s.focus != nil { add("Focus off", "◎") { s.setFocus(nil) } }
-        for t in s.tags where t.name != s.focus { add("Focus on \(t.name)", "◎", "TAG") { s.setFocus(t.name) } }
-        add("Undo", "↩", "⌘Z") { s.undo() }
-        add("Keyboard Shortcuts", "?", "⌘/") { s.showKeys = true }
+        add("New Todo") { s.onNewTodo() }
+        add("New Note", "⌘N") { s.current = .notes; s.newItem() }
+        add("Plan Tomorrow", "⌘⇧I") { PlanSession.shared.show() }
+        add("Show Week", "⌘0") { s.onWeek() }
+        add("Plan Today") { PlanSession.shared.show(today: true) }
+        for (i, k) in ViewKind.builtins.enumerated() { add("Go to \(k.title)", "⌘\(ViewKind.key(i))") { s.current = k } }
+        for t in s.pinnedTags { add("Go to \(t.name)") { s.current = .tag(t.name) } }
+        if s.focus != nil { add("Focus off") { s.setFocus(nil) } }
+        for t in s.tags where t.name != s.focus { add("Focus on \(t.name)") { s.setFocus(t.name) } }
+        add("Undo", "⌘Z") { s.undo() }
+        add("Keyboard Shortcuts", "⌘/") { s.showKeys = true }
         return out
     }
 }
@@ -200,7 +203,7 @@ final class Palette: NSObject, NSWindowDelegate {
 
     private static let width: CGFloat = 640
     private static let rowHeight: CGFloat = 32
-    private static let headerHeight: CGFloat = 28
+    private static let headerHeight: CGFloat = 42
     private static let maxList: CGFloat = 340
 
     private let model = PaletteModel()
@@ -270,7 +273,7 @@ final class Palette: NSObject, NSWindowDelegate {
     /// Sizes the panel to the field plus the visible results, keeping its top edge fixed.
     private func fit() {
         guard let p = panel else { return }
-        let h = 24 + 44 + (model.entries.isEmpty ? 0 : 1 + Self.listHeight(model.entries))
+        let h = 24 + 30 + (model.entries.isEmpty ? 24 : Self.listHeight(model.entries))
         var f = p.frame
         f.origin.y += f.height - h
         f.size.height = h
@@ -278,11 +281,11 @@ final class Palette: NSObject, NSWindowDelegate {
     }
 
     static func listHeight(_ entries: [PaletteEntry]) -> CGFloat {
-        let total = entries.reduce(CGFloat(8)) { sum, e in
+        let total = entries.reduce(CGFloat(16)) { sum, e in
             if case .header = e { return sum + headerHeight }
             return sum + rowHeight
         }
-        return min(maxList, total + 4)
+        return min(maxList, total)
     }
 
     private func handle(_ e: NSEvent) -> NSEvent? {
@@ -309,63 +312,68 @@ struct PaletteView: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        ScreenBox {
-            VStack(spacing: 0) {
-                TextField(model.commandsFirst ? "Type a command or search" : "Search todos, notes, tags and the Logbook", text: $model.query)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 17))
-                    .foregroundStyle(Color(Theme.screenText))
-                    .focused($focused)
-                    .padding(.horizontal, 14)
-                    .frame(height: 44)
-                if !model.entries.isEmpty {
-                    Rectangle().fill(Color(Theme.rowLine)).frame(height: 1)
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            VStack(spacing: 0) {
-                                ForEach(model.entries) { entry in
-                                    switch entry {
-                                    case .header(let s):
-                                        Text(s).font(.mono(10, .medium)).tracking(1.4).textCase(.uppercase)
-                                            .foregroundStyle(Color(Theme.screenDim))
-                                            .padding(.horizontal, 14).padding(.top, 10)
-                                            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
-                                    case .item(let item):
-                                        row(item)
-                                    }
+        VStack(spacing: 0) {
+            PlainField(hint: model.commandsFirst ? "Type a command or search" : "Search todos, notes and tags", text: $model.query)
+                .font(.sans(22))
+                .foregroundStyle(Color(Theme.ink))
+                .focused($focused)
+                .padding(.horizontal, 28)
+                .frame(height: 30)
+                .padding(.top, 24)
+                .padding(.bottom, model.entries.isEmpty ? 24 : 0)
+            if !model.entries.isEmpty {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            ForEach(model.entries) { entry in
+                                switch entry {
+                                case .header(let s):
+                                    Text(s).meta().padding(.horizontal, 28).padding(.bottom, 6)
+                                        .frame(maxWidth: .infinity, minHeight: 42, alignment: .bottomLeading)
+                                case .item(let item):
+                                    row(item)
                                 }
                             }
-                            .padding(.vertical, 4)
                         }
-                        .onChange(of: model.selected) { _, _ in
-                            if let id = model.items[safe: model.selected]?.id { proxy.scrollTo(id) }
-                        }
+                        .padding(.bottom, 16)
+                    }
+                    .scrollIndicators(.never)
+                    .onChange(of: model.selected) { _, _ in
+                        if let id = model.items[safe: model.selected]?.id { proxy.scrollTo(id) }
                     }
                 }
             }
         }
-        .padding(12)
-        .background(Color(Theme.face))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(Theme.groove), lineWidth: 1))
+        .background(Color(Theme.body))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(Theme.edge), lineWidth: 1))
         .onAppear { focused = true }
         .onChange(of: model.focusTick) { _, _ in focused = true }
     }
 
     private func row(_ item: PaletteItem) -> some View {
         let on = model.items[safe: model.selected]?.id == item.id
-        return HStack(spacing: 10) {
-            Text(item.glyph).font(.mono(11)).foregroundStyle(Color(Theme.screenDim)).frame(width: 14)
-            Text(item.title).font(.system(size: 13)).foregroundStyle(Color(Theme.screenText)).lineLimit(1)
-            Spacer(minLength: 12)
-            Text(item.meta).font(.mono(11, .medium)).tracking(0.5).foregroundStyle(Color(Theme.screenDim)).lineLimit(1)
+        return HStack(spacing: 12) {
+            Text(Self.marked(item.title, model.words)).font(.sans(15)).foregroundStyle(Color(Theme.ink)).lineLimit(1)
+            Spacer(minLength: 0)
+            Text(item.meta).meta().lineLimit(1)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 12)
         .frame(height: 32)
-        .background(on ? Color(Theme.rowHi) : .clear)
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color(on ? Theme.sel : .clear)))
+        .padding(.horizontal, 16)
         .contentShape(Rectangle())
         .onTapGesture { model.selected = model.items.firstIndex { $0.id == item.id } ?? 0; model.runSelected() }
         .id(item.id)
+    }
+
+    /// The title with the typed words in semibold.
+    static func marked(_ title: String, _ words: [String]) -> AttributedString {
+        var out = AttributedString(title)
+        for w in words {
+            if let r = out.range(of: w, options: [.caseInsensitive, .diacriticInsensitive]) { out[r].font = .sans(15, .semibold) }
+        }
+        return out
     }
 }
 

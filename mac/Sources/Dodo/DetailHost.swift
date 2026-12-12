@@ -106,28 +106,22 @@ struct DetailHost: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             titleRow
-            NotesEditor(text: $notes, onCommit: commitNotes, onEscape: close, placeholder: "Notes")
-                .background(GeometryReader { Color.clear.preference(key: EditorHeight.self, value: $0.size.height) })
-                .frame(maxWidth: .infinity)
-                .modifier(CappedScroll(height: notesHeight, cap: Self.notesCap))
-                .onPreferenceChange(EditorHeight.self) { notesHeight = max($0, 22) }
-                .padding(.leading, 37)
-                .padding(.trailing, 14)
-                .padding(.top, 2)
-                .padding(.bottom, 12)
-            strip
+            VStack(alignment: .leading, spacing: 0) {
+                NotesEditor(text: $notes, onCommit: commitNotes, onEscape: close, placeholder: "Notes")
+                    .background(GeometryReader { Color.clear.preference(key: EditorHeight.self, value: $0.size.height) })
+                    .frame(maxWidth: .infinity)
+                    .modifier(CappedScroll(height: notesHeight, cap: Self.notesCap))
+                    .onPreferenceChange(EditorHeight.self) { notesHeight = max($0, 22) }
+                    .padding(.bottom, 12)
+                facts
+                actions.padding(.top, 14)
+            }
+            .padding(.leading, Layout.marker)
         }
-        .background(Color(Theme.card))
-        .contentShape(Rectangle())
-        .onTapGesture {}  // keeps a click on blank card from reaching the list, whose letter keys toggle tags
-        .clipShape(RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(Theme.cardEdge), lineWidth: 1))
-        .padding(.horizontal, 10)
+        .padding(.horizontal, Layout.outset)
         .padding(.top, 6)
-        .padding(.bottom, 8)
-        .background(GeometryReader { Color.clear.preference(key: CardHeight.self, value: $0.size.height) })
-        .onPreferenceChange(CardHeight.self) { if $0 > 0 { onHeight($0) } }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.bottom, 14)
+        .modifier(CardFill(onHeight: onHeight))
         .onExitCommand(perform: close)
         .background(shortcuts)
         .onChange(of: model.todo) { _, t in adopt(t) }
@@ -141,83 +135,60 @@ struct DetailHost: View {
     }
 
     private var titleRow: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 0) {
             Button(action: completeAndClose) {
-                Circle().strokeBorder(Color(Theme.segLit), lineWidth: 1.5).frame(width: 15, height: 15)
-                    .overlay { if todo.isDone { Text("✓").font(.system(size: 9, weight: .semibold)).foregroundStyle(Color(Theme.screenDim)) } }
-
+                Group { if todo.isDone { Text("✓").meta() } else { Ring(waiting: waiting) } }
+                    .frame(width: 14)
+                    .frame(width: Layout.marker, height: 34, alignment: .leading)
                     // A plain button takes clicks only on drawn pixels, and the ring is hollow.
-                    .contentShape(Circle())
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .padding(.leading, 6)
-            .help("Complete (⌘K)")
+            .help(todo.isDone ? "Reopen (⌘K)" : "Complete (⌘K)")
 
             TextField("Title", text: $title)
                 .textFieldStyle(.plain)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(Color(Theme.screenText))
+                .font(.sans(15, .semibold))
+                .foregroundStyle(Color(Theme.ink))
                 .focused($titleFocus)
                 .onSubmit(commitTitle)
                 .onChange(of: titleFocus) { _, on in if !on { commitTitle() } }
 
-            if todo.overdueDays > 0 && !todo.isDone {
-                HStack(spacing: 6) {
-                    Lamp()
-                    Text("\(todo.overdueDays)D").font(.mono(11, .medium)).tracking(0.5).foregroundStyle(Color(Theme.overdueText))
-                }
-            }
+            if let fact = todo.fact(done: todo.isDone, time: nil) { Text(fact.text).meta(strong: fact.late).padding(.leading, 12) }
         }
-        .padding(.leading, 6)
-        .padding(.trailing, 14)
-        .padding(.top, 12)
-        .padding(.bottom, 4)
+        .frame(height: 34)
     }
 
-    // MARK: Meta strip
+    // MARK: Facts and actions
 
-    private var strip: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 18) {
-                Flow {
-                    CardField("Date") { dateChip }
-                    CardField("Repeat") { repeatField }
-                    if scoped {
-                        CardField("Apply to") {
-                            PositionSwitch(options: ["This one", "Whole series"], selected: scope) { scope = $0 }
-                        }
-                    }
-                    CardField("Tags") { TagChips(tags: todo.tags, add: addTag, remove: removeTag) }
+    private var facts: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardField("Date") { dateButton }
+            CardField("Repeats") { repeatField }
+            if scoped {
+                CardField("Apply to") {
+                    PositionSwitch(options: ["This one", "Whole series"], selected: scope) { scope = $0 }
                 }
-                Spacer(minLength: 0)
-                Button { toggleWaiting() } label: { Chip(idle: !waiting) { Text("WAITING") } }
-                    .buttonStyle(.plain)
-                    .help(waiting ? "Open again (⌘⇧K)" : "Mark waiting (⌘⇧K)")
-                Button { moveToNote() } label: { Chip(idle: true) { Text("TO NOTE") } }
-                    .buttonStyle(.plain)
-                    .help("Move to Notes")
+                .padding(.vertical, 3)
             }
-            // Its own line, so it never pushes the card wider than a narrow window.
-            Text(provenance)
-                .font(.mono(11, .medium))
-                .foregroundStyle(Color(Theme.screenDim))
-                .lineLimit(1)
-                .truncationMode(.tail)
+            CardField("Tags") { TagChips(tags: todo.tags, add: addTag, remove: removeTag) }
         }
-        .padding(.leading, 37)
-        .padding(.trailing, 14)
-        .padding(.vertical, 10)
-        .overlay(alignment: .top) { Rectangle().fill(Color(Theme.cardEdge)).frame(height: 1) }
     }
 
-    private var provenance: String {
-        let age = todo.ageDays == 0 ? "today" : "\(todo.ageDays)D ago"
-        return "Added \(age) by \(todo.source) · \(todo.id)"
+    private var actions: some View {
+        HStack(spacing: 8) {
+            KeyButton(title: waiting ? "Open Again" : "Waiting", help: "⌘⇧K", enabled: waiting || todo.state == "open", card: true) { toggleWaiting() }
+            KeyButton(title: "Move to Notes", card: true) { moveToNote() }
+            Spacer(minLength: 8)
+            Text(provenance).meta().lineLimit(1).truncationMode(.tail)
+        }
     }
 
-    private var dateChip: some View {
+    private var provenance: String { "Added \(todo.ageDays == 0 ? "today" : "\(todo.ageLabel) ago") by \(todo.source), \(todo.id)" }
+
+    private var dateButton: some View {
         Button(action: showReschedule) {
-            Chip(idle: todo.date == nil) { Text(dateLabel) }
+            Text(dateLabel).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .background(Anchor(box: dateAnchor))
@@ -227,15 +198,11 @@ struct DetailHost: View {
     private var dateLabel: String { todo.date.map(Dates.day) ?? "None" }
 
     private var repeatField: some View {
-        Chip(idle: repeatText.isEmpty) {
-            TextField("None", text: $repeatText)
-                .textFieldStyle(.plain)
-                .focused($repeatFocus)
-                .frame(width: 130)
-                .onSubmit(commitRepeat)
-                .onChange(of: repeatFocus) { _, on in if !on { commitRepeat() } }
-        }
-        .help("Type a rule such as every 2 weeks. Empty ends the series.")
+        PlainField(hint: "Never", text: $repeatText)
+            .focused($repeatFocus)
+            .onSubmit(commitRepeat)
+            .onChange(of: repeatFocus) { _, on in if !on { commitRepeat() } }
+            .help("Type a rule such as every 2 weeks. Empty ends the series.")
     }
 
     /// Hidden buttons carry the card's shortcuts, which work while a field has focus.

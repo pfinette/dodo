@@ -4,7 +4,7 @@ Pascal's personal todo app, built to replace Things for one user. The app is Dod
 
 ## Status
 
-V1 build in progress. The core (`cli/`) and the app (`mac/`) both run, and `install.sh` installs them. Spec, stack (D20) and look (D25) are decided.
+V1 build in progress. The core (`cli/`) and the app (`mac/`) both run, and `install.sh` installs them. Spec, stack (D20) and look (D52) are decided.
 
 ## Files
 
@@ -31,7 +31,7 @@ V1 build in progress. The core (`cli/`) and the app (`mac/`) both run, and `inst
 - **Keep Claude's guide current.** `~/Werkstatt/reference/dodo.md` tells Claude in every other session how to use Dodo. A change to a command, view, tag, rule or behavior updates it in the same session. It lives outside the repo, so it never goes into a commit.
 - **Things access.** The Things MCP server is blocked by macOS privacy settings. Read Things with the scripts in `scripts/things/` (`osascript -l JavaScript scripts/things/snapshot.js`). AppleScript can't see repeat rules or checklists.
 - **Personal data stays out of git.** Things snapshots hold personal data. Write them to `scratch/`, which is gitignored.
-- **Never the real database in tests or screenshots.** Set `DODO_DB` to a file in `scratch/`. `DODO_TODAY` pins the date and `DODO_NO_FETCH` skips page-title fetches. `DODO_AGENDA` names a file to read in place of Google Calendar.
+- **Never the real database in tests or screenshots.** Set `DODO_DB` to a file in `scratch/`. `DODO_TODAY` pins the date and `DODO_NO_FETCH` skips page-title fetches. `DODO_AGENDA` names a file to read in place of Google Calendar, and `DODO_APPEARANCE=light|dark` pins the appearance.
 - **Commands change in one place.** A new or changed command updates `cli/src/cmd.rs`, `docs/protocol.md` and, if the app uses it, `mac/Sources/Dodo/Model.swift`.
-- **Design language.** The GUI follows the `hardware-ui` skill's flat form, which Dodo defined. The window has no faceplate and is all screen, Paper (`#F8F8F5`) in light mode and graphite in dark (D25, D33, SPEC 3.14). Tokens are in `docs/plan.md` §3.1 and `Theme.swift`, and the window lives in `MainWindow.swift`. A change to Dodo's look updates the skill's flat form too.
+- **Design language.** Less, but better (D52). One typeface, warm greys, and one orange that means now. Nothing else is orange. The rules, tokens and measures are in `docs/plan.md` §3.1, the tokens in `Theme.swift`. Dodo left the `hardware-ui` flat form, so that skill no longer decides its look.
 - **App icon.** `mac/assets/icon.svg` is the source and `mac/assets/icon.png` its render. Make the SVG with `~/Werkstatt/reference/hardware-ui/scripts/phosphor_icon.py` and render with `swift ~/Werkstatt/reference/hardware-ui/scripts/render_icon.swift mac/assets/icon.svg mac/assets/icon.png 1024`.

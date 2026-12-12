@@ -29,17 +29,34 @@ struct Todo: Codable, Hashable, Identifiable {
 
     var isDone: Bool { state == "done" }
 
-    /// "9D" up to two weeks, then "7W", "4M" from two months and "1Y" from a year.
-    var ageLabel: String { Todo.ageLabel(ageDays) }
+    /// The one fact a row shows at its right edge. `late` sets it bold.
+    func fact(done: Bool, time: String?) -> (text: String, late: Bool)? {
+        if done { return time.map { ($0, false) } }
+        if overdueDays > 0 { return ("\(Self.count(overdueDays, "day")) late", true) }
+        if state == "waiting" {
+            if let date { return ("back \(Dates.short(date))", false) }
+            return ageDays > 0 ? (ageLabel, false) : nil
+        }
+        if let time { return (time, false) }
+        if carried > 0 { return (carried == 1 ? "carried once" : "carried \(carried)×", false) }
+
+        // Age flags undecided todos. A dated or repeating todo is decided, and late covers a missed one.
+        return ageDays > 3 && date == nil && series == nil ? (ageLabel, false) : nil
+    }
+
+    /// "9 days" up to two weeks, then "7 weeks", "4 months" from two months and "1 year" from a year.
+    var ageLabel: String { Self.ageLabel(ageDays) }
 
     static func ageLabel(_ days: Int) -> String {
         switch days {
-        case ..<14: "\(days)D"
-        case ..<60: "\(days / 7)W"
-        case ..<365: "\(days / 30)M"
-        default: "\(days / 365)Y"
+        case ..<14: count(days, "day")
+        case ..<60: count(days / 7, "week")
+        case ..<365: count(days / 30, "month")
+        default: count(days / 365, "year")
         }
     }
+
+    private static func count(_ n: Int, _ unit: String) -> String { "\(n) \(unit)\(n == 1 ? "" : "s")" }
 }
 
 struct PlanItem: Codable, Hashable {

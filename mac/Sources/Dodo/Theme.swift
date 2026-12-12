@@ -1,63 +1,39 @@
 import AppKit
 import SwiftUI
 
-// Tokens from docs/plan.md §3.1. Paper in light mode, graphite in dark mode.
+// Tokens from docs/plan.md §3.1: one typeface, warm greys and one orange.
 
 enum Theme {
-    static let face = dyn(0xEFEEE9, 0x1F2023)
-    static let groove = dyn(0xC4C0B6, 0x444442)
-    static let ink = dyn(0x1B1B1A, 0xECEAE4)
-    static let dimLabel = dyn(0x5C5953, 0x9A978F)
-    static let screen = dyn(0xF8F8F5, 0x252629)
-    static let screenEdge = dyn(0xABA79E, 0x0E0E0F)
-    static let screenText = dyn(0x1C1C1B, 0xECEAE4)
-    static let screenDim = dyn(0x66645F, 0xA3A4A8)
-    static let unlit = dyn(0xE6E5E0, 0x3B3D42)
-    static let accentFill = dyn(0x5CC566, 0x5FD068)
-    static let accentText = dyn(0x2A7434, 0x5FD068)
+    static let body = dyn(0xF3F3F1, 0x2E2E2C)
+    /// The sidebar, one step darker than the body.
+    static let side = dyn(0xEBEBE7, 0x272725)
+    /// Today's column in the week, the one light day.
+    static let today = dyn(0xFBFBFA, 0x3A3A37)
+    static let ink = dyn(0x222220, 0xDEDDD7)
+    static let soft = dyn(0x62625E, 0xA6A59E)
+    /// Rings, ticks and past meetings.
+    static let mark = dyn(0xB4B4AE, 0x7E7D77)
+    /// A switch's track.
+    static let quiet = dyn(0xDADAD5, 0x484844)
+    /// The selection and an opened todo or note.
+    static let sel = dyn(0xE7E7E3, 0x393936)
+    static let key = dyn(0xFFFFFF, 0x3E3E3B)
+    /// A switch's selected position, lighter than its track in both themes.
+    static let thumb = dyn(0xFFFFFF, 0x60605B)
+    /// A button's face inside an opened todo or note.
+    static let cardKey = dyn(0xF3F3F1, 0x3E3E3B)
+    static let edge = dyn(0xDDDDD9, 0x4A4A46)
+    /// Orange means now: the pointer on the day and the number of the step you are on.
+    static let now = dyn(0xEC5B13, 0xF4793A)
 
-    /// Accent at 20% over the screen. Done plan slots sit back so the next step leads.
-    static let doneTint = dyn(0xD9EED8, 0x314836)
-    static let overdueText = dyn(0xB5342B, 0xFF6B5B)
-    static let overdueLamp = dyn(0xD9473A, 0xFF6B5B)
-    static let stripBlock = dyn(0xCFCDC6, 0x565960)
-    static let segLit = dyn(0x77756F, 0x9A9DA3)
-    static let screenFaint = dyn(0x7A7872, 0x8A8C92)
-    static let rowLine = dyn(0xECEBE6, 0x323439)
-    static let rowSel = dyn(0xEEEDE8, 0x34363B)
-    static let rowHi = dyn(0xE6E5DF, 0x3C3F44)
-    static let chipEdge = dyn(0xD6D4CE, 0x4A4D53)
-    static let tagEdge = dyn(0xA9A7A1, 0x6A6D74)
-    static let card = dyn(0xFFFFFF, 0x2C2E32)
-    static let cardEdge = dyn(0xE0DED8, 0x3D4045)
-    static let onAccent = rgb(0x1B1B1A)
-    /// Keycaps: a face a step lighter than anything they sit on, and a hairline edge.
-    static let keyFace = dyn(0xFFFFFF, 0x34363B)
-    static let keyEdge = dyn(0xD3D0C8, 0x4A4D53)
-    /// A switch's raised position, lighter than its track in both themes.
-    static let thumb = dyn(0xFFFFFF, 0x55595F)
-
-    static func isDark(_ appearance: NSAppearance) -> Bool {
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-    }
-
-    // Labels and the wordmark: DIN, uppercase, tracked. Data: SF Mono. Titles and prose: SF Pro.
-
-    static func din(_ size: CGFloat) -> NSFont {
-        NSFont(name: "DINAlternate-Bold", size: size) ?? .systemFont(ofSize: size, weight: .semibold)
-    }
-
-    static func mono(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont {
-        .monospacedSystemFont(ofSize: size, weight: weight)
-    }
-
+    /// The system font, with digits of one width so times and counts line up.
     static func sans(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont {
-        .systemFont(ofSize: size, weight: weight)
+        .monospacedDigitSystemFont(ofSize: size, weight: weight)
     }
 
-    /// A color that follows the system appearance. Dark mode is graphite, so it reads all day.
+    /// A color that follows the system appearance.
     private static func dyn(_ light: UInt32, _ dark: UInt32) -> NSColor {
-        NSColor(name: nil) { appearance in rgb(isDark(appearance) ? dark : light) }
+        NSColor(name: nil) { a in rgb(a.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light) }
     }
 
     private static func rgb(_ hex: UInt32) -> NSColor {
@@ -75,6 +51,26 @@ extension Color {
 }
 
 extension Font {
-    static func din(_ size: CGFloat) -> Font { Font(Theme.din(size)) }
-    static func mono(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> Font { Font(Theme.mono(size, weight)) }
+    static func sans(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> Font { Font(Theme.sans(size, weight)) }
+}
+
+/// A plain one-line field. Its empty text is as dark as other quiet text, since the system's own is too pale.
+struct PlainField: View {
+    let hint: String
+    @Binding var text: String
+
+    var body: some View {
+        TextField(hint, text: $text, prompt: Text("")).textFieldStyle(.plain).tint(Color(Theme.ink)).overlay(alignment: .leading) {
+            if text.isEmpty {
+                Text(hint).foregroundStyle(Color(Theme.soft)).lineLimit(1).allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+extension Text {
+    /// The small grey line for counts, tags and ages. `strong` sets it in bold ink, for late todos and errors.
+    func meta(strong: Bool = false) -> Text {
+        font(.sans(12, strong ? .semibold : .regular)).foregroundStyle(Color(strong ? Theme.ink : Theme.soft))
+    }
 }

@@ -10,6 +10,8 @@ private let anywhere: Section = ("Anywhere", [
     ("⌘F", "Search"),
     ("⌘P", "Command palette"),
     ("⌘⇧I", "Plan tomorrow"),
+    ("⌘0", "The week"),
+    ("⌘[ ⌘]", "Earlier or later week"),
     ("⌘1–⌘\(ViewKind.key(ViewKind.builtins.count - 1))", "Go to Inbox … Trash"),
     ("⌘/", "These shortcuts"),
 ])
@@ -59,7 +61,7 @@ private let planning: Section = ("Planning", [
     ("R", "Reschedule, then 1–4"),
     ("⌫", "Delete, or drop from plan"),
     ("/ ⌘F", "Search"),
-    ("⇧↩", "In search, add a new todo and pick it"),
+    ("⇧↩", "Add the search text as a todo"),
     ("⌘↩", "Commit the plan"),
     ("Esc", "Clear search, or close"),
 ])
@@ -69,9 +71,8 @@ struct Cap: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text).font(.mono(10, .medium)).tracking(1.4).textCase(.uppercase)
-            .foregroundStyle(Color(Theme.screenDim))
-            .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 6)
+        Text(text).meta()
+            .padding(.top, 4).padding(.bottom, 6)
     }
 }
 
@@ -82,23 +83,21 @@ struct KeysSheet: View {
     /// The panel is all screen, like the main window.
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Keyboard").font(.system(size: 22, weight: .bold)).foregroundStyle(Color(Theme.screenText))
-                .padding(.horizontal, 14)
+            Text("Keyboard").font(.sans(15, .semibold)).foregroundStyle(Color(Theme.ink))
             columns
             HStack {
                 Spacer()
-                TextKey(title: "Close", help: "Esc") { dismiss() }.keyboardShortcut(.cancelAction)
+                KeyButton(title: "Close", help: "Esc") { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            .padding(.horizontal, 14)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 18)
-        .frame(width: 820)
-        .background(Color(Theme.screen))
+        .padding(.horizontal, 28)
+        .padding(.vertical, 24)
+        .frame(width: 940)
+        .background(Color(Theme.body))
     }
 
     private var columns: some View {
-        HStack(alignment: .top, spacing: 28) {
+        HStack(alignment: .top, spacing: 32) {
             column { group(anywhere); group(list); tagGroup }
             column { group(card); group(quickEntry); group(palette) }
             column { group(planning) }
@@ -113,7 +112,7 @@ struct KeysSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             Cap(s.title)
             ForEach(s.keys, id: \.0) { key, what in
-                row { Text(key).font(.mono(11, .medium)).foregroundStyle(Color(Theme.screenText)) } what: { what }
+                row { Text(key).font(.sans(13)).foregroundStyle(Color(Theme.ink)) } what: { what }
             }
         }
     }
@@ -124,10 +123,10 @@ struct KeysSheet: View {
         return VStack(alignment: .leading, spacing: 0) {
             Cap("Tag letters")
             if letters.isEmpty {
-                row { Text("—").font(.mono(11)).foregroundStyle(Color(Theme.screenDim)) } what: { "No tag has a letter" }
+                row { Text("—").meta() } what: { "No tag has a letter" }
             }
             ForEach(letters, id: \.key) { name, letter in
-                row { TagLetterBox(letter: letter) } what: { "Toggle \(name)" }
+                row { Text(letter.uppercased()).font(.sans(13)).foregroundStyle(Color(Theme.ink)) } what: { "Toggle \(name)" }
             }
         }
     }
@@ -135,9 +134,8 @@ struct KeysSheet: View {
     private func row(@ViewBuilder key: () -> some View, what: () -> String) -> some View {
         HStack(spacing: 10) {
             key().frame(width: 64, alignment: .leading)
-            Text(what()).font(.system(size: 12)).foregroundStyle(Color(Theme.screenText)).lineLimit(1)
+            Text(what()).font(.sans(13)).foregroundStyle(Color(Theme.soft)).lineLimit(1)
         }
-        .padding(.horizontal, 14)
         .frame(height: 20)
         .accessibilityElement(children: .combine)
     }

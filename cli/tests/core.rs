@@ -197,6 +197,27 @@ fn plans_rank_and_candidates_follow_3_83() {
 }
 
 #[test]
+fn a_todo_moved_to_another_day_leaves_its_plan_in_one_undo() {
+    let mut t = T::new();
+    let (a, b) = (t.add("Step one"), t.add("Step two"));
+    for day in ["2026-11-23", "today", "tomorrow"] {
+        t.ok("plan.set", json!({ "ids": [a, b], "date": day }));
+    }
+    let steps = |t: &mut T, day: &str| t.ok("plan.show", json!({ "date": day }))["items"].as_array().unwrap().len();
+    t.ok("todo.date", json!({ "ids": [a], "date": "tomorrow", "unplan": true }));
+    assert_eq!((steps(&mut t, "2026-11-23"), steps(&mut t, "today"), steps(&mut t, "tomorrow")), (2, 1, 2));
+    t.ok("undo", json!({}));
+    assert_eq!(steps(&mut t, "today"), 2);
+    assert!(t.ok("todo.show", json!({ "id": a }))["date"].is_null());
+
+    // Without a date it leaves every plan from today on. Without `unplan` a plan keeps its step (3.85).
+    t.ok("todo.date", json!({ "ids": [a], "date": null, "unplan": true }));
+    assert_eq!((steps(&mut t, "today"), steps(&mut t, "tomorrow")), (1, 1));
+    t.ok("todo.date", json!({ "ids": [b], "date": "fri" }));
+    assert_eq!(steps(&mut t, "today"), 1);
+}
+
+#[test]
 fn tags_toggle_across_a_selection() {
     let mut t = T::new();
     let a = t.add("A #work");

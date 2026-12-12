@@ -27,7 +27,7 @@ pub fn dispatch(conn: &mut Connection, ctx: &Ctx, cmd: &str, args: &Value) -> Re
         "search" => return views::search(conn, today, a.str("q")?),
         "plan.show" => return plan::show(conn, today, a.date("date", today)?.flatten().unwrap_or(today)),
         "plan.candidates" => return plan::candidates(conn, today, plan_date(&a, today)?),
-        "agenda" => return agenda::show(conn, a.date("date", today)?.flatten().unwrap_or(today), today),
+        "agenda" => return agenda::show(conn, a.date("date", today)?.flatten().unwrap_or(today), a.int("days"), today),
         "tag.list" => return store::tags(conn),
         "note.list" => {
             let mut sql = String::from("n.archived = ?1");
@@ -164,6 +164,17 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
                     return err("a waiting todo needs a date");
                 }
                 store::update_todo(tx, &id, row(vec![("date", json!(date.map(|d| d.to_string())))]))?;
+
+                // A todo moved to another day leaves the plans it was in. Past plans are history and stay.
+                if a.bool("unplan") {
+                    let plans: Vec<String> = tx
+                        .prepare("SELECT date FROM plan_item WHERE todo_id = ?1 AND date >= ?2 AND date IS NOT ?3")?
+                        .query_map((&id, today.to_string(), date.map(|d| d.to_string())), |r| r.get(0))?
+                        .collect::<Result<_, _>>()?;
+                    for d in plans {
+                        tx.delete("plan_item", &[("date", json!(d)), ("todo_id", json!(id))])?;
+                    }
+                }
                 todos.push(store::todo(tx, today, &id)?);
             }
             let when = date.map(|d| d.to_string()).unwrap_or_else(|| "no date".into());

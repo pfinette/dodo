@@ -65,3 +65,27 @@ fn agenda_reads_a_day() {
     assert_eq!((v["events"][0]["url"].as_str(), v["date"].as_str()), (Some("https://example.com/call"), Some("2026-11-25")));
     assert_eq!((v["open"].as_i64(), v["longest"].as_i64()), (Some(360), Some(180)));
 }
+
+#[test]
+fn agenda_reads_several_days() {
+    let dir = std::env::temp_dir().join(format!("dodo-cli-{}-agenda-days", std::process::id()));
+    let run = |args: &str| {
+        Command::new(env!("CARGO_BIN_EXE_dodo"))
+            .args(["raw", "agenda", args])
+            .env("DODO_DB", dir.join("dodo.db"))
+            .env("DODO_TODAY", "2026-11-24")
+            .env("DODO_AGENDA", concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/agenda.json"))
+            .env("TZ", "America/Denver")
+            .output()
+            .unwrap()
+    };
+    let out = run(r#"{"date":"2026-11-24","days":3}"#);
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let days: Vec<_> = v.as_array().unwrap().iter().map(|d| (d["date"].as_str().unwrap(), d["events"].as_array().unwrap().len())).collect();
+
+    // The night train runs past midnight, so it shows on both days.
+    assert_eq!(days, [("2026-11-24", 0), ("2026-11-25", 4), ("2026-11-26", 1)]);
+    assert_eq!((v[2]["events"][0]["start"].as_i64(), v[2]["events"][0]["end"].as_i64()), (Some(0), Some(360)));
+    assert!(!run(r#"{"days":8}"#).status.success());
+}

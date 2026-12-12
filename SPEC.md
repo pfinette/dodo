@@ -64,13 +64,13 @@ Dodo replaces Things. How Things was actually used shaped the concept list: no p
 - 3.31 One-line title, optional multi-line notes.
 - 3.32 Notes render light markdown.
 - 3.33 URLs, email addresses and phone numbers in titles and notes are clickable (browser, mailto, tel/FaceTime).
-- 3.34 Each todo shows its age once it is older than a few days: days up to two weeks ("9D"), then weeks ("7W"), months from two months ("4M") and years from a year ("1Y"). The card keeps the exact days. Dated and repeating todos show no age, since they are scheduled and a missed one already shows as overdue. Waiting todos show their own age (3.154).
+- 3.34 Each todo shows its age once it is older than a few days: days up to two weeks ("9 days"), then weeks ("7 weeks"), months from two months ("4 months") and years from a year ("1 year"). Dated and repeating todos show no age, since they are scheduled and a missed one already shows as late.
 
 ### 3.4 Date
 
 - 3.41 A todo has at most one date. There are no deadlines.
 - 3.42 A dated todo appears in Today on its date and stays there until done or moved. The date says both "show up" and "due".
-- 3.43 A todo past its date shows how long it has been overdue ("4d"). With no reminders, this is the main signal.
+- 3.43 A todo past its date shows how late it is, in bold ("4 days late"). With no reminders, this is the main signal.
 - 3.44 One-key reschedule: tomorrow, next week, next month, pick a date, clear. Pick a date opens a month calendar on the todo's current date.
 - 3.45 Dates can be far out (years). The tickler use case must stay cheap.
 
@@ -85,9 +85,8 @@ Dodo replaces Things. How Things was actually used shaped the concept list: no p
 ### 3.6 Tags
 
 - 3.61 Tags replace areas. A todo can carry several.
-- 3.62 Tag names never appear in a todo's title or its list row. Tags show by name and get edited in the todo's detail view, by keyboard shortcut, and in quick entry.
-- 3.621 Each tag can have a one-key shortcut, a letter or a digit other than J and K (3.126), shown in a box (as in Things). With a todo selected, pressing that key applies or removes the tag.
-- 3.622 Rows show each tag's letter box at the right end, small and grey, so it doesn't pop. Tags without a letter show nothing. Several boxes sit in a fixed order. A tag's own view leaves out its box.
+- 3.62 Tag names show on the list row in small grey type right after the title, and give way when the row is narrow (D52). A tag's own view leaves its name out. Tags get edited in the todo's detail view, by keyboard shortcut, and in quick entry.
+- 3.621 Each tag can have a one-key shortcut, a letter or a digit other than J and K (3.126). With a todo selected, pressing that key applies or removes the tag. ⌘/ lists the letters.
 - 3.63 Pinned tags appear as sidebar views.
 - 3.64 Any view can filter by one or more tags.
 - 3.65 Focus mode sets a tag filter across every view ("only Work" until switched off).
@@ -108,7 +107,7 @@ Dodo replaces Things. How Things was actually used shaped the concept list: no p
 | Trash | Deleted todos, newest first |
 | Tag views | One per pinned tag |
 
-Tag views and Untagged list undated todos first, newest first, since those still need a decision. A SCHEDULED section follows with dated todos by date, then a REPEATING section, each todo showing its date. Tag views end with a WAITING section.
+Tag views and Untagged list undated todos first, newest first, since those still need a decision. A Scheduled section follows with dated todos by date, then a Repeating section, each todo showing its date. Tag views end with a Waiting section.
 
 There is no Someday. Parked ideas go to Notes. Parked todos stay in Anytime.
 
@@ -116,18 +115,18 @@ There is no Someday. Parked ideas go to Notes. Parked todos stay in Anytime.
 
 The method: at the end of each day, pick up to six todos for tomorrow, rank them, work them in order, carry the unfinished ones forward.
 
-- 3.81 Planning is for tomorrow by default. A TODAY | TOMORROW switch in the planning window plans today instead. The picks move with the switch when they are unsaved or the other day has no plan, and commit takes them off the day they came from. Otherwise the switch loads that day's saved plan (D47).
+- 3.81 Planning is for tomorrow by default. A Today | Tomorrow switch in the planning window plans today instead. The picks move with the switch when they are unsaved or the other day has no plan, and commit takes them off the day they came from. Otherwise the switch loads that day's saved plan (D47).
 - 3.82 Planning for tomorrow opens at a set time, or on demand. The time is the `planTime` default ("HH:mm", default 20:00). Dodo opens it once a day if it is running and tomorrow has no plan, and does not reopen it after Pascal cancels. The timed prompt comes to the front without taking the keyboard, and the Dock icon bounces.
 - 3.83 Candidates are listed in this order: unfinished plan items from today, todos dated tomorrow, overdue todos, Inbox, then every other open todo, then search across everything. Due waiting todos are listed after overdue ones for review but can't be picked. A nudged one is open again and can be picked.
 - 3.84 Pascal picks and drags to rank. The cap is a soft 6. A seventh pick works but shows a warning.
 - 3.85 Picking a todo for the plan leaves its date unchanged.
-- 3.86 Today shows the plan numbered and prominent. The next unfinished item's number is lit green, and done items' numbers sit back in a faint green tint, with their titles struck through. Only taken slots show, and the bars in the title count to 6. Other todos for today sit below.
+- 3.86 Today shows the plan numbered. The next unfinished step is the headline, set large with its number in orange, and finishing it makes the one after it grow. Clicking a number finishes that step. Done steps show a check mark and a grey title. Other todos for today sit below.
 - 3.87 Unfinished plan items carry into the next plan with a "carried 2×" count.
 - 3.88 The planning session doubles as a daily review. An overdue todo can take a decision: today, reschedule, move to Notes, or delete. A due waiting todo can take one too: got it, nudge, or wait more (3.156). Decisions are optional (D48).
 - 3.89 Plan vs done is kept per day, so the history is queryable.
 - 3.810 AI can propose a plan through the CLI. Pascal confirms it.
 - 3.811 Commit works once the candidates and the plan have loaded (D48).
-- 3.812 ⇧↩ in the planning search adds the typed text as a new todo, parsed like quick entry, and picks it. Clicking the field's ⇧↩ NEW hint does the same.
+- 3.812 ⇧↩ in the planning search adds the typed text as a new todo, parsed like quick entry, and picks it. Clicking the field's "⇧Return adds it" hint does the same.
 
 ### 3.9 Notes (stickies)
 
@@ -136,7 +135,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 - 3.93 Pin, archive, search.
 - 3.94 Convert note → todo and todo → note in one action.
 - 3.95 Initial content comes from the Ideas area and the idea-like Someday items.
-- 3.96 In the Notes view, ⌘N creates a note, saved on its first non-empty commit. Return opens a note as a card with title, body, tags, and PIN, ARCHIVE, TO TODO and DELETE. An ARCHIVED toggle in the header shows archived notes.
+- 3.96 In the Notes view, ⌘N creates a note, saved on its first non-empty commit. Return opens a note in place with title, body, tags, and Pin, Archive, Make a Todo and Delete. "Show archived" in the header shows archived notes.
 
 ### 3.10 Completion and Logbook
 
@@ -179,11 +178,11 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 
 ### 3.14 Window
 
-- 3.141 The window opens at 760×560 and the whole of it is the screen, with no boxes or LCDs (D33).
-  - Views run down a slightly darker panel on the left with their ⌘-numbers, the current one in bold. Pinned tags follow with their letters, and FOCUS sits at the panel's foot.
-  - Each view opens with a bold title. Today's title carries the date and the plan bars, and other titles carry their count.
-  - The list's footer holds NEW, SEARCH and PLAN keys on the right, with PLAN lit green.
-  - Status words show top right only when they have something to say: core offline, focus, overdue, and the plan when Today isn't showing.
+- 3.141 The window opens at 800×668 (D52).
+  - Views run down a slightly darker sidebar, the current one in bold. Pinned tags follow. Only Inbox, Waiting and Untagged show a count, since those are the piles to empty.
+  - Each view opens with its name and count. Today opens with the date and the open time instead.
+  - The footer holds the New, Search, Week and Plan buttons on the right.
+  - The footer's left side shows one line, only when there is something to say: the core not answering, an error, focus, or the last phone check while the phone link is down. Clicking the focus line changes or ends focus.
   - Dates read "Wed 25 Nov", with the year added for dates outside the current year.
 - 3.142 Closing the window leaves Dodo running, so the hotkey and the phone pull keep working. A Dock click reopens the window (Q27).
 - 3.143 A core that misses two replies in a row is restarted. A core that keeps exiting waits longer before each restart, up to 30 s.
@@ -195,12 +194,12 @@ A waiting todo is one where Pascal has done his part and someone else owes the n
 - 3.151 Waiting is a state, not a tag, so a waiting todo keeps its tags. Who it waits on stays in the title.
 - 3.152 Its date is the check-back date. A waiting todo always has one. Marking a todo waiting sets the date a week out unless a date is given.
 - 3.153 Marking a todo waiting:
-  - ⌘⇧K on a selected todo marks it waiting. On a waiting todo, ⌘⇧K makes it open again and keeps its date. The palette offers the same action, and the card has a WAITING chip, lit while the todo waits, and the same ⌘⇧K.
+  - ⌘⇧K on a selected todo marks it waiting. On a waiting todo, ⌘⇧K makes it open again and keeps its date. The palette offers the same action, and an opened todo has a Waiting button, which reads Open Again while the todo waits, and the same ⌘⇧K.
   - In quick entry, phone capture and `dodo add`, a lone `~` or a `~` glued to a date ("~fri") marks the capture waiting. A date anywhere in the title becomes the check-back date. A `~` glued to anything else ("~5 min") stays in the title.
   - `dodo wait <id>… [date]` marks todos waiting, and `dodo wait --off <id>…` makes them open again.
   - The flip keeps the same todo. There is no copy, and the Logbook records the todo once, when it resolves.
-- 3.154 A waiting row draws its checkbox dashed and shows the time since the todo was marked waiting ("9D", then weeks, months and years as in 3.34), in grey, from its first full day. The number turns red once the check-back date has passed.
-- 3.155 Waiting todos show in the Waiting view, in Today's WAITING section once their date arrives, at the end of tag views, and in search. They never show in Inbox, Scheduled, Anytime or Untagged, and they can't be picked into a plan. Focus mode filters them like any todo.
+- 3.154 A waiting row draws its ring dashed and shows when it comes back ("back Fri 27 Nov"). Once that date has passed it shows how late it is, in bold.
+- 3.155 Waiting todos show in the Waiting view, at the end of Today once their date arrives, at the end of tag views, and in search. They never show in Inbox, Scheduled, Anytime or Untagged, and they can't be picked into a plan. Focus mode filters them like any todo.
 - 3.156 A due waiting todo needs one of three decisions:
 
   | Decision | List | Planning | Result |
@@ -216,14 +215,27 @@ A waiting todo is one where Pascal has done his part and someone else owes the n
 
 Dodo reads the day's meetings from Google Calendar, so a plan can fit the day. It never writes to the calendar and stores no events.
 
-- 3.161 A day strip shows the meetings between 8:00 and 18:00 as blocks on one bar, with the open time beside it.
-- 3.162 Today shows the strip under its title, with a line at the current time and the meeting that is on or next. Planning shows it above the six slots for the day being planned, with the longest open stretch.
+- 3.161 A day scale shows the meetings between 8:00 and 18:00 as bars over the hours, with the open time above it.
+- 3.162 Today shows the scale under the date, with an orange pointer at the current time and the name of the meeting that is on or next. Planning shows it above the six steps for the day being planned.
 - 3.163 Open time is what meetings leave free between 9:00 and 17:00. Today counts only what is left of the day.
 - 3.164 A meeting isn't a todo. It has no checkbox, is never overdue and never takes a plan slot. Clicking one opens its call link, if it has one.
-- 3.165 Events in Google's graphite color are routine (lunch, drives, training). They draw as stripes and take up time, but Today never names one as the next meeting.
+- 3.165 Events in Google's graphite color are routine (lunch, drives, training). They draw as thin grey bars and take up time, but Today never names one as the next meeting.
 - 3.166 All-day, declined, free and working-location events are left out. Only the account's primary calendar is read.
 - 3.167 `dodo agenda` prints a day's meetings and open time. `dodo agenda --login` signs in to Google.
-- 3.168 The app reads the calendar every 5 minutes, on focus and on wake. Without a sign-in or a network it shows no strip.
+- 3.168 The app reads the calendar every 5 minutes, on focus and on wake. Without a sign-in or a network it shows no scale.
+
+### 3.17 Week
+
+The week has its own window, so a todo can move to a day with room for it. The Week button, ⌘0, the Edit menu and the palette open it (D53).
+
+- 3.171 Monday to Friday are five columns, and the weekend shares a sixth. On a weekend, today takes two thirds of that column. Every day is a darker field except today, which is light.
+- 3.172 A day shows its scale and open time (3.16), its meetings by name, then its todos. A day with more than five meetings names four and counts the rest. Routine meetings show only on the scale.
+- 3.173 Today lists the plan's open steps by rank, then late todos, then the day's others. What is finished folds into one line, "2 done", and a click on that line shows the list.
+- 3.174 A past day shows only its meetings and what was finished on it, folded the same way.
+- 3.175 A shelf below the days holds every open todo without a date that isn't in a plan.
+- 3.176 Dragging a todo to a day gives it that date, and dragging it to the shelf clears the date. Either way it leaves the plan of today and later days, unless that plan is for the day it lands on. ⌘Z undoes both at once. A past day takes no drops.
+- 3.177 The ring finishes a todo, and a click on its title opens it in the main window.
+- 3.178 ⌘[ and ⌘] move a week back or ahead. Focus applies here too.
 
 ---
 
@@ -260,7 +272,7 @@ None.
 | Todo anatomy, date, repeats, waiting | MCP wrapper |
 | Tags, focus mode | Menu bar item showing the plan |
 | All views, Notes, Logbook | Plan-vs-done stats |
-| Ivy Lee mode | Week view with meetings and todos |
+| Ivy Lee mode | |
 | CLI with full parity | |
 | Things import | |
 
@@ -273,7 +285,7 @@ None.
 | Core | Rust crate `dodo` in `cli/`: library and CLI, all logic (D20) |
 | App | Swift, in `mac/`. Draws only, and talks to `dodo serve` over stdin/stdout (D20) |
 | Core dependencies | `rusqlite`, `serde`, `serde_json`. `curl` and `security` as subprocesses (D21) |
-| Look | hardware-ui, drawn flat with no faceplate. Paper in light mode, graphite in dark mode. Green for the plan, red for overdue (D25, D26, D33) |
+| Look | One typeface, warm greys and one orange that means now. Light and dark follow the system (D52) |
 | Protocol | `docs/protocol.md` |
 
 Layout, schema, change log, repeat engine and importer are in `docs/plan.md` §2.

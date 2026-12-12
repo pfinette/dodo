@@ -105,7 +105,7 @@ The CLI errors on a flag the command doesn't read (`dodo wait ID --date fri`) in
 | `todo.complete` | `ids` | `{"todos":[Todo], "next":[Todo]}`, where `next` holds new repeat instances. Works on open and waiting todos |
 | `todo.reopen` | `ids` | `{"todos":[Todo]}`. Works on done and deleted todos |
 | `todo.delete` | `ids` | `{"todos":[Todo], "next":[Todo]}`. Deleting a repeat instance skips to the next one |
-| `todo.date` | `ids`, `date` | `{"todos":[Todo]}`. A null date on a waiting todo is an error |
+| `todo.date` | `ids`, `date`, `unplan?` | `{"todos":[Todo]}`. A null date on a waiting todo is an error. `unplan` also takes the todos off the plans of today and later, except the plan of `date` |
 | `todo.wait` | `ids`, `on?` (default true), `date?` | `{"todos":[Todo]}`. On marks open todos waiting until `date`, default a week out. On a waiting todo it only moves the date, when one is given. Off makes waiting todos open and keeps their date. Other todos are skipped |
 | `todo.tag` | `ids`, `add?`, `remove?`, `toggle?` (tag names), `scope?` | `{"todos":[Todo]}`. Unknown names create the tag. Toggle removes the tag when every todo has it, else adds it to all |
 | `todo.repeat` | `id`, `repeat` (rule text such as `every 2 weeks`, or `null` to end the series). Any other value is an error | Todo |
@@ -156,7 +156,7 @@ PlanItem is `{"rank":1, "todo":Todo}`.
 
 | cmd | args | ok |
 |---|---|---|
-| `agenda` | `date?` (default today) | `{"date":…, "events":[{"title":"Standup", "start":810, "end":840, "routine":false, "url":"https://…"}], "open":240, "longest":90}` |
+| `agenda` | `date?` (default today), `days?` (1 to 7) | `{"date":…, "events":[{"title":"Standup", "start":810, "end":840, "routine":false, "url":"https://…"}], "open":240, "longest":90}`. With `days`, a list of these, one per day from `date` on |
 
 - Every number is in minutes, and `start` and `end` count from local midnight. `url` is the call link or `null`.
 - `open` is the free time between 9:00 and 17:00, and `longest` its longest stretch. For today both count from now.

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// The planning session (SPEC 3.8). CANDIDATES on the left, the PLAN on the right, COMMIT writes `plan.set`.
+// The planning session (SPEC 3.8). Candidates on the left, the plan on the right, Commit writes `plan.set`.
 // Keys are handled by one event monitor while the window is key. See `PlanSession.handle`.
 
 private struct Moved: Codable { let todos: [Todo] }
@@ -189,7 +189,7 @@ final class PlanModel: ObservableObject {
             do {
                 guard let open = try await bus.write("todo.wait", ["ids": [t.id], "on": false], as: Moved.self).todos.first else { return }
                 groups = groups.map { g in CandidateGroup(key: g.key, todos: g.todos.map { $0.id == t.id ? open : $0 }) }
-                decided[t.id] = "NUDGE"
+                decided[t.id] = "nudge"
             } catch { flash(error.localizedDescription) }
         }
     }
@@ -208,7 +208,7 @@ final class PlanModel: ObservableObject {
         Task {
             do {
                 let d = try await bus.write("todo.date", ["ids": [t.id], "date": phrase], as: Moved.self).todos.first?.date
-                decided[t.id] = d.map { Dates.day($0).uppercased() } ?? "SET"
+                decided[t.id] = d.map(Dates.short) ?? "dated"
             } catch { flash(error.localizedDescription) }
         }
     }
@@ -325,7 +325,7 @@ final class PlanSession: NSObject, NSWindowDelegate {
         let m = PlanModel()
         m.onClose = { [weak self] in self?.close() }
         m.load(today: today)
-        let w = NSWindow(contentRect: NSRect(origin: .zero, size: NSSize(width: 860, height: 580)),
+        let w = NSWindow(contentRect: NSRect(origin: .zero, size: NSSize(width: 920, height: 600)),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                          backing: .buffered, defer: false)
         w.titleVisibility = .hidden
@@ -333,7 +333,7 @@ final class PlanSession: NSObject, NSWindowDelegate {
         w.isMovableByWindowBackground = true
         w.isReleasedWhenClosed = false
         w.minSize = NSSize(width: 720, height: 480)
-        w.contentView = NSHostingView(rootView: PlanView(model: m, letters: Store.shared.letters))
+        w.contentView = NSHostingView(rootView: PlanView(model: m))
         w.delegate = self
         w.center()
         if prompt {
@@ -453,129 +453,57 @@ final class PlanSession: NSObject, NSWindowDelegate {
 
 struct PlanView: View {
     @ObservedObject var model: PlanModel
-    let letters: [String: String]
 
     var body: some View {
-        VStack(spacing: 0) {
-            strip
-            HStack(spacing: 10) {
-                CandidatesScreen(m: model, letters: letters)
-                PlanScreen(m: model, letters: letters).frame(width: 420)
-            }
-            .padding(.horizontal, 12)
-            controls
+        HStack(spacing: 56) {
+            CandidatesScreen(m: model).frame(maxWidth: .infinity)
+            PlanScreen(m: model).frame(maxWidth: .infinity)
         }
-        .background(Color(Theme.face))
+        .padding(.horizontal, 40)
+        .padding(.top, 56)
+        .padding(.bottom, 24)
+        .overlay(alignment: .topTrailing) {
+            if let e = model.error { Text(e).meta(strong: true).lineLimit(1).frame(height: 56).padding(.horizontal, 40) }
+        }
+        .background(Color(Theme.body))
         .ignoresSafeArea()
-    }
-
-    private var strip: some View {
-        let n = model.picked.count
-        return HStack(spacing: 14) {
-            Text("DODO").font(.din(15)).tracking(3).foregroundStyle(Color(Theme.ink))
-            Text("Planning \(Dates.day(model.date))")
-                .font(.din(10)).tracking(1.2).textCase(.uppercase).foregroundStyle(Color(Theme.dimLabel))
-            Spacer()
-            if let e = model.error { LCD { Text(e) }.frame(maxWidth: 360) }
-            LCD {
-                Text("Picked")
-                Text("\(n)/6").foregroundStyle(Color(n > 6 ? Theme.overdueText : (n > 0 ? Theme.accentText : Theme.screenDim)))
-                if n > 6 { Text("Over 6").foregroundStyle(Color(Theme.overdueText)) }
-            }
-        }
-        .padding(.leading, 80)
-        .padding(.trailing, 12)
-        .frame(height: 32)
-    }
-
-    private var controls: some View {
-        HStack(alignment: .bottom, spacing: 22) {
-            Printed("Plans for") {
-                PositionSwitch(options: ["Today", "Tomorrow"], selected: model.forToday ? 0 : 1) { model.switchDay(today: $0 == 0) }
-            }
-            Spacer()
-            Printed("Esc") { HWButton(title: "Cancel") { model.onClose() } }
-            Printed("⌘↩") { HWButton(title: "Commit", signal: model.loaded, enabled: model.loaded) { model.commit() } }
-        }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 10)
-        .frame(height: 76, alignment: .bottom)
     }
 }
 
-private struct HeadBar<Right: View>: View {
-    let title: String
-    let lit: Bool
-    @ViewBuilder let right: Right
+/// A todo's title with its tags after it, on one line.
+private struct Title: View {
+    let t: Todo
+    var size: CGFloat = 15
+    var taken = false
+    var tags = true
+
     var body: some View {
-        HStack(spacing: 12) {
-            Text(title).font(.mono(13, .medium)).tracking(2).textCase(.uppercase)
-                .foregroundStyle(Color(lit ? Theme.screenText : Theme.screenDim))
-            right
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            (Text(t.title) + Text(t.series == nil ? "" : "  ↻").font(.sans(12)).foregroundColor(Color(Theme.soft)))
+                .font(.sans(size))
+                .foregroundStyle(Color(taken ? Theme.soft : Theme.ink))
+                .lineLimit(1)
+                .layoutPriority(1)
+            if tags, !t.tags.isEmpty { Text(t.tags.joined(separator: ", ")).meta().lineLimit(1) }
         }
-        .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-private struct Rule: View {
-    let text: String
-    var alarm = false
-    var count: Int?
-    var body: some View {
-        HStack(spacing: 10) {
-            Text(text).font(.mono(10, .medium)).tracking(1.4).textCase(.uppercase)
-                .foregroundStyle(Color(alarm ? Theme.overdueText : Theme.screenDim))
-            Rectangle().fill(Color(Theme.rowLine)).frame(height: 1)
-            if let count { Text("\(count)").font(.mono(11, .medium)).foregroundStyle(Color(Theme.screenDim)) }
-        }
-        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
-    }
-}
-
-private struct SlotBox: View {
-    let n: Int
-    var empty = false
-    var body: some View {
-        let over = n > 6
-        let color = over ? Theme.overdueText : Theme.accentText
-        Text("\(n)").font(.mono(11, .semibold))
-            .foregroundStyle(Color(empty ? Theme.screenFaint : color))
-            .frame(width: 20, height: 20)
-            .overlay(RoundedRectangle(cornerRadius: 3)
-                .strokeBorder(Color(empty ? Theme.chipEdge : color), style: StrokeStyle(lineWidth: empty ? 1 : 1.5, dash: empty ? [3, 2] : []))
-            )
-    }
-}
-
-private struct TagBoxes: View {
-    let tags: [String]
-    let letters: [String: String]
-    var body: some View {
-        HStack(spacing: 3) {
-            ForEach(tags.compactMap { letters[$0] }, id: \.self) { TagLetterBox(letter: $0) }
-        }
-    }
-}
-
-private struct Title: View {
-    let t: Todo
-    var body: some View {
-        (Text(t.title) + Text(t.series == nil ? "" : "  ↻").font(.system(size: 12)).foregroundColor(Color(Theme.screenDim)))
-            .font(.system(size: 14))
-            .foregroundStyle(Color(Theme.screenText))
-            .lineLimit(1)
-            .frame(maxWidth: .infinity, alignment: .leading)
+private extension View {
+    /// The cursor's fill, which reaches a little past the text.
+    func cursor(_ on: Bool) -> some View {
+        background(RoundedRectangle(cornerRadius: 6).fill(Color(on ? Theme.sel : .clear)).padding(.horizontal, -10))
+            .contentShape(Rectangle())
     }
 }
 
 struct CandidatesScreen: View {
     @ObservedObject var m: PlanModel
-    let letters: [String: String]
     @FocusState private var typing: Bool
 
     private static let names = [
-        "dated": "Dated on the day", "overdue": "Overdue", "waiting": "Waiting", "inbox": "Inbox", "rest": "Everything else",
+        "dated": "On the day", "overdue": "Late", "waiting": "Waiting", "inbox": "Inbox", "rest": "Everything else",
     ]
 
     private func name(_ key: String) -> String {
@@ -583,42 +511,46 @@ struct CandidatesScreen: View {
     }
 
     var body: some View {
-        ScreenBox {
-            ZStack {
-                VStack(spacing: 0) {
-                    HeadBar(title: "Candidates", lit: m.pane != .plan) { EmptyView() }
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            LazyVStack(spacing: 0) {
-                                if let found = m.found {
-                                    Rule(text: "Search", count: found.count)
-                                    if found.isEmpty { Text("No open todos match. ⇧↩ adds it as a new todo").font(.system(size: 13)).foregroundStyle(Color(Theme.screenDim)).padding(16) }
-                                    ForEach(found) { row($0) }
-                                } else {
-                                    ForEach(m.groups, id: \.key) { g in
-                                        Rule(text: name(g.key), alarm: g.key == "overdue" || g.key == "waiting", count: g.todos.count)
-                                        ForEach(g.todos) { row($0) }
-                                    }
-                                    if m.groups.isEmpty { Text("Nothing to pick from").font(.system(size: 13)).foregroundStyle(Color(Theme.screenDim)).padding(16) }
+        ZStack {
+            VStack(spacing: 16) {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            if let found = m.found {
+                                if found.isEmpty { empty("No open todo matches") }
+                                ForEach(found) { row($0) }
+                            } else {
+                                ForEach(m.groups, id: \.key) { g in
+                                    Text(name(g.key)).meta().padding(.leading, Layout.marker).frame(height: 28)
+                                        .padding(.top, g.key == m.groups.first?.key ? 0 : 16)
+                                    ForEach(g.todos) { row($0) }
                                 }
+                                if m.groups.isEmpty { empty("Nothing to pick from") }
                             }
                         }
-                        .onChange(of: m.cursor) { _, id in if let id { proxy.scrollTo(id) } }
+                        // Room for the cursor's fill, which the scroll view would clip.
+                        .padding(.horizontal, 10)
                     }
-                    searchField
+                    .scrollIndicators(.never)
+                    .padding(.horizontal, -10)
+                    .onChange(of: m.cursor) { _, id in if let id { proxy.scrollTo(id) } }
                 }
-                if let i = m.menu { menu(i) }
+                searchField
             }
+            if let i = m.menu { menu(i) }
         }
         .onChange(of: m.pane) { _, p in typing = p == .search }
     }
 
+    private func empty(_ text: String) -> some View {
+        Text(text).font(.sans(15)).foregroundStyle(Color(Theme.soft)).frame(height: 34)
+    }
+
     private func row(_ t: Todo) -> some View {
         let n = m.picked.firstIndex { $0.id == t.id }.map { $0 + 1 }
-        let cursor = m.cursor == t.id
-        return CandidateRow(t: t, pick: n, cursor: cursor, focused: m.pane != .plan,
-                            keys: cursor && m.pane == .candidates && m.canDecide(t) && m.decided[t.id] == nil,
-                            decision: m.decided[t.id], overdueGroup: m.canDecide(t), letters: letters)
+        let on = m.cursor == t.id && m.pane != .plan
+        return CandidateRow(t: t, pick: n, keys: on && m.pane == .candidates && m.canDecide(t) && m.decided[t.id] == nil, decision: m.decided[t.id])
+            .cursor(on)
             .id(t.id)
             .onTapGesture(count: 2) { m.cursor = t.id; m.togglePick(t) }
             .onTapGesture { m.cursor = t.id; if m.pane == .plan { m.pane = .candidates } }
@@ -626,44 +558,38 @@ struct CandidatesScreen: View {
 
     private var searchField: some View {
         HStack(spacing: 10) {
-            Text("⌕").foregroundStyle(Color(Theme.screenDim))
-            TextField("Search, or type a new todo and press ⇧↩", text: $m.query)
-                .textFieldStyle(.plain).font(.system(size: 13)).focused($typing)
-            if m.query.trimmingCharacters(in: .whitespaces).isEmpty {
-                Text("⌘F").font(.mono(11, .medium)).foregroundStyle(Color(Theme.screenDim))
-            } else {
-                Button { m.addNew() } label: { Text("⇧↩ NEW").font(.mono(11, .medium)).foregroundStyle(Color(Theme.accentText)) }
+            PlainField(hint: "Search, or type a new todo", text: $m.query)
+                .font(.sans(15)).foregroundStyle(Color(Theme.ink)).focused($typing)
+            if !m.query.trimmingCharacters(in: .whitespaces).isEmpty {
+                Button { m.addNew() } label: { Text("⇧Return adds it").meta() }
                     .buttonStyle(.plain)
                     .help("Add as a new todo and pick it")
             }
         }
-        .padding(.horizontal, 10).frame(height: 30)
+        .frame(height: 28)
+        .contentShape(Rectangle())
         .simultaneousGesture(TapGesture().onEnded { m.pane = .search })
-        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color(m.pane == .search ? Theme.screenText : Theme.chipEdge), lineWidth: 1))
-        .padding(.horizontal, 16).padding(.vertical, 12)
     }
 
     private func menu(_ index: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Reschedule").font(.mono(10, .medium)).tracking(1.4).textCase(.uppercase)
-                .foregroundStyle(Color(Theme.screenDim)).padding(.horizontal, 12).padding(.vertical, 8)
             ForEach(Array(rescheduleOptions.enumerated()), id: \.offset) { i, o in
                 HStack {
-                    Text(o.0).font(.system(size: 13))
+                    Text(o.0).font(.sans(13)).foregroundStyle(Color(Theme.ink))
                     Spacer(minLength: 24)
-                    Text("\(i + 1)").font(.mono(11, .medium)).foregroundStyle(Color(Theme.screenDim))
+                    Text("\(i + 1)").meta()
                 }
-                .padding(.horizontal, 12).frame(height: 28)
-                .background(i == index ? Color(Theme.rowHi) : .clear)
+                .padding(.horizontal, 10).frame(height: 28)
+                .background(RoundedRectangle(cornerRadius: 4).fill(Color(i == index ? Theme.sel : .clear)))
                 .contentShape(Rectangle())
                 .onTapGesture { m.menu = nil; if let t = m.cursorTodo { m.reschedule(t, i) } }
             }
         }
-        .foregroundStyle(Color(Theme.screenText))
-        .frame(width: 220)
-        .background(Color(Theme.card))
-        .clipShape(RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(Theme.cardEdge), lineWidth: 1))
+        .padding(5)
+        .frame(width: 200)
+        .background(Color(Theme.body))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color(Theme.edge), lineWidth: 1))
         .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
     }
 }
@@ -671,135 +597,101 @@ struct CandidatesScreen: View {
 private struct CandidateRow: View {
     let t: Todo
     let pick: Int?
-    let cursor: Bool
-    let focused: Bool
     let keys: Bool
     let decision: String?
-    let overdueGroup: Bool
-    let letters: [String: String]
 
     var body: some View {
-        HStack(spacing: 10) {
-            Text(pick.map(String.init) ?? "").font(.mono(11, .semibold))
-                .foregroundStyle(Color((pick ?? 0) > 6 ? Theme.overdueText : Theme.accentText))
-                .frame(width: 20, height: 20)
-                .overlay(RoundedRectangle(cornerRadius: 3)
-                    .strokeBorder(Color(pick == nil ? Theme.chipEdge : ((pick ?? 0) > 6 ? Theme.overdueText : Theme.accentText)),
-                                  lineWidth: pick == nil ? 1 : 1.5))
-            Title(t: t)
-            TagBoxes(tags: t.tags, letters: letters)
-            if keys { chips }
-            meta.frame(minWidth: 74, alignment: .trailing)
+        HStack(spacing: 0) {
+            Group {
+                if let pick { Text("\(pick)").font(.sans(15, .semibold)).foregroundStyle(Color(Theme.ink)).fixedSize() } else { Ring(waiting: t.state == "waiting") }
+            }
+            .frame(width: 14)
+            .frame(width: Layout.marker, alignment: .leading)
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Title(t: t, taken: pick != nil, tags: !keys)
+                if keys {
+                    hints
+                } else if let decision {
+                    Text(decision).meta(strong: true).fixedSize()
+                } else if let fact = t.fact(done: false, time: nil) {
+                    Text(fact.text).meta(strong: fact.late).fixedSize()
+                }
+            }
         }
-        .padding(.horizontal, 16)
-        .frame(height: 32)
-        .background(cursor ? Color(focused ? Theme.rowHi : Theme.rowSel) : .clear)
-        .overlay(alignment: .top) { Rectangle().fill(Color(Theme.rowLine)).frame(height: 1) }
-        .contentShape(Rectangle())
+        .frame(height: 34)
+        .accessibilityElement(children: .combine)
         .accessibilityLabel(t.title)
     }
 
-    private var chips: some View {
-        HStack(spacing: 4) {
-            ForEach(t.state == "waiting" ? ["K got it", "W nudge", "R wait more"] : ["T today", "R resched", "N note", "⌫ delete"], id: \.self) { s in
+    /// The keys that settle a late or due waiting todo.
+    private var hints: some View {
+        HStack(spacing: 10) {
+            ForEach(t.state == "waiting" ? ["⌘K got it", "W nudge", "R wait on"] : ["T today", "R later", "N note", "⌫ delete"], id: \.self) { s in
                 let parts = s.split(separator: " ", maxSplits: 1)
-                Text("\(Text(parts[0]).foregroundColor(Color(Theme.screenText))) \(String(parts[1]))")
-                    .font(.mono(10, .medium)).tracking(0.8).textCase(.uppercase)
-                    .lineLimit(1).fixedSize()
-                    .foregroundStyle(Color(Theme.screenDim))
-                    .padding(.horizontal, 5).padding(.vertical, 1)
-                    .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color(Theme.chipEdge), lineWidth: 1))
+                Text("\(Text(parts[0]).foregroundColor(Color(Theme.ink))) \(String(parts[1]))").meta().fixedSize()
             }
-        }
-    }
-
-    @ViewBuilder private var meta: some View {
-        let font = Font.mono(11, .medium)
-        if let decision {
-            Text(decision).font(font).tracking(0.5).foregroundStyle(Color(Theme.screenText))
-        } else if overdueGroup {
-            HStack(spacing: 6) {
-                if t.overdueDays > 0 { Lamp() }
-                Text(t.overdueDays > 0 ? "\(t.overdueDays)D" : "TODAY").font(font).tracking(0.5)
-                    .foregroundStyle(Color(t.overdueDays > 0 ? Theme.overdueText : Theme.screenDim))
-            }
-        } else if t.carried > 0 {
-            Text("CARRIED \(t.carried)×").font(font).tracking(0.5).foregroundStyle(Color(Theme.screenText))
-        } else if t.ageDays > 3 {
-            Text(t.ageLabel).font(font).tracking(0.5).foregroundStyle(Color(Theme.screenDim))
         }
     }
 }
 
 struct PlanScreen: View {
     @ObservedObject var m: PlanModel
-    let letters: [String: String]
 
     var body: some View {
         let n = m.picked.count
-        ScreenBox {
-            VStack(spacing: 0) {
-                HeadBar(title: "Plan", lit: m.pane == .plan) {
-                    Text(Dates.day(m.date)).font(.mono(11, .medium)).foregroundStyle(Color(Theme.screenDim))
-                    Spacer()
-                    HStack(spacing: 3) {
-                        ForEach(0..<6, id: \.self) { i in
-                            RoundedRectangle(cornerRadius: 1)
-                                .fill(Color(i < n ? (n > 6 ? Theme.overdueLamp : Theme.accentFill) : Theme.unlit))
-                                .frame(width: 6, height: 12)
-                        }
-                    }
-                }
-                if let a = m.agenda { DayStrip(agenda: a, planning: true).padding(.top, 4) }
-                Rule(text: "Order")
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(Array(m.picked.enumerated()), id: \.element.id) { i, t in step(i, t) }
-                        if n < 6 { ForEach(n..<6, id: \.self) { i in emptySlot(i + 1) } }
-                        if n > 6 {
-                            Text("Past the cap of 6. A seventh pick works, but the day gets heavy.")
-                                .font(.system(size: 12)).foregroundStyle(Color(Theme.overdueText))
-                                .padding(.horizontal, 16).padding(.top, 10)
-                        }
-                        Text("Drag or press ⌥↑ ⌥↓ to change the order. Picking leaves each todo's date alone.")
-                            .font(.system(size: 12)).foregroundStyle(Color(Theme.screenDim))
-                            .padding(.horizontal, 16).padding(.vertical, 10)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-                .onDrop(of: [.text], isTargeted: nil) { _ in m.dragging = nil; return true }
+        VStack(spacing: 0) {
+            HStack {
+                Text(Dates.full(m.date)).font(.sans(15, .semibold)).foregroundStyle(Color(Theme.ink))
+                Spacer()
+                if let a = m.agenda { Text(DayStrip.openLabel(a)).font(.sans(15)).foregroundStyle(Color(Theme.soft)) }
             }
+            .lineLimit(1)
+            .frame(height: 28)
+            if let a = m.agenda { DayStrip(agenda: a).padding(.top, 8) }
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(Array(m.picked.enumerated()), id: \.element.id) { i, t in step(i, t) }
+                    if n < 6 { ForEach(n..<6, id: \.self) { i in number(i + 1).frame(maxWidth: .infinity, minHeight: 34, alignment: .leading) } }
+                    if n > 6 {
+                        Text("More than six steps make a heavy day.").meta()
+                            .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading).padding(.leading, Layout.marker)
+                    }
+                }
+                .padding(.horizontal, 10)
+            }
+            .scrollIndicators(.never)
+            .padding(.horizontal, -10)
+            .padding(.top, 14)
+            .onDrop(of: [.text], isTargeted: nil) { _ in m.dragging = nil; return true }
+            HStack(spacing: 8) {
+                PositionSwitch(options: ["Today", "Tomorrow"], selected: m.forToday ? 0 : 1) { m.switchDay(today: $0 == 0) }
+                Spacer(minLength: 0)
+                KeyButton(title: "Cancel", help: "Esc") { m.onClose() }
+                KeyButton(title: "Commit", help: "⌘↩", enabled: m.loaded) { m.commit() }
+            }
+            .padding(.top, 16)
         }
     }
 
+    private func number(_ n: Int, size: CGFloat = 15) -> some View {
+        Text("\(n)").font(.sans(size)).foregroundStyle(Color(size > 15 ? Theme.ink : Theme.soft)).fixedSize()
+            .frame(width: 14).frame(width: Layout.marker, alignment: .leading)
+    }
+
+    /// One line of the plan. The first is the headline, as it will be in Today.
     private func step(_ i: Int, _ t: Todo) -> some View {
-        HStack(spacing: 10) {
-            Text("⋮⋮").font(.mono(11)).tracking(-2).foregroundStyle(Color(Theme.screenFaint)).frame(width: 10)
-            SlotBox(n: i + 1)
-            Title(t: t)
-            if t.carried > 0 {
-                Text("\(t.carried)×").font(.mono(11, .medium)).foregroundStyle(Color(Theme.screenText))
-            }
+        let size: CGFloat = i == 0 ? 22 : 15
+        return HStack(alignment: .firstTextBaseline, spacing: 0) {
+            number(i + 1, size: size)
+            Title(t: t, size: size, tags: false)
         }
-        .padding(.horizontal, 16).frame(height: 32)
-        .background(m.pane == .plan && m.planCursor == i ? Color(Theme.rowHi) : .clear)
-        .overlay(alignment: .top) { Rectangle().fill(Color(Theme.rowLine)).frame(height: i == 0 ? 0 : 1) }
-        .contentShape(Rectangle())
+        .frame(height: i == 0 ? 56 : 34)
+        .cursor(m.pane == .plan && m.planCursor == i)
         .onTapGesture { m.planCursor = i; m.pane = .plan }
         .onDrag { m.dragging = t.id; return NSItemProvider(object: t.id as NSString) }
         .onDrop(of: [.text], delegate: ReorderDrop(m: m, target: t.id))
+        .accessibilityElement(children: .combine)
         .accessibilityLabel("\(i + 1). \(t.title)")
-    }
-
-    private func emptySlot(_ n: Int) -> some View {
-        HStack(spacing: 10) {
-            Color.clear.frame(width: 10)
-            SlotBox(n: n, empty: true)
-            Text("Open slot").font(.system(size: 13)).foregroundStyle(Color(Theme.screenFaint))
-            Spacer()
-        }
-        .padding(.horizontal, 16).frame(height: 32)
-        .overlay(alignment: .top) { Rectangle().fill(Color(Theme.rowLine)).frame(height: n == 1 ? 0 : 1) }
     }
 }
 

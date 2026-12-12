@@ -57,6 +57,15 @@ add("Renew passport", "2027-02-01")
 add("Pick up the parcel")
 add("Look into a standing desk")
 
+# The rest of the week.
+add("Water the plants", "2026-11-25", ["personal"])
+add("Print the workshop handouts", "2026-11-25", ["work"])
+add("Write the chapter 3 opening", "2026-11-26", ["rewire"])
+add("Back up the old laptop", "2026-11-26", ["personal"])
+add("Call the landlord about the lease", "2026-11-27", ["contact"])
+add("Oil the deck", "2026-11-28", ["personal"])
+add("Weekly review", "2026-11-29", ["work"])
+
 # Yesterday's plan carries c3 and c4 into today's.
 call("plan.set", date="2026-11-23", ids=[c3, c4, c2])
 call("plan.set", date="2026-11-24", ids=[c1, c2, c3, c4, c5, c6])
@@ -72,10 +81,14 @@ def event(day, start, end, title, **more):
 
 call_link = {"location": "https://example.com/call"}
 json.dump({"items": [
+    event(23, 10, 10.5, "Dana 1:1", **call_link), event(23, 13.5, 14, "Standup", **call_link),
     event(24, 10, 10.5, "Dana 1:1", **call_link), event(24, 12, 13, "Lunch", colorId="8"),
     event(24, 13.5, 14, "Standup", **call_link), event(24, 15, 16, "Roof inspection"),
     event(25, 9.5, 10, "Planning call", **call_link), event(25, 11, 12, "Harbor board"),
     event(25, 12, 13, "Lunch", colorId="8"), event(25, 14, 15.5, "Client workshop"),
+    event(26, 18, 20, "Dinner at Priya's"),
+    event(27, 10, 10.5, "Dana 1:1", **call_link), event(27, 12, 13, "Lunch", colorId="8"),
+    event(27, 16, 16.5, "Week wrap-up", **call_link), event(28, 9, 11, "Farmers market"),
 ]}, open(os.environ["DODO_AGENDA"], "w"))
 p.stdin.close()
 p.wait()

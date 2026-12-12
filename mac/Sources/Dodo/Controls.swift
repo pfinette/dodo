@@ -1,71 +1,9 @@
 import AppKit
 import SwiftUI
 
-// Hardware parts, drawn flat: no bezels, outlines or fills, just words on the ground.
-// Each takes its colors from Theme, so both appearances follow the system.
+// Controls every window shares. Colors come from Theme, so both appearances follow the system.
 
-/// A screen. Content never sits on the bare faceplate.
-struct ScreenBox<Content: View>: View {
-    private let content: Content
-    init(@ViewBuilder _ content: () -> Content) { self.content = content() }
-
-    var body: some View {
-        content.background(Color(Theme.screen)).clipShape(RoundedRectangle(cornerRadius: 8))
-    }
-}
-
-/// A small readout. Put `Text` children inside and color the signal part yourself.
-struct LCD<Content: View>: View {
-    private let content: Content
-    init(@ViewBuilder _ content: () -> Content) { self.content = content() }
-
-    var body: some View {
-        HStack(spacing: 6) { content }
-            .font(.mono(11, .medium))
-            .tracking(1)
-            .textCase(.uppercase)
-            .foregroundStyle(Color(Theme.screenText))
-            .lineLimit(1)
-            .padding(.vertical, 3)
-    }
-}
-
-/// The overdue lamp. It glows in dark mode only.
-struct Lamp: View {
-    @Environment(\.colorScheme) private var scheme
-    var lit = true
-    var body: some View {
-        Circle()
-            .fill(lit ? Color(Theme.overdueLamp) : Color(Theme.unlit))
-            .frame(width: 7, height: 7)
-            .shadow(color: lit && scheme == .dark ? Color(Theme.overdueLamp).opacity(0.55) : .clear, radius: 3)
-    }
-}
-
-/// Printed label under a control, on one shared baseline.
-struct Printed<Content: View>: View {
-    let label: String
-    private let content: Content
-    init(_ label: String, @ViewBuilder _ content: () -> Content) {
-        self.label = label
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(spacing: 8) {
-            content
-            Text(label)
-                .font(.din(10))
-                .tracking(1.2)
-                .textCase(.uppercase)
-                .foregroundStyle(Color(Theme.dimLabel))
-                .lineLimit(1)
-                .frame(height: 14)
-        }
-    }
-}
-
-/// A switch with its positions printed on it. The selected position is a raised thumb.
+/// A switch with its positions written on it. The selected one sits on a raised key.
 struct PositionSwitch: View {
     let options: [String]
     let selected: Int
@@ -76,80 +14,69 @@ struct PositionSwitch: View {
             ForEach(options.indices, id: \.self) { i in
                 let on = i == selected
                 Text(options[i])
-                    .font(.din(10))
-                    .tracking(1)
-                    .textCase(.uppercase)
+                    .font(.sans(13))
                     .lineLimit(1)
-                    .foregroundStyle(Color(on ? Theme.ink : Theme.screenFaint))
-                    .padding(.horizontal, 10)
-                    .frame(height: 20)
-                    .background(Capsule().fill(Color(on ? Theme.thumb : .clear)))
-                    .overlay(Capsule().strokeBorder(Color(on ? Theme.keyEdge : .clear), lineWidth: 1))
-                    .contentShape(Capsule())
+                    .foregroundStyle(Color(Theme.ink))
+                    .padding(.horizontal, 12)
+                    .frame(height: 24)
+                    .background(RoundedRectangle(cornerRadius: 4).fill(Color(on ? Theme.thumb : .clear)))
+                    .contentShape(Rectangle())
                     .onTapGesture { onSelect(i) }
                     .accessibilityLabel(options[i])
                     .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             }
         }
         .padding(2)
-        .background(Capsule().fill(Color(Theme.unlit)))
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color(Theme.quiet)))
         .fixedSize()
         .accessibilityElement(children: .contain)
     }
 }
 
-extension View {
-    /// A key's legend on a keycap. A lit key fills with the accent; only the main action on a screen is lit.
-    func keyCap(signal: Bool = false, enabled: Bool = true, pressed: Bool = false) -> some View {
-        let lit = signal && enabled
-        return self
-            .font(.din(11))
-            .tracking(1)
-            .textCase(.uppercase)
-            .foregroundStyle(Color(lit ? Theme.onAccent : enabled ? Theme.ink : Theme.screenFaint))
-            .padding(.horizontal, 12)
-            .frame(height: 26)
-            .background(Capsule().fill(Color(lit ? Theme.accentFill : Theme.keyFace)))
-            .overlay(Capsule().strokeBorder(Color(lit ? .clear : Theme.keyEdge), lineWidth: 1))
-            .opacity(pressed ? 0.6 : 1)
-            .contentShape(Capsule())
-    }
-}
-
-/// A key. `signal` lights it green (Plan, Commit, Set).
-struct HWButton: View {
+/// A button. `card` gives it the face that shows on an opened todo or note.
+struct KeyButton: View {
     let title: String
-    var signal = false
+    var help = ""
     var enabled = true
+    var card = false
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { Text(title) }
-            .buttonStyle(HWButtonStyle(signal: signal, enabled: enabled))
+        Button(title, action: action)
+            .buttonStyle(KeyStyle(enabled: enabled, card: card))
             .disabled(!enabled)
             // Keys go through each window's shortcuts, so buttons never take focus or draw the system ring.
             .focusable(false)
+            .help(help)
     }
 }
 
-struct HWButtonStyle: ButtonStyle {
-    let signal: Bool
-    let enabled: Bool
+struct KeyStyle: ButtonStyle {
+    var enabled = true
+    var card = false
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.keyCap(signal: signal, enabled: enabled, pressed: configuration.isPressed)
+        configuration.label
+            .font(.sans(13))
+            .lineLimit(1)
+            .foregroundStyle(Color(enabled ? Theme.ink : Theme.soft))
+            .padding(.horizontal, 12)
+            .frame(height: 28)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color(card ? Theme.cardKey : Theme.key)))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(Theme.edge), lineWidth: 1))
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .contentShape(Rectangle())
+            .fixedSize()
     }
 }
 
-/// A tag's shortcut letter in a small box (3.622).
-struct TagLetterBox: View {
-    let letter: String
+/// A todo's ring, 13 pt wide. A waiting todo's is dashed, since the next move is someone else's.
+struct Ring: View {
+    var waiting = false
     var body: some View {
-        Text(letter.uppercased())
-            .font(.mono(9, .semibold))
-            .foregroundStyle(Color(Theme.screenDim))
-            .frame(width: 14, height: 14)
-            .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(Color(Theme.tagEdge), lineWidth: 1))
+        Circle().inset(by: 0.5)
+            .stroke(Color(Theme.mark), style: StrokeStyle(lineWidth: 1, dash: waiting ? [2.5, 2] : []))
+            .frame(width: 13, height: 13)
     }
 }
 
@@ -217,17 +144,17 @@ private struct DayPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 6) {
-                Text(Self.monthTitle.string(from: day)).font(.system(size: 15, weight: .bold)).foregroundStyle(Color(Theme.screenText))
+                Text(Self.monthTitle.string(from: day)).font(.sans(15, .semibold)).foregroundStyle(Color(Theme.ink))
                 Spacer()
                 Button { shift(.month, -1) } label: { Image(systemName: "chevron.left") }
-                    .buttonStyle(HWButtonStyle(signal: false, enabled: true)).help("Previous month")
+                    .buttonStyle(KeyStyle()).help("Previous month")
                 Button { shift(.month, 1) } label: { Image(systemName: "chevron.right") }
-                    .buttonStyle(HWButtonStyle(signal: false, enabled: true)).help("Next month")
+                    .buttonStyle(KeyStyle()).help("Next month")
             }
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(30), spacing: 2), count: 7), spacing: 2) {
                 // Keyed by position: T and S repeat.
                 ForEach(Array(weekdays.enumerated()), id: \.offset) { _, w in
-                    Text(w).font(.din(10)).tracking(1).foregroundStyle(Color(Theme.dimLabel)).frame(height: 20)
+                    Text(w).meta().frame(height: 20)
                 }
                 ForEach(Array(cells.enumerated()), id: \.offset) { _, d in
                     if let d { cell(d) } else { Color.clear.frame(height: 28) }
@@ -235,13 +162,13 @@ private struct DayPicker: View {
             }
             HStack(spacing: 8) {
                 Spacer()
-                HWButton(title: "Cancel") { done(nil) }
-                HWButton(title: "Set", signal: true) { done(day) }
+                KeyButton(title: "Cancel") { done(nil) }
+                KeyButton(title: "Set") { done(day) }
             }
         }
         .padding(18)
         .fixedSize()
-        .background(Color(Theme.screen))
+        .background(Color(Theme.body))
         .focusable()
         .focused($focused)
         .focusEffectDisabled()
@@ -254,15 +181,15 @@ private struct DayPicker: View {
         .onKeyPress(.escape) { done(nil); return .handled }
     }
 
-    /// The picked day is lit like a key. Today wears a ring.
+    /// The picked day is filled. Today wears a ring.
     private func cell(_ d: Date) -> some View {
         let picked = cal.isDate(d, inSameDayAs: day)
         return Text("\(cal.component(.day, from: d))")
-            .font(.mono(12, picked ? .semibold : .regular))
-            .foregroundStyle(Color(picked ? Theme.onAccent : Theme.ink))
+            .font(.sans(13, picked ? .semibold : .regular))
+            .foregroundStyle(Color(picked ? Theme.body : Theme.ink))
             .frame(width: 28, height: 28)
-            .background(Circle().fill(Color(picked ? Theme.accentFill : .clear)))
-            .overlay(Circle().strokeBorder(Color(cal.isDateInToday(d) && !picked ? Theme.keyEdge : .clear), lineWidth: 1))
+            .background(Circle().fill(Color(picked ? Theme.ink : .clear)))
+            .overlay(Circle().strokeBorder(Color(cal.isDateInToday(d) && !picked ? Theme.mark : .clear), lineWidth: 1))
             .contentShape(Circle())
             .onTapGesture(count: 2) { done(d) }
             .onTapGesture { day = d }

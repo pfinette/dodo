@@ -94,6 +94,7 @@ dodo/
       NotesEditor.swift NSTextView: markdown styling, data detectors
       QuickEntry.swift  NSPanel and global hotkey
       PlanSession.swift
+      Week.swift        the week window: days, meetings, drag to a date
       Palette.swift     ⌘P command palette
     Tests/          decodes the shared fixtures in cli/tests/fixtures/json
   install.sh        builds both, installs `dodo` and Dodo.app together
@@ -217,60 +218,56 @@ meta      (key PRIMARY KEY, value)                 -- schema version, settings
 
 ### 3.1 Look
 
-hardware-ui, drawn flat. The window is all screen, with no faceplate, bezels or LCD boxes (D33). Keys are keycaps and printed labels stay plain (D40). Labels, status words and keys keep the skill's DIN and mono type. Decided in D25, D26, D33 and D40.
+Less, but better, after Dieter Rams (D52). The window shows the day and the todos, and drops everything that only decorates them.
 
 | Choice | Value | Why |
 |---|---|---|
-| Light mode | Paper: a near-white screen, with the views panel one step darker | A dark screen in a light window is a 13.7:1 jump the eye crosses all day. Paper cuts it to 1.33:1 |
-| Dark mode | Graphite, close to Things | Calm for an app read all day |
-| Accent | LED green | The signal is the plan getting done. Green means "complete" in the skill |
-| Signal | The Ivy Lee plan | Plan readout, the next step, done steps and the PLAN key. Nothing else is green |
+| Type | The system font, regular and semibold, in sentence case | One voice for a window read all day |
+| Sizes | 26 for the next step, 15 for text, 13 for buttons and facts, 12 for small grey text | Size says what matters now |
+| Color | Warm greys, and one orange | Orange means now: the pointer on the day scale and the number of the step you are on |
+| Late | Bold ink, such as "4 days late" | With one color in the window, weight carries the alarm |
+| Separation | Space, and one step of tone for the sidebar | No rules, boxes or lines between rows |
+| Controls | 28 pt buttons with a 6 pt radius, none highlighted | The orange stays free to mean now |
 
 #### Tokens
 
-| Token | Paper | Dark | Check (Paper / dark) |
+They live in `Theme.swift`.
+
+| Token | Light | Dark | Use |
 |---|---|---|---|
-| Panel (`face`) | `#EFEEE9` | `#1F2023` | |
-| Dim label on panel | `#5C5953` | `#9A978F` | 6.0 / 5.6 |
-| Screen | `#F8F8F5` | `#252629` | |
-| Screen text | `#1C1C1B` | `#ECEAE4` | 16.0 / 12.6 |
-| Screen dim | `#66645F` | `#A3A4A8` | 5.6 / 6.1 |
-| Screen faint | `#7A7872` | `#8A8C92` | 4.2 / 4.5, and 3.8 / 4.9 on the panel |
-| Unlit segment | `#E6E5E0` | `#3B3D42` | |
-| Row line, selection, highlight | `#ECEBE6`, `#EEEDE8`, `#E6E5DF` | `#323439`, `#34363B`, `#3C3F44` | |
-| Chip edge, tag edge | `#D6D4CE`, `#A9A7A1` | `#4A4D53`, `#6A6D74` | |
-| Card, card edge | `#FFFFFF`, `#E0DED8` | `#2C2E32`, `#3D4045` | |
-| Accent fill | `#5CC566` | `#5FD068` | |
-| Accent text | `#2A7434` | `#5FD068` | 5.4 / 7.7 on the screen |
-| Done tint (accent at 20% on the screen) | `#D9EED8` | `#314836` | Accent text on it: 4.7 / 5.1 |
-| Overdue text | `#B5342B` | `#FF6B5B` | 5.7 / 5.4 on the screen |
-| Overdue lamp | `#D9473A`, flat | `#FF6B5B`, glowing | |
+| `body` | `#F3F3F1` | `#2E2E2C` | The window |
+| `side` | `#EBEBE7` | `#272725` | The sidebar, and the other days in the week |
+| `today` | `#FBFBFA` | `#3A3A37` | Today in the week |
+| `ink` | `#222220` | `#DEDDD7` | Text |
+| `soft` | `#62625E` | `#A6A59E` | Quiet text, 5.5:1 on the dark body |
+| `mark` | `#B4B4AE` | `#7E7D77` | Rings, ticks, past and routine meetings |
+| `quiet` | `#DADAD5` | `#484844` | A switch's track |
+| `thumb` | `#FFFFFF` | `#60605B` | A switch's selected position |
+| `sel` | `#E7E7E3` | `#393936` | The selection, an opened todo or note |
+| `key`, `edge` | `#FFFFFF`, `#DDDDD9` | `#3E3E3B`, `#4A4A46` | Buttons and panel edges |
+| `now` | `#EC5B13` | `#F4793A` | The pointer and the current step's number. 3.1:1 on the light body, so it never colors small text |
 
-- Green and red keep one hue each across themes. Only their values shift, so text stays above 4.5:1 on either screen.
-- The overdue lamp glows only in dark mode. A glow on near-white reads as a smudge.
+#### Measures
 
-Adjustments, each a deliberate break from the skill:
-
-- **The screen is light in light mode.** The skill keeps screens dark in both themes. That suits erg and JPEGmicro, which show data in short looks. Dodo is read and typed in all day.
-- **No faceplate.** The skill's bezels add chrome to a window opened all day. Keys still need a shape: a key is its legend on a keycap, and a switch is a track with its selected position on a raised thumb (D40). Bare words read as labels.
-- **Overdue uses the skill's error red.** The skill reserves that red for error words. With no reminders (D8), overdue is Dodo's only alarm, so it gets the one color that already means "something is wrong".
-- **Todo titles use SF Pro, not mono.** The skill puts short lines in mono. A screen of 40 mono titles reads like a log file, and titles are language Pascal reads all day. Ages, dates, counts and tag boxes stay mono.
-- **Rows are 32 pt, not 26.** Titles at 14 pt need the room, and Things sits near this height.
+- Rows are 34 pt, and the next step's row is 72. A title too long for 26 pt shrinks to 18 before it truncates.
+- Rings, numbers and check marks share one axis, 7 pt into a 28 pt marker column.
+- The selection and an opened card reach 12 pt past the text on both sides.
 
 ### 3.2 Main window
 
-SPEC 3.14 describes it. The code is in `mac/Sources/Dodo/MainWindow.swift`.
+SPEC 3.14 describes it. The code is in `mac/Sources/Dodo/MainWindow.swift`, `ListView.swift` and `RowCell.swift`.
 
-### 3.3 Screens in the mockup
+### 3.3 Other screens
 
-The mockup draws the earlier faceplate layout. What each screen holds still applies.
+`docs/mockups/dodo.html` draws the first layout from November 2026 and no longer matches.
 
 | Screen | What it shows |
 |---|---|
-| Today | Plan on top, numbered 1–6. The next step's number is lit in full green, and done steps sit back in a faint green tint with their titles struck through (D39, D41). "Also today" below, with overdue ages in coral |
-| Quick entry | A floating panel with one field. Recognized tokens are underlined, and an LCD shows the parse: `FRI 28 NOV · CALL` |
-| Planning | CANDIDATES on the left, grouped in the 3.83 order. The PLAN for the day on the right, six slots and a warning on a seventh. Overdue todos each need a key: T today, R reschedule, N to Notes, ⌫ delete. COMMIT stays dark until none are left |
-| Detail | The row opens in place, Things-style. Notes render markdown with live links. A meta strip shows date, repeat, tags, age and actor |
+| Quick entry | One large line. Words Dodo understood turn grey, and the line below says what it will do with them |
+| Planning | Candidates on the left in the 3.83 order, with their rank once picked. The day and six numbered lines on the right. A seventh step adds a warning. The selected late todo lists its keys: T today, R later, N note, ⌫ delete |
+| Opened todo | The row unfolds in place. Notes render markdown with live links. Date, repeat and tags follow as plain facts, then the actions |
+| Week | Six columns on darker fields, with today light. `Week.swift`, SPEC 3.17 |
+| Search | The typed letters are bold in each result |
 
 ### 3.4 Keys
 
@@ -290,6 +287,8 @@ Shortcuts follow Things wherever Dodo has the same action, so muscle memory carr
 | ⌥↑ ⌥↓ | Rank within the plan | no |
 | ⌘Z | Undo Pascal's last batch | yes |
 | ⌘⇧I | Planning session | no |
+| ⌘0 | The week | no |
+| ⌘[ ⌘] | A week back or ahead | no |
 
 ---
 

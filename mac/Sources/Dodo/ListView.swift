@@ -7,24 +7,20 @@ extension NSPasteboard.PasteboardType {
     static let planStep = NSPasteboard.PasteboardType("dev.pascal.dodo.plan-step")
 }
 
-/// Selected rows draw a flat fill. The next plan step gets a lighter one.
+/// Selected rows draw a rounded fill that reaches a little past the text.
 final class RowBackground: NSTableRowView {
-    var isNext = false { didSet { needsDisplay = true } }
-
     override func drawSelection(in dirtyRect: NSRect) {
-        Theme.rowHi.setFill()
-        bounds.fill()
-    }
-
-    override func drawBackground(in dirtyRect: NSRect) {
-        guard isNext, !isSelected else { return }
-        Theme.rowSel.setFill()
-        bounds.fill()
+        // An opened todo's own row is a sliver under its card.
+        guard bounds.height > 2 else { return }
+        let left = Layout.left - Layout.outset, right = Layout.right - Layout.outset
+        Theme.sel.setFill()
+        NSBezierPath(roundedRect: NSRect(x: left, y: 0, width: bounds.width - left - right, height: bounds.height), xRadius: 6, yRadius: 6).fill()
     }
 }
 
 final class KeyTable: NSTableView {
     weak var store: Store?
+    private var focusWatch: NSKeyValueObservation?
 
     override var acceptsFirstResponder: Bool { true }
 
@@ -34,6 +30,14 @@ final class KeyTable: NSTableView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        // AppKit paints a white ground behind a field edited inside a table. It would show on an opened card.
+        focusWatch = window?.observe(\.firstResponder) { w, _ in
+            DispatchQueue.main.async {
+                guard let editor = w.firstResponder as? NSTextView, editor.isFieldEditor else { return }
+                editor.drawsBackground = false
+                (editor.superview as? NSClipView)?.drawsBackground = false
+            }
+        }
         DispatchQueue.main.async { [weak self] in
             guard let self, let w = self.window, !(w.firstResponder is NSTextView) else { return }
             w.makeFirstResponder(self)
@@ -146,7 +150,7 @@ struct ListView: NSViewRepresentable {
         let store: Store
         weak var table: KeyTable?
         private var rows: [Row] = []
-        private var letters: [String: String] = [:]
+        private var hiddenTag: String?
         private var applying = false
         private var detailModel: DetailModel?
         private var detailView: NSHostingView<DetailHost>?
@@ -160,14 +164,16 @@ struct ListView: NSViewRepresentable {
             list.firstIndex { if case .detail = $0 { return true } else if case .noteDetail = $0 { return true } else { return false } }
         }
 
+        private var shownDetail: String?
+
         /// Pushes the store's rows and selection into the table.
         func apply() {
             guard let table else { return }
             let newRows = store.rows
 
-            // A tag's own view doesn't repeat its box on every row.
-            var newLetters = store.letters
-            if case .tag(let t) = store.current { newLetters[t] = nil }
+            // A tag's own view doesn't repeat its name on every row.
+            var newHidden: String?
+            if case .tag(let t) = store.current { newHidden = t }
             let hadDetail = detailIndex(rows) != nil
             defer {
                 // Closing the card hands the keys back to the list.
@@ -176,13 +182,13 @@ struct ListView: NSViewRepresentable {
                     DispatchQueue.main.async { [weak table] in table?.window?.makeFirstResponder(table) }
                 }
             }
-            if newRows != rows, newLetters == letters, newRows.count == rows.count, patchInPlace(newRows) { return }
+            if newRows != rows, newHidden == hiddenTag { patchInPlace(newRows) }
             let selected = Set(store.selection)
-            if newRows != rows || newLetters != letters {
+            if newRows != rows || newHidden != hiddenTag {
                 let oldFirst = table.selectedRowIndexes.first
                 let focus = cardFocus()
                 rows = newRows
-                letters = newLetters
+                hiddenTag = newHidden
                 applying = true
                 table.reloadData()
                 var idx = IndexSet(rows.indices.filter { i in rows[i].selectableID.map(selected.contains) ?? false })
@@ -192,6 +198,10 @@ struct ListView: NSViewRepresentable {
                 table.selectRowIndexes(idx, byExtendingSelection: false)
                 applying = false
                 publishSelection()
+
+                // A todo opened from search or the week can sit below the fold.
+                if store.detailID != shownDetail, let i = detailIndex(rows) { table.scrollRowToVisible(i) }
+                shownDetail = store.detailID
 
                 // Layout puts the card back in the window, and then it can take its focus back.
                 if let (view, range) = focus {
@@ -211,26 +221,29 @@ struct ListView: NSViewRepresentable {
             }
         }
 
-        /// While a card is open, a refetch that keeps the row count reloads only the rows that changed.
-        /// The card itself is updated through its model, so its focus and text survive.
-        private func patchInPlace(_ new: [Row]) -> Bool {
-            guard let table, let di = detailIndex(rows), detailIndex(new) == di else { return false }
-            switch (rows[di], new[di]) {
-            case (.detail(let old), .detail(let t)) where old.id == t.id: break
-            case (.noteDetail(let old), .noteDetail(let n)) where old.id == n.id: break
-            default: return false
+        /// When the same todos and notes stay in place, only the rows that changed reload, so finishing a
+        /// step grows the next one. An open card is updated through its model, so its focus and text survive.
+        private func patchInPlace(_ new: [Row]) {
+            guard let table, new.count == rows.count else { return }
+            let di = detailIndex(rows)
+            guard detailIndex(new) == di, rows.map(\.selectableID) == new.map(\.selectableID) else { return }
+            if let di {
+                switch (rows[di], new[di]) {
+                case (.detail(let old), .detail(let t)) where old.id == t.id: detailModel?.todo = t
+                case (.noteDetail(let old), .noteDetail(let n)) where old.id == n.id: noteModel?.note = n
+                default: return
+                }
             }
             let changed = IndexSet(rows.indices.filter { rows[$0] != new[$0] && $0 != di })
             rows = new
-            if case .detail(let t) = new[di] { detailModel?.todo = t }
-            if case .noteDetail(let n) = new[di] { noteModel?.note = n }
+            guard !changed.isEmpty else { return }
             applying = true
-            if !changed.isEmpty {
-                table.reloadData(forRowIndexes: changed, columnIndexes: [0])
+            table.reloadData(forRowIndexes: changed, columnIndexes: [0])
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.2
                 table.noteHeightOfRows(withIndexesChanged: changed)
             }
             applying = false
-            return true
         }
 
         /// The open card's focused field and its selection. A full reload re-hosts the card, which
@@ -264,7 +277,7 @@ struct ListView: NSViewRepresentable {
         func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
             switch rows[row] {
             case .detail, .noteDetail: return detailHeight
-            case .todo(let t, _, _, _, _, _) where t.id == store.detailID: return 1
+            case .todo(let t, _, _, _, _) where t.id == store.detailID: return 1
             case .note(let n) where n.id == store.detailID: return 1
             case let r: return Layout.height(r)
             }
@@ -273,19 +286,17 @@ struct ListView: NSViewRepresentable {
         func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { rows[row].selectableID != nil }
 
         func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-            let v = RowBackground()
-            if case .todo(_, _, let next, _, _, _) = rows[row] { v.isNext = next }
-            return v
+            RowBackground()
         }
 
         func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
             let r = rows[row]
             if case .detail(let todo) = r { return detailHost(for: todo) }
             if case .noteDetail(let note) = r { return noteHost(for: note) }
-            if case .strip(let a) = r { return NSHostingView(rootView: DayStrip(agenda: a)) }
+            if case .strip(let a) = r { return NSHostingView(rootView: DayStrip(agenda: a).padding(.leading, Layout.left).padding(.trailing, Layout.right).padding(.bottom, 22)) }
             let cell = RowCell()
             cell.row = r
-            cell.letters = letters
+            cell.hiddenTag = hiddenTag
             if case .noteHead = r { cell.onToggle = { [weak self] in self?.store.toggleArchived() } }
             if case .todo = r { cell.onToggle = { [weak self, weak tableView] in
                 guard let self, let tableView else { return }
@@ -359,17 +370,17 @@ struct ListView: NSViewRepresentable {
         // MARK: Drag to rank (Today plan only)
 
         private var planRange: ClosedRange<Int>? {
-            let idx = rows.indices.filter { if case .todo(_, let s, _, _, _, _) = rows[$0] { return s != nil } else { return false } }
+            let idx = rows.indices.filter { if case .todo(_, let s, _, _, _) = rows[$0] { return s != nil } else { return false } }
             guard let lo = idx.first, let hi = idx.last else { return nil }
             return lo...hi
         }
 
         private var planIDs: [String] {
-            rows.compactMap { if case .todo(let t, let s, _, _, _, _) = $0, s != nil { return t.id } else { return nil } }
+            rows.compactMap { if case .todo(let t, let s, _, _, _) = $0, s != nil { return t.id } else { return nil } }
         }
 
         func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> NSPasteboardWriting? {
-            guard case .todo(let t, let slot, _, _, _, _) = rows[row], slot != nil else { return nil }
+            guard case .todo(let t, let slot, _, _, _) = rows[row], slot != nil else { return nil }
             let item = NSPasteboardItem()
             item.setString(t.id, forType: .planStep)
             return item
@@ -388,7 +399,7 @@ struct ListView: NSViewRepresentable {
 
             // Count plan rows above the drop point. An open card sits among them and isn't one.
             let at = rows[range.lowerBound..<min(max(row, range.lowerBound), rows.count)]
-                .filter { if case .todo(_, let s, _, _, _, _) = $0 { return s != nil } else { return false } }.count
+                .filter { if case .todo(_, let s, _, _, _) = $0 { return s != nil } else { return false } }.count
             let movedBefore = ids.prefix(at).filter(dragged.contains).count
             let moved = ids.filter(dragged.contains)
             ids.removeAll(where: dragged.contains)

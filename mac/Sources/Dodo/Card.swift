@@ -13,7 +13,7 @@ struct EditorHeight: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
-/// A small caption beside its value, as in "DATE  Tomorrow".
+/// One fact of a card, as in "Date  Fri 27 Nov".
 struct CardField<C: View>: View {
     let caption: String
     @ViewBuilder let content: C
@@ -24,34 +24,55 @@ struct CardField<C: View>: View {
     }
 
     var body: some View {
-        HStack(spacing: 7) {
-            Text(caption).font(.din(10)).tracking(1.2).textCase(.uppercase).foregroundStyle(Color(Theme.screenDim))
-            content
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text(caption).foregroundStyle(Color(Theme.soft)).frame(width: 64, alignment: .leading)
+            content.foregroundStyle(Color(Theme.ink))
         }
+        .font(.sans(13))
+        .frame(minHeight: 24)
     }
 }
 
-/// An outlined chip. `idle` dims it, for empty values and actions.
-struct Chip<C: View>: View {
-    var idle = false
-    @ViewBuilder let content: C
+/// The fill behind an opened todo or note. It reaches as far as a selected row and swallows clicks, so a
+/// click on blank card doesn't reach the list, whose letter keys toggle tags.
+struct CardFill: ViewModifier {
+    let onHeight: (CGFloat) -> Void
 
-    init(idle: Bool = false, @ViewBuilder _ content: () -> C) {
-        self.idle = idle
-        self.content = content()
+    func body(content: Content) -> some View {
+        content
+            .tint(Color(Theme.ink))
+            .background(RoundedRectangle(cornerRadius: 8).fill(Color(Theme.sel)))
+            .contentShape(Rectangle())
+            .onTapGesture {}
+            .padding(.leading, Layout.left - Layout.outset)
+            .padding(.trailing, Layout.right - Layout.outset)
+            .padding(.vertical, 8)
+            .background(GeometryReader { Color.clear.preference(key: CardHeight.self, value: $0.size.height) })
+            .onPreferenceChange(CardHeight.self) { if $0 > 0 { onHeight($0) } }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
+}
+
+/// A tag's name. Pointing at it shows the × that removes it.
+private struct TagName: View {
+    let name: String
+    let remove: () -> Void
+    @State private var over = false
 
     var body: some View {
-        HStack(spacing: 6) { content }
-            .font(.mono(11, .medium))
-            .foregroundStyle(Color(idle ? Theme.screenDim : Theme.screenText))
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color(Theme.chipEdge), lineWidth: 1))
+        HStack(spacing: 3) {
+            Text(name)
+            Button(action: remove) { Text("×").foregroundStyle(Color(Theme.soft)).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .opacity(over ? 1 : 0)
+                .help("Remove tag")
+                .accessibilityLabel("Remove \(name)")
+        }
+        .onHover { over = $0 }
     }
 }
 
-/// A card's tags as chips, with a + chip that opens entry and suggests existing tags.
+/// A card's tags, with an Add that opens entry and suggests existing tags.
 /// Names reach `add` lowercased, without "#", and only when the card doesn't have them yet.
 struct TagChips: View {
     let tags: [String]
@@ -64,36 +85,26 @@ struct TagChips: View {
     @FocusState private var focus: Bool
 
     var body: some View {
-        HStack(spacing: 6) {
-            ForEach(tags, id: \.self) { name in
-                Chip {
-                    if let l = store.letters[name] { TagLetterBox(letter: l) }
-                    Text(name)
-                    Button { remove(name) } label: { Text("×").foregroundStyle(Color(Theme.screenDim)) }
-                        .buttonStyle(.plain)
-                        .help("Remove tag")
-                }
-            }
+        Flow(spacing: 5, lineSpacing: 4) {
+            ForEach(tags, id: \.self) { name in TagName(name: name) { remove(name) } }
             if adding {
-                Chip {
-                    TextField("tag", text: $text)
-                        .textFieldStyle(.plain)
-                        .focused($focus)
-                        .frame(width: 80)
-                        .onSubmit { commit(text) }
-                        .onKeyPress(.tab) {
-                            guard let s = suggestions.first else { return .ignored }
-                            text = s
-                            return .handled
-                        }
-                        .onExitCommand { end() }
-                        .onChange(of: focus) { _, on in if !on { end() } }
-                }
+                TextField("Tag", text: $text)
+                    .textFieldStyle(.plain)
+                    .focused($focus)
+                    .frame(width: 80)
+                    .onSubmit { commit(text) }
+                    .onKeyPress(.tab) {
+                        guard let s = suggestions.first else { return .ignored }
+                        text = s
+                        return .handled
+                    }
+                    .onExitCommand { end() }
+                    .onChange(of: focus) { _, on in if !on { end() } }
                 ForEach(suggestions, id: \.self) { s in
-                    Button { commit(s) } label: { Chip(idle: true) { Text(s) } }.buttonStyle(.plain)
+                    Button { commit(s) } label: { Text(s).foregroundStyle(Color(Theme.soft)).padding(.trailing, 7) }.buttonStyle(.plain)
                 }
             } else {
-                Button { adding = true; DispatchQueue.main.async { focus = true } } label: { Chip(idle: true) { Text("+") } }
+                Button { adding = true; DispatchQueue.main.async { focus = true } } label: { Text("Add").foregroundStyle(Color(Theme.soft)) }
                     .buttonStyle(.plain)
                     .help("Add a tag")
             }

@@ -35,9 +35,9 @@ class TextView: NSTextView {
         tv.isAutomaticLinkDetectionEnabled = false
         tv.isContinuousSpellCheckingEnabled = true
         tv.isAutomaticSpellingCorrectionEnabled = true
-        tv.insertionPointColor = Theme.screenText
+        tv.insertionPointColor = Theme.ink
         tv.font = font
-        tv.textColor = Theme.screenText
+        tv.textColor = Theme.ink
         tv.opensLinks = opensLinks
         if markdown {
             let styler = MarkdownStyler(baseFont: font)
@@ -62,7 +62,7 @@ class TextView: NSTextView {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         guard string.isEmpty, !placeholder.isEmpty else { return }
-        let attrs: [NSAttributedString.Key: Any] = [.font: font ?? Theme.sans(14), .foregroundColor: Theme.screenDim]
+        let attrs: [NSAttributedString.Key: Any] = [.font: font ?? Theme.sans(15), .foregroundColor: Theme.soft]
         placeholder.draw(at: NSPoint(x: textContainerInset.width + (textContainer?.lineFragmentPadding ?? 0), y: textContainerInset.height), withAttributes: attrs)
     }
 
@@ -148,7 +148,7 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
     var base: [NSAttributedString.Key: Any] {
         let p = NSMutableParagraphStyle()
         p.lineSpacing = baseFont.pointSize * 0.3
-        return [.font: baseFont, .foregroundColor: Theme.screenText, .paragraphStyle: p]
+        return [.font: baseFont, .foregroundColor: Theme.ink, .paragraphStyle: p]
     }
 
     /// The editors live on the main thread, so their text storage edits arrive there too.
@@ -164,7 +164,7 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
         let full = NSRange(location: 0, length: (text as NSString).length)
         s.setAttributes(base, range: full)
 
-        let dim: (NSRange) -> Void = { s.addAttribute(.foregroundColor, value: Theme.screenDim, range: $0) }
+        let dim: (NSRange) -> Void = { s.addAttribute(.foregroundColor, value: Theme.soft, range: $0) }
         var claimed: [NSRange] = []
         let free: (NSRange) -> Bool = { r in !claimed.contains { NSIntersectionRange($0, r).length > 0 } }
 
@@ -185,12 +185,12 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
         }
         for m in Self.quote.matches(in: text, range: full) {
             let line = (text as NSString).lineRange(for: m.range)
-            s.addAttribute(.foregroundColor, value: Theme.screenDim, range: line)
+            s.addAttribute(.foregroundColor, value: Theme.soft, range: line)
         }
 
         // Inline marks. Code claims its range first so nothing styles inside it.
         for m in Self.code.matches(in: text, range: full) where free(m.range) {
-            s.addAttributes([.font: Theme.mono(baseFont.pointSize - 1), .backgroundColor: Theme.unlit], range: m.range)
+            s.addAttributes([.font: NSFont.monospacedSystemFont(ofSize: baseFont.pointSize - 1, weight: .regular), .backgroundColor: Theme.quiet], range: m.range)
             dim(NSRange(location: m.range.location, length: 1))
             dim(NSRange(location: NSMaxRange(m.range) - 1, length: 1))
             claimed.append(m.range)
@@ -198,9 +198,9 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
         for m in Self.link.matches(in: text, range: full) where free(m.range) {
             let label = m.range(at: 1)
             dim(m.range)
-            s.addAttribute(.foregroundColor, value: Theme.screenText, range: label)
+            s.addAttribute(.foregroundColor, value: Theme.ink, range: label)
             if let url = URL(string: (text as NSString).substring(with: m.range(at: 2))) {
-                s.addAttributes([.underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: Theme.screenDim, .linkURL: url], range: label)
+                s.addAttributes([.underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: Theme.soft, .linkURL: url], range: label)
             }
             claimed.append(m.range)
         }
@@ -218,7 +218,7 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
 
         // Data detector: URLs, emails and phone numbers, dotted.
         for (range, url) in Self.links(in: text) where free(range) {
-            s.addAttributes([.underlineStyle: Self.dotted, .underlineColor: Theme.screenDim, .linkURL: url], range: range)
+            s.addAttributes([.underlineStyle: Self.dotted, .underlineColor: Theme.soft, .linkURL: url], range: range)
         }
 
         // Resetting attributes drops the fallback fonts AppKit chose, so emoji vanish until it picks them again.
@@ -238,7 +238,7 @@ struct NotesEditor: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeNSView(context: Context) -> TextView {
-        let tv = TextView.make(font: Theme.sans(14.5), markdown: true, opensLinks: true)
+        let tv = TextView.make(font: Theme.sans(15), markdown: true, opensLinks: true)
         tv.delegate = context.coordinator
         tv.string = text
         tv.placeholder = placeholder

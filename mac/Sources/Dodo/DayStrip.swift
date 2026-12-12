@@ -1,91 +1,79 @@
 import AppKit
 import SwiftUI
 
-// The day's meetings as one bar with its open time (SPEC 3.16). Today and planning both show it.
+// The day as a radio scale (SPEC 3.16). Meetings are bars above the hours and the orange pointer is now.
 
 struct DayStrip: View {
-    nonisolated static let height: CGFloat = 74
+    nonisolated static let height: CGFloat = 58
 
     let agenda: Agenda
-    /// Planning shows the open time alone. Today names the meeting that is on or next.
-    var planning = false
+    /// Only the ticks, bars and pointer, for a column of the week.
+    var compact = false
 
-    // shortcut: the bar covers 8:00 to 18:00, widen it if early or evening meetings matter.
+    // shortcut: the scale covers 8:00 to 18:00, widen it if early or evening meetings matter.
     private static let from = 8 * 60, to = 18 * 60
 
     var body: some View {
-        // Every minute, so the now line and the next meeting keep up.
+        // Every minute, so the pointer and the next meeting keep up.
         TimelineView(.everyMinute) { _ in
-            let now = agenda.date == Dates.today ? Dates.minute : nil
-            VStack(spacing: 6) {
-                HStack(spacing: 8) {
-                    let open = agenda.open == 0 ? "No open time" : "\(Self.span(agenda.open)) open"
-                    if planning {
-                        word(open, Theme.screenText)
-                        Spacer()
-                        if agenda.longest < agenda.open { word("Longest \(Self.span(agenda.longest))", Theme.screenDim) }
-                    } else {
-                        if let next = agenda.events.first(where: { !$0.routine && $0.end > now ?? 0 }) { meeting(next) }
-                        Spacer()
-                        word(open, Theme.screenText)
+            // A past day is over, so all its meetings are grey.
+            let now = agenda.date == Dates.today ? Dates.minute : agenda.date < Dates.today ? 24 * 60 : nil
+            GeometryReader { g in
+                let w = g.size.width
+                let x = { (m: Int) in w * CGFloat(min(max(m, Self.from), Self.to) - Self.from) / CGFloat(Self.to - Self.from) }
+                let pointer = now.flatMap { (Self.from...Self.to).contains($0) ? x($0) : nil }
+                ZStack(alignment: .topLeading) {
+                    ForEach(8...18, id: \.self) { h in
+                        Color(Theme.mark).frame(width: 1, height: 5).offset(x: min(x(h * 60), w - 1), y: 35)
+                        if h % 2 == 0, !compact {
+                            Text("\(h)").meta().frame(width: 40, alignment: h == 8 ? .leading : h == 18 ? .trailing : .center)
+                                .offset(x: h == 8 ? 0 : h == 18 ? w - 40 : x(h * 60) - 20, y: 44)
+                        }
                     }
-                }
-                .frame(height: 18)
-                GeometryReader { g in
-                    let x = { (m: Int) in g.size.width * CGFloat(min(max(m, Self.from), Self.to) - Self.from) / CGFloat(Self.to - Self.from) }
-                    ZStack(alignment: .leading) {
-                        Color(Theme.unlit)
-                        ForEach(agenda.events.filter { $0.end > Self.from && $0.start < Self.to }, id: \.self) { e in
-                            Button { open(e) } label: {
-                                if e.routine { Hatch().stroke(Color(Theme.stripBlock), lineWidth: 1) } else { Color(Theme.stripBlock) }
-                            }
+                    .accessibilityHidden(true)
+                    ForEach(agenda.events.filter { $0.end > Self.from && $0.start < Self.to }, id: \.self) { e in
+                        Button { Self.join(e) } label: {
+                            RoundedRectangle(cornerRadius: 1)
+                                .fill(Color(e.routine || e.end <= now ?? 0 ? Theme.mark : Theme.ink))
+                                .frame(height: e.routine ? 3 : 8)
+                                .frame(height: 20, alignment: .bottom)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .frame(width: max(x(e.end) - x(e.start) - 1, 2))
+                        .offset(x: x(e.start), y: 11)
+                        .help("\(Self.clock(e.start))–\(Self.clock(e.end)) \(e.title)")
+                        .accessibilityLabel("\(Self.clock(e.start)) to \(Self.clock(e.end)), \(e.title)")
+                    }
+                    if !compact, let now, let next = agenda.events.first(where: { !$0.routine && $0.end > now }) {
+                        let label = "\(Self.clock(next.start)) \(next.title)"
+                        let size = min(ceil((label as NSString).size(withAttributes: [.font: Theme.sans(12)]).width) + 1, w)
+                        Button { Self.join(next) } label: { Text(label).font(.sans(12)).foregroundStyle(Color(Theme.ink)).lineLimit(1) }
                             .buttonStyle(.plain)
-                            .contentShape(Rectangle())
-                            .frame(width: max(x(e.end) - x(e.start) - 1, 2))
-                            .clipShape(RoundedRectangle(cornerRadius: 3))
-                            .offset(x: x(e.start))
-                            .help("\(Self.clock(e.start))–\(Self.clock(e.end)) \(e.title)")
-                            .accessibilityLabel("\(Self.clock(e.start)) to \(Self.clock(e.end)), \(e.title)")
-                        }
-                        if let now, (Self.from...Self.to).contains(now) {
-                            Color(Theme.screenText).frame(width: 2).offset(x: x(now) - 1).allowsHitTesting(false)
-                        }
+                            .frame(width: size, height: 16, alignment: .leading)
+                            .offset(x: Self.labelX(start: x(next.start), size: size, width: w, pointer: pointer), y: 4)
+                            .help(next.url == nil ? next.title : "Join the call")
+                    }
+                    if let pointer {
+                        RoundedRectangle(cornerRadius: 1).fill(Color(Theme.now)).frame(width: 2, height: 30)
+                            .offset(x: pointer - 1, y: 10).allowsHitTesting(false)
                     }
                 }
-                .frame(height: 22)
-                .clipShape(RoundedRectangle(cornerRadius: 4))
-                HStack(spacing: 0) {
-                    ForEach(Array(stride(from: 8, through: 18, by: 2)), id: \.self) { h in
-                        if h > 8 { Spacer(minLength: 0) }
-                        Text("\(h)").font(.mono(10)).foregroundStyle(Color(Theme.screenFaint))
-                    }
-                }
-                .frame(height: 12)
-                .accessibilityHidden(true)
+                .offset(y: compact ? -10 : 0)
             }
-            .padding(.horizontal, 16)
-            .frame(height: Self.height, alignment: .top)
+            .frame(height: compact ? 30 : Self.height)
         }
     }
 
-    private func word(_ s: String, _ color: NSColor) -> some View {
-        Text(s).font(.mono(11, .medium)).tracking(0.6).textCase(.uppercase).foregroundStyle(Color(color)).lineLimit(1).fixedSize()
-    }
-
-    private func meeting(_ e: Agenda.Event) -> some View {
-        Button { open(e) } label: {
-            HStack(spacing: 8) {
-                Text(Self.clock(e.start)).font(.mono(12)).foregroundStyle(Color(Theme.screenDim))
-                Text(e.title).font(.system(size: 13)).foregroundStyle(Color(Theme.screenText)).lineLimit(1)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(e.url == nil ? e.title : "Join the call")
+    /// Where the next meeting's name starts: over its bar, inside the scale and clear of the pointer.
+    static func labelX(start: CGFloat, size: CGFloat, width: CGFloat, pointer: CGFloat?) -> CGFloat {
+        var x = min(start, width - size)
+        if let p = pointer, p > x - 6, p < x + size + 6 { x = p + 6 + size <= width ? p + 6 : p - 6 - size }
+        return max(0, x)
     }
 
     /// Joins the meeting's call, if it has one.
-    private func open(_ e: Agenda.Event) {
+    static func join(_ e: Agenda.Event) {
         if let url = e.url.flatMap(URL.init(string:)) { NSWorkspace.shared.open(url) }
     }
 
@@ -95,16 +83,7 @@ struct DayStrip: View {
     static func span(_ m: Int) -> String {
         m < 60 ? "\(m)m" : m % 60 == 0 ? "\(m / 60)h" : "\(m / 60)h \(m % 60)"
     }
-}
 
-/// Diagonal lines, for routine blocks such as lunch.
-private struct Hatch: Shape {
-    func path(in r: CGRect) -> Path {
-        Path { p in
-            for x in stride(from: r.minX - r.height, to: r.maxX, by: 5) {
-                p.move(to: CGPoint(x: x, y: r.maxY))
-                p.addLine(to: CGPoint(x: x + r.height, y: r.minY))
-            }
-        }
-    }
+    /// "3h 20 open", for the line above the scale.
+    static func openLabel(_ a: Agenda) -> String { a.open == 0 ? "No open time" : "\(span(a.open)) open" }
 }

@@ -10,16 +10,14 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
     static let shared = QuickEntry()
 
     private static let width: CGFloat = 640
-    private static let pad: CGFloat = 12
-    private static let inner: CGFloat = 14
-    private static let controlsHeight: CGFloat = 46
+    private static let padX: CGFloat = 28
+    private static let padY: CGFloat = 24
 
     private let panel = EntryPanel()
-    private let face = PlateView(kind: .face)
-    private let screen = PlateView(kind: .screen)
-    private let titleView = TextView.make(font: Theme.sans(17), markdown: false)
-    private let notesView = TextView.make(font: Theme.sans(13), markdown: true)
-    private let lcd = LCDView()
+    private let face = PanelView()
+    private let titleView = TextView.make(font: Theme.sans(22), markdown: false)
+    private let notesView = TextView.make(font: Theme.sans(15), markdown: true)
+    private let readout = NSTextField(labelWithString: "")
     private let hint = NSTextField(labelWithString: "")
 
     private var hotKey: EventHotKeyRef?
@@ -38,11 +36,7 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
         super.init()
         panel.contentView = face
         panel.delegate = self
-        face.addSubview(screen)
-        screen.addSubview(titleView)
-        screen.addSubview(notesView)
-        face.addSubview(lcd)
-        face.addSubview(hint)
+        for v in [titleView, notesView, readout, hint] { face.addSubview(v) }
 
         titleView.placeholder = "New to-do"
         titleView.delegate = self
@@ -50,8 +44,8 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
         notesView.placeholder = "Notes"
         notesView.delegate = self
         notesView.keyHandler = { [unowned self] in notesKey($0) }
-        hint.isBezeled = false
-        hint.drawsBackground = false
+        for label in [readout, hint] { label.font = Theme.sans(13); label.textColor = Theme.soft }
+        readout.lineBreakMode = .byTruncatingTail
     }
 
     // MARK: Hotkey
@@ -152,7 +146,7 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
             busy = true
             titleView.isEditable = false
             notesView.isEditable = false
-            lcd.set("FETCHING TITLE")
+            setReadout("Fetching the page title")
             Task {
                 do {
                     try await Bus.shared.write("todo.add", args)
@@ -207,14 +201,9 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
     }
 
     private func updateHint() {
-        let text = panel.firstResponder === notesView
-            ? "⌘↩ SAVE   ⇧⇥ TITLE   ESC CANCEL"
-            : "↩ SAVE   ⇥ NOTES   ESC CANCEL"
-        hint.attributedStringValue = NSAttributedString(string: text, attributes: [
-            .font: Theme.din(10), .foregroundColor: Theme.dimLabel, .kern: 1.2,
-        ])
+        hint.stringValue = panel.firstResponder === notesView ? "⌘Return saves" : "Return saves"
         hint.sizeToFit()
-        layoutHint()
+        layoutFoot()
     }
 
     // MARK: Text changes
@@ -240,7 +229,7 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
     }
 
     private static var titleAttributes: [NSAttributedString.Key: Any] {
-        [.font: Theme.sans(17), .foregroundColor: Theme.screenText]
+        [.font: Theme.sans(22), .foregroundColor: Theme.ink]
     }
 
     // MARK: Parse
@@ -252,7 +241,7 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty else {
             lastParse = nil
             setReadout(nil)
-            underline([])
+            fade([])
             return
         }
         parseTask = Task {
@@ -262,44 +251,49 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
                   !Task.isCancelled, text == titleView.string else { return }
             lastParse = result
             setReadout(result)
-            underline(result.spans)
+            fade(result.spans)
         }
     }
 
-    private func underline(_ spans: [Span]) {
-        guard let storage = titleView.textStorage, !titleView.hasMarkedText() else { return }
-        let full = NSRange(location: 0, length: storage.length)
-        storage.removeAttribute(.underlineStyle, range: full)
-        storage.removeAttribute(.underlineColor, range: full)
+    /// Words Dodo took as a date, tag or rule turn grey. Temporary attributes leave the typing color alone.
+    private func fade(_ spans: [Span]) {
+        guard let lm = titleView.layoutManager, !titleView.hasMarkedText() else { return }
+        let length = (titleView.string as NSString).length
+        lm.removeTemporaryAttribute(.foregroundColor, forCharacterRange: NSRange(location: 0, length: length))
         for s in spans {
             let r = NSRange(location: s.start, length: s.end - s.start)
-            guard r.length > 0, NSMaxRange(r) <= storage.length else { continue }
-            storage.addAttributes([.underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: Theme.screenDim], range: r)
+            guard r.length > 0, NSMaxRange(r) <= length else { continue }
+            lm.addTemporaryAttribute(.foregroundColor, value: Theme.soft, forCharacterRange: r)
         }
     }
 
     private func setReadout(_ p: ParseResult?) {
-        if let error { return lcd.set("ERR " + error, error: true) }
+        if let error { return setReadout(error, strong: true) }
         var parts: [String] = []
-        if p?.waiting == true { parts.append("WAITING") }
+        if p?.waiting == true { parts.append("Waiting") }
         if let d = p?.date { parts.append(Dates.day(d)) }
         parts += p?.tags ?? []
         if let r = p?.repeat { parts.append(r.text) }
-        if p?.url != nil { parts.append("LINK") }
-        lcd.set(parts.isEmpty ? "INBOX" : parts.joined(separator: " · "))
+        if p?.url != nil { parts.append("Link") }
+        setReadout(parts.isEmpty ? "Inbox" : parts.joined(separator: "    "))
+    }
+
+    private func setReadout(_ text: String, strong: Bool = false) {
+        readout.font = Theme.sans(13, strong ? .semibold : .regular)
+        readout.textColor = Theme.ink
+        readout.stringValue = text
     }
 
     // MARK: Layout
 
     /// Sizes the panel to its text, keeping the top edge fixed.
     private func layout() {
-        let w = Self.width, pad = Self.pad, inner = Self.inner
-        let tw = w - 2 * pad - 2 * inner
+        let w = Self.width, padX = Self.padX, padY = Self.padY
+        let tw = w - 2 * padX
         for tv in [titleView, notesView] { tv.textContainer?.containerSize = NSSize(width: tw, height: .greatestFiniteMagnitude) }
-        let titleH = max(24, titleView.fittingHeight())
+        let titleH = max(28, titleView.fittingHeight())
         let notesH = max(20, notesView.fittingHeight())
-        let screenH = 12 + titleH + 8 + notesH + 12
-        let totalH = pad + screenH + Self.controlsHeight
+        let totalH = padY + titleH + 10 + notesH + 22 + 18 + padY
 
         var frame = panel.frame
         frame.origin.y += frame.height - totalH
@@ -308,16 +302,16 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
         panel.invalidateShadow()
 
         face.frame = NSRect(x: 0, y: 0, width: w, height: totalH)
-        screen.frame = NSRect(x: pad, y: pad, width: w - 2 * pad, height: screenH)
-        titleView.frame = NSRect(x: inner, y: 12, width: tw, height: titleH)
-        notesView.frame = NSRect(x: inner, y: 12 + titleH + 8, width: tw, height: notesH)
-        lcd.frame = NSRect(x: pad, y: pad + screenH + 11, width: 330, height: 24)
-        layoutHint()
+        titleView.frame = NSRect(x: padX, y: padY, width: tw, height: titleH)
+        notesView.frame = NSRect(x: padX, y: padY + titleH + 10, width: tw, height: notesH)
+        layoutFoot()
     }
 
-    private func layoutHint() {
-        let size = hint.frame.size
-        hint.frame.origin = NSPoint(x: Self.width - Self.pad - size.width - 2, y: face.bounds.height - Self.controlsHeight + 11 + (24 - size.height) / 2)
+    private func layoutFoot() {
+        let y = face.bounds.height - Self.padY - 18, w = hint.frame.width
+        hint.frame = NSRect(x: Self.width - Self.padX + 2 - w, y: y, width: w, height: 18)
+        // A label draws its text 2 pt in, so it starts 2 pt early to line up with the title.
+        readout.frame = NSRect(x: Self.padX - 2, y: y, width: Self.width - 2 * Self.padX - w - 16, height: 18)
     }
 }
 
@@ -342,57 +336,15 @@ private final class EntryPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-/// The faceplate, or the recessed screen set into it.
-private final class PlateView: NSView {
-    enum Kind { case face, screen }
-    let kind: Kind
-    init(kind: Kind) {
-        self.kind = kind
-        super.init(frame: .zero)
-    }
-    required init?(coder: NSCoder) { fatalError() }
+/// The panel's ground.
+private final class PanelView: NSView {
     override var isFlipped: Bool { true }
 
     override func draw(_ dirtyRect: NSRect) {
-        let r = bounds.insetBy(dx: 0.5, dy: 0.5)
-        let path = NSBezierPath(roundedRect: r, xRadius: kind == .face ? 10 : 6, yRadius: kind == .face ? 10 : 6)
-        (kind == .face ? Theme.face : Theme.screen).setFill()
+        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 12, yRadius: 12)
+        Theme.body.setFill()
         path.fill()
-        (kind == .face ? Theme.groove : Theme.screenEdge).setStroke()
-        path.lineWidth = 1
+        Theme.edge.setStroke()
         path.stroke()
-        if kind == .screen {
-            Theme.screenEdge.withAlphaComponent(0.4).setFill()
-            NSRect(x: 6, y: 1, width: bounds.width - 12, height: 1).fill()
-        }
-    }
-}
-
-/// A small readout window with uppercase mono text.
-private final class LCDView: NSView {
-    private var text = ""
-    private var isError = false
-    override var isFlipped: Bool { true }
-
-    func set(_ s: String, error: Bool = false) {
-        text = s.uppercased()
-        isError = error
-        needsDisplay = true
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 3, yRadius: 3)
-        Theme.screen.setFill()
-        path.fill()
-        Theme.screenEdge.setStroke()
-        path.stroke()
-        let p = NSMutableParagraphStyle()
-        p.lineBreakMode = .byTruncatingTail
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: Theme.mono(11, .medium), .kern: 1.0, .paragraphStyle: p,
-            .foregroundColor: isError ? Theme.overdueText : Theme.screenText,
-        ]
-        let h = Theme.mono(11, .medium).boundingRectForFont.height
-        (text as NSString).draw(in: NSRect(x: 9, y: (bounds.height - h) / 2, width: bounds.width - 18, height: h), withAttributes: attrs)
     }
 }

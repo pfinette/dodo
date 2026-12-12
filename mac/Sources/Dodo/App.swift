@@ -58,7 +58,7 @@ struct DodoApp: App {
     var body: some Scene {
         Window("Dodo", id: "main") { MainWindow() }
             .windowStyle(.hiddenTitleBar)
-            .defaultSize(width: 760, height: 560)
+            .defaultSize(width: 800, height: 668)
             .commands {
                 CommandGroup(replacing: .newItem) {
                     Button("New") { Store.shared.newItem() }.keyboardShortcut("n")
@@ -76,8 +76,14 @@ struct DodoApp: App {
                         Button(kind.title) { Store.shared.current = kind }
                             .keyboardShortcut(KeyEquivalent(Character(ViewKind.key(i))), modifiers: .command)
                     }
+                    Button("Week") { Store.shared.onWeek() }.keyboardShortcut("0")
                 }
             }
+
+        Window("Week", id: "week") { WeekView() }
+            .windowStyle(.hiddenTitleBar)
+            .defaultSize(width: 1200, height: 720)
+            .restorationBehavior(.disabled)
 
         Window("Keyboard Shortcuts", id: "keys") { KeysSheet(store: Store.shared) }
             .windowStyle(.hiddenTitleBar)

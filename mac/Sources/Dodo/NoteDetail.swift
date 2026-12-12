@@ -51,40 +51,32 @@ struct NoteDetailHost: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            TextField("Title (optional)", text: $title)
-                .textFieldStyle(.plain)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(Color(Theme.screenText))
+            PlainField(hint: "Title (optional)", text: $title)
+                .font(.sans(15, .semibold))
+                .foregroundStyle(Color(Theme.ink))
                 .focused($titleFocus)
                 .onSubmit { save(); focusBody() }
                 .onKeyPress(.tab) { save(); focusBody(); return .handled }
                 .onChange(of: titleFocus) { _, on in if !on { save() } }
-                .padding(.leading, 18)
-                .padding(.trailing, 14)
-                .padding(.top, 12)
-                .padding(.bottom, 4)
+                .padding(.bottom, 6)
             NotesEditor(text: $body_, onCommit: save, onEscape: close, placeholder: "Write a note")
                 .background(GeometryReader { Color.clear.preference(key: EditorHeight.self, value: $0.size.height) })
                 .frame(maxWidth: .infinity)
                 .modifier(CappedScroll(height: bodyHeight, cap: Self.bodyCap))
                 .onPreferenceChange(EditorHeight.self) { bodyHeight = max($0, 44) }
-                .padding(.leading, 18)
-                .padding(.trailing, 14)
-                .padding(.top, 2)
                 .padding(.bottom, 12)
-            strip
+            CardField("Tags") { TagChips(tags: tags, add: { tags.append($0); save() }, remove: { name in tags.removeAll { $0 == name }; save() }) }
+            HStack(spacing: 8) {
+                KeyButton(title: note.pinned ? "Unpin" : "Pin", enabled: !isDraft, card: true) { edit(["pinned": !note.pinned]) }
+                KeyButton(title: note.archived ? "Unarchive" : "Archive", enabled: !isDraft, card: true) { edit(["archived": !note.archived], leaves: true) }
+                KeyButton(title: "Make a Todo", enabled: !isDraft, card: true) { toTodo() }
+                KeyButton(title: "Delete", enabled: !isDraft, card: true) { delete() }
+            }
+            .padding(.top, 14)
         }
-        .background(Color(Theme.card))
-        .contentShape(Rectangle())
-        .onTapGesture {}
-        .clipShape(RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(Theme.cardEdge), lineWidth: 1))
-        .padding(.horizontal, 10)
-        .padding(.top, 6)
-        .padding(.bottom, 8)
-        .background(GeometryReader { Color.clear.preference(key: CardHeight.self, value: $0.size.height) })
-        .onPreferenceChange(CardHeight.self) { if $0 > 0 { onHeight($0) } }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.horizontal, Layout.outset)
+        .padding(.vertical, 14)
+        .modifier(CardFill(onHeight: onHeight))
         .onExitCommand(perform: close)
         .onChange(of: model.note) { _, n in adopt(n) }
         .onAppear {
@@ -94,25 +86,6 @@ struct NoteDetailHost: View {
             DispatchQueue.main.async { titleFocus = true }
         }
         .onDisappear { if !gone { save() } }
-    }
-
-    private var strip: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 18) {
-                Flow { CardField("Tags") { TagChips(tags: tags, add: { tags.append($0); save() }, remove: { name in tags.removeAll { $0 == name }; save() }) } }
-                Spacer(minLength: 0)
-                HStack(spacing: 8) {
-                    HWButton(title: note.pinned ? "Unpin" : "Pin", enabled: !isDraft) { edit(["pinned": !note.pinned]) }
-                    HWButton(title: note.archived ? "Unarchive" : "Archive", enabled: !isDraft) { edit(["archived": !note.archived], leaves: true) }
-                    HWButton(title: "To todo", enabled: !isDraft) { toTodo() }
-                    HWButton(title: "Delete", enabled: !isDraft) { delete() }
-                }
-            }
-        }
-        .padding(.leading, 18)
-        .padding(.trailing, 14)
-        .padding(.vertical, 10)
-        .overlay(alignment: .top) { Rectangle().fill(Color(Theme.cardEdge)).frame(height: 1) }
     }
 
     // MARK: Sync

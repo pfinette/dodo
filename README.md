@@ -6,6 +6,8 @@ Dodo is a small, keyboard-first todo app for macOS, built around the Ivy Lee met
 
 ![Planning tomorrow: candidates on the left, the ranked plan on the right](assets/planning.png)
 
+![The week: meetings and todos by day, undated todos on a shelf below](assets/week.png)
+
 ## Why
 
 Dodo replaces Things for me. Before I built it, I looked at how I actually used Things. I had no projects and no checklists, I used deadlines only to mark the day's picks, and I never canceled a todo. What I did need was a daily plan, quick capture from the phone, and a way for Claude to add and sort todos. So Dodo has one date per todo, tags instead of areas, a planning session that doubles as a daily review, and a CLI that covers the whole app.
@@ -18,7 +20,7 @@ Dodo is build-only. There is no download, so you build it on your own Mac as [Bu
 
 ## Use
 
-Todos land in the Inbox unless you give them a date or a tag. A dated todo shows in Today on its date and stays there until you finish or move it. Past its date it shows in red how many days it is overdue.
+Todos land in the Inbox unless you give them a date or a tag. A dated todo shows in Today on its date and stays there until you finish or move it. Past its date it shows in bold how many days it is late.
 
 Quick entry (⌃Space, from any app) reads dates and tags as you type:
 
@@ -43,13 +45,15 @@ Quick entry (⌃Space, from any app) reads dates and tags as you type:
 | ⌫, ⌘Z | Delete, undo |
 | A tag's letter | Add or remove that tag on the selected todo |
 | ⌘⇧I | Plan tomorrow |
+| ⌘0 | The week |
 | ⌘/ | Every shortcut |
 
-- **Planning.** PLAN or ⌘⇧I opens the session for tomorrow, and a TODAY switch plans today instead. Candidates come in order: today's unfinished picks, tomorrow's todos, overdue ones, the Inbox, then everything else. Overdue todos can take a decision on the spot (today, reschedule, move to Notes, delete), and ⌘↩ commits the plan. The cap of six is soft.
+- **Planning.** Plan or ⌘⇧I opens the session for tomorrow, and a Today switch plans today instead. Candidates come in order: today's unfinished picks, tomorrow's todos, overdue ones, the Inbox, then everything else. Overdue todos can take a decision on the spot (today, reschedule, move to Notes, delete), and ⌘↩ commits the plan. The cap of six is soft.
 - **Evening prompt.** If Dodo is running and tomorrow has no plan, planning opens on its own at 20:00. Change the time with `defaults write local.dodo planTime 21:30`.
-- **Today.** The plan sits on top, numbered, with the next unfinished item highlighted. An item that carries over shows how often it has ("CARRIED 2×").
+- **Today.** The plan sits on top, numbered, with the next unfinished item large. An item that carries over shows how often it has ("carried 2×").
+- **Week.** Week or ⌘0 opens the week in its own window, with meetings and todos by day. Drag a todo to another day to change its date, or to the shelf below to clear it. ⌘[ and ⌘] move between weeks, and a past day shows what you finished.
 - **Waiting.** A waiting todo is one where someone else owes the next move. Its date is the check-back date. It sits in the Waiting view and comes back to Today on that date.
-- **Tags.** Tags replace projects and areas. Pinned tags get their own view, and FOCUS limits every view to one tag.
+- **Tags.** Tags replace projects and areas. Pinned tags get their own view, and focus limits every view to one tag.
 - **Notes.** Ideas that aren't todos yet. A note turns into a todo, and back, in one step.
 - **Repeats.** Every N days, weeks, months or years, on set weekdays, or one interval after you finish. Only the next instance shows, and missed ones don't pile up.
 - **Logbook and Trash.** Done todos stay in the Logbook for 90 days, deleted ones in the Trash for 30.
@@ -61,7 +65,7 @@ The iPhone only captures. A Shortcut posts each capture to a topic on your own [
 
 ## Calendar
 
-Dodo can show your day's meetings from Google Calendar as a strip in Today and in planning, with the open time they leave between 9:00 and 17:00. It only reads the calendar. Clicking a meeting opens its call link. Events in Google's graphite color count as routine and draw as stripes.
+Dodo can show your day's meetings from Google Calendar as a day scale in Today, in planning and in the week, with the open time they leave between 9:00 and 17:00. It only reads the calendar. Clicking a meeting opens its call link. Events in Google's graphite color count as routine and draw as thin grey bars.
 
 1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable the **Google Calendar API**.
 2. Set up the OAuth consent screen. On Google Workspace choose **Internal**. On a personal account choose **External** and add yourself as a test user, which makes Google ask for a new sign-in every 7 days.
