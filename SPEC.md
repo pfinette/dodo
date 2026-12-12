@@ -100,7 +100,7 @@ Dodo replaces Things. How Things was actually used shaped the concept list: no p
 | Inbox | Unprocessed captures |
 | Anytime | Open tagged todos without a date |
 | Waiting | Every waiting todo, by check-back date (3.15) |
-| Scheduled | Every todo with a date, grouped by day / week / month. Shows no count in the sidebar |
+| Scheduled | Every todo with a date, grouped by day / week / month |
 | Notes | Stickies |
 | Untagged | Every open todo without a tag, dated ones first by date, so nothing escapes filing |
 | Logbook | Done todos by day, searchable |
@@ -179,7 +179,8 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 ### 3.14 Window
 
 - 3.141 The window opens at 800×668 (D52).
-  - Views run down a slightly darker sidebar, the current one in bold. Pinned tags follow. Only Inbox, Waiting and Untagged show a count, since those are the piles to empty.
+  - Views run down a slightly darker sidebar, the current one in bold. Pinned tags follow. The sidebar shows no counts (D55).
+  - Inbox and Untagged are the piles to empty. Inbox turns from grey to ink while it holds something. Untagged sits last, under the pinned tags, in ink, and shows only while it holds something or is open. ⌘7, the View menu and the palette always reach it.
   - Each view opens with its name and count. Today opens with the date and the open time instead.
   - The footer holds the New, Search, Week and Plan buttons on the right.
   - The footer's left side shows one line, only when there is something to say: the core not answering, an error, focus, or the last phone check while the phone link is down. Clicking the focus line changes or ends focus.

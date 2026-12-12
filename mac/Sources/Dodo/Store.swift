@@ -246,12 +246,12 @@ final class Store: ObservableObject {
         tags.filter { $0.pinned }.sorted { $0.sort < $1.sort }
     }
 
-    func count(for kind: ViewKind) -> Int? {
+    /// True when `kind` is one of the two piles to empty and holds something.
+    func needsSorting(_ kind: ViewKind) -> Bool {
         switch kind {
-        case .inbox: return counts?.inbox
-        case .waiting: return counts?.waiting
-        case .untagged: return counts?.untagged
-        default: return nil
+        case .inbox: return (counts?.inbox ?? 0) > 0
+        case .untagged: return (counts?.untagged ?? 0) > 0
+        default: return false
         }
     }
 
