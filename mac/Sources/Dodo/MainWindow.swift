@@ -58,7 +58,7 @@ private struct Sidebar: View {
     }
 }
 
-/// One view. The current one is set bold. A pile with something to sort is in ink, the rest are grey.
+/// One view. The current one is bold and in ink. A pile with something to sort has a dot in the margin.
 private struct NavItem: View {
     @ObservedObject var store: Store
     let kind: ViewKind
@@ -68,10 +68,16 @@ private struct NavItem: View {
         let selected = store.current == kind
         let needsSorting = store.needsSorting(kind)
         Text(kind.title).font(.sans(15, selected ? .semibold : .regular))
-            .foregroundStyle(Color(selected || needsSorting ? Theme.ink : Theme.soft)).lineLimit(1)
+            .foregroundStyle(Color(selected ? Theme.ink : Theme.soft)).lineLimit(1)
             .padding(.leading, 24)
             .padding(.trailing, 12)
             .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28, alignment: .leading)
+            .overlay(alignment: .leading) {
+                if needsSorting {
+                    // Akkurat's capitals center half a point above the row's middle.
+                    Circle().fill(Color(Theme.ink)).frame(width: 6, height: 6).padding(.leading, 11).offset(y: Theme.akkurat ? -0.5 : 0)
+                }
+            }
             .contentShape(Rectangle())
             .onTapGesture { store.current = kind }
             .help(help)

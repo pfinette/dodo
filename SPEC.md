@@ -180,7 +180,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 
 - 3.141 The window opens at 800×668 (D52).
   - Views run down a slightly darker sidebar, the current one in bold. Pinned tags follow. The sidebar shows no counts (D55).
-  - Inbox and Untagged are the piles to empty. Inbox turns from grey to ink while it holds something. Untagged sits last, under the pinned tags, in ink, and shows only while it holds something or is open. ⌘7, the View menu and the palette always reach it.
+  - Inbox and Untagged are the piles to empty. Each has a dot in the left margin while it holds something (D56). Untagged sits last, under the pinned tags, and shows only while it holds something or is open. ⌘7, the View menu and the palette always reach it.
   - Each view opens with its name and count. Today opens with the date and the open time instead.
   - The footer holds the New, Search, Week and Plan buttons on the right.
   - The footer's left side shows one line, only when there is something to say: the core not answering, an error, focus, or the last phone check while the phone link is down. Clicking the focus line changes or ends focus.
