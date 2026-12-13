@@ -17,7 +17,7 @@ enum Layout {
         case .head, .noteHead: return 42
         case .header: return 44
         case .gap: return 28
-        case .todo(_, let slot, let next, _, _): return slot != nil && next ? 72 : 34
+        case .todo: return 34
         case .note: return 56
         case .message: return 56
         case .strip: return DayField.height
@@ -122,7 +122,7 @@ final class RowCell: NSView {
     }
 
     /// A ring, a plan number or a check mark. All of them sit on one axis, 7 pt into the marker column.
-    private func drawMarker(_ t: Todo, _ slot: Int?, _ font: NSFont, _ next: Bool, _ done: Bool, _ baseline: CGFloat) {
+    private func drawMarker(_ t: Todo, _ slot: Int?, _ font: NSFont, _ done: Bool, _ baseline: CGFloat) {
         let x = Layout.left + 7, y = bounds.midY
         if done {
             let check = NSBezierPath()
@@ -133,7 +133,7 @@ final class RowCell: NSView {
             Theme.soft.setStroke()
             check.stroke()
         } else if let slot {
-            let n = attr("\(slot)", font, next ? Theme.now : Theme.soft)
+            let n = attr("\(slot)", font, Theme.soft)
             put(n, x: x - n.size().width / 2, baseline: baseline)
         } else {
             let ring = NSBezierPath(ovalIn: NSRect(x: x - 6, y: y - 6, width: 12, height: 12))
@@ -144,6 +144,47 @@ final class RowCell: NSView {
         }
     }
 
+    /// A highlighter stroke behind a title, from `x0` to `x1`. The todo's id seeds the wobble, so
+    /// the same stroke comes back on every redraw. The pen tips are cut on a slant, the edges waver,
+    /// and ink pools where the pen lands and lifts.
+    private func drawSwipe(from x0: CGFloat, to x1: CGFloat, seed: String) {
+        var r = Wobble(seed)
+        let a = x0 - 5 - r.in(0, 2), b = x1 + 4 + r.in(0, 3)
+        let mid = bounds.midY + 1, half: CGFloat = 10
+        let rise = r.in(-1.6, 1.6)
+        let steps = max(2, Int((b - a) / 18))
+        func y(_ i: Int, _ edge: CGFloat) -> CGFloat {
+            mid + edge + rise * (CGFloat(i) / CGFloat(steps) - 0.5) + r.in(-1.2, 1.2)
+        }
+
+        var pts: [NSPoint] = []
+        for i in 0...steps { pts.append(NSPoint(x: a + (b - a) * CGFloat(i) / CGFloat(steps) + (i == 0 ? r.in(2, 4) : 0), y: y(i, -half))) }
+        pts.append(NSPoint(x: b + r.in(1, 2.5), y: mid + rise / 2 + r.in(-2, 2)))
+        for i in stride(from: steps, through: 0, by: -1) {
+            pts.append(NSPoint(x: a + (b - a) * CGFloat(i) / CGFloat(steps) - (i == steps ? r.in(2, 5) : 0), y: y(i, half)))
+        }
+
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current?.cgContext.setAlpha(Theme.markerAlpha)
+        Theme.marker.setFill()
+        Self.smooth(pts).fill()
+        for (x, w) in [(a + r.in(1, 3), r.in(5, 8)), (b - r.in(5, 9), r.in(3, 6))] {
+            let blob = NSRect(x: x, y: mid - half + r.in(1, 2), width: w, height: half * 2 - r.in(2, 4))
+            NSBezierPath(roundedRect: blob, xRadius: 2.5, yRadius: 4).fill()
+        }
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
+    /// A closed outline through the midpoints of `pts`, with each point as the curve's pull.
+    private static func smooth(_ pts: [NSPoint]) -> NSBezierPath {
+        let path = NSBezierPath()
+        func m(_ p: NSPoint, _ q: NSPoint) -> NSPoint { NSPoint(x: (p.x + q.x) / 2, y: (p.y + q.y) / 2) }
+        path.move(to: m(pts[pts.count - 1], pts[0]))
+        for i in pts.indices { path.curve(to: m(pts[i], pts[(i + 1) % pts.count]), controlPoint: pts[i]) }
+        path.close()
+        return path
+    }
+
     private func drawTodo(_ t: Todo, _ slot: Int?, _ next: Bool, _ done: Bool, _ time: String?) {
         // The open card shows this todo, so its own row collapses to a sliver.
         guard bounds.height > 2 else { return }
@@ -152,17 +193,15 @@ final class RowCell: NSView {
         let fact = t.fact(done: done, time: time).map { attr($0.text, Theme.sans(12), $0.late ? Theme.ink : Theme.soft) }
         let maxX = rightX - (fact.map { width($0) + 12 } ?? 0)
 
-        // The next step is the headline. A title too long for 26 pt shrinks before it truncates.
-        var font = Theme.sans(15)
-        if slot != nil && next {
-            let full = (t.title as NSString).size(withAttributes: style(Theme.sans(26))).width
-            font = Theme.sans(max(18, min(26, floor(26 * (maxX - textX) / max(full, 1)))))
-        }
+        // The next step is set in bold over a highlighter swipe.
+        let current = slot != nil && next && !done
+        let font = Theme.sans(15, current ? .bold : .regular)
         let base = baseline(font, midY: bounds.midY)
-        drawMarker(t, slot, font, next, done, base)
+        drawMarker(t, slot, Theme.sans(15), done, base)
         if let fact { put(fact, x: rightX, baseline: base, right: true) }
 
         let title = NSMutableAttributedString(attributedString: attr(t.title, font, done ? Theme.soft : Theme.ink))
+        if current { drawSwipe(from: textX, to: textX + min(width(title), maxX - textX), seed: t.id) }
 
         // A finished plan step is crossed off.
         if done && slot != nil {
@@ -178,7 +217,7 @@ final class RowCell: NSView {
         }
         if t.series != nil { title.append(attr("  ↻", .systemFont(ofSize: 12), Theme.soft)) }
         let w = put(title, x: textX, baseline: base, maxX: maxX)
-        drawTags(t.tags, x: textX + w + 8, baseline: base, maxX: maxX)
+        drawTags(t.tags, x: textX + w + (current ? 14 : 8), baseline: base, maxX: maxX)
         setAccessibilityLabel(t.title)
     }
 
@@ -198,5 +237,23 @@ final class RowCell: NSView {
             put(attr(excerpt, Theme.sans(13), Theme.soft), x: Layout.left, baseline: baseline(Theme.sans(13), midY: bounds.midY + 10), maxX: rightX)
         }
         setAccessibilityLabel(title)
+    }
+}
+
+/// Repeatable jitter for hand-drawn shapes. One seed always gives the same numbers.
+struct Wobble {
+    private var s: UInt64
+
+    init(_ seed: String) {
+        s = seed.utf8.reduce(0xCBF2_9CE4_8422_2325) { ($0 ^ UInt64($1)) &* 0x100_0000_01B3 }
+    }
+
+    mutating func `in`(_ lo: CGFloat, _ hi: CGFloat) -> CGFloat {
+        s &+= 0x9E37_79B9_7F4A_7C15
+        var z = s
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        z ^= z >> 31
+        return lo + (hi - lo) * CGFloat(z >> 11) / CGFloat(1 << 53)
     }
 }

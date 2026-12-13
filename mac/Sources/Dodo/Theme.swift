@@ -25,8 +25,11 @@ enum Theme {
     /// A button's face inside an opened todo or note.
     static let cardKey = dyn(0xF3F3F1, 0x3E3E3B)
     static let edge = dyn(0xDDDDD9, 0x4A4A46)
-    /// Orange means now: the pointer on the day and the number of the step you are on.
+    /// Orange means now: the pointer on the day and the marker behind the step you are on.
     static let now = dyn(0xEC5B13, 0xF4793A)
+    /// The highlighter ink behind the step you are on. It is laid down at `markerAlpha`, so overlaps darken like real ink.
+    static let marker = dyn(0xF7883A, 0xE0702F)
+    static let markerAlpha: CGFloat = 0.3
 
     /// Akkurat is a paid font, so the repo can't carry it. Macs without it get the system font.
     static let akkurat = ["Akkurat-Regular", "Akkurat-Bold"].allSatisfy { NSFont(name: $0, size: 12) != nil }
