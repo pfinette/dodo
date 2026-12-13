@@ -20,7 +20,7 @@ enum Layout {
         case .todo(_, let slot, let next, _, _): return slot != nil && next ? 72 : 34
         case .note: return 56
         case .message: return 56
-        case .strip: return DayStrip.height + 22
+        case .strip: return DayField.height
         case .detail, .noteDetail: return detailHeight
         }
     }

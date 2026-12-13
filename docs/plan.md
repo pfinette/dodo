@@ -227,7 +227,7 @@ Less, but better, after Dieter Rams (D52). The window shows the day and the todo
 | Color | Warm greys, and one orange | Orange means now: the pointer on the day scale and the number of the step you are on |
 | Late | "4 days late" in ink, where other facts are grey. Grey in the week, where it sits under the title | Bold was too loud once the text moved to Akkurat (D54) |
 | Piles | Inbox and Untagged have a 6 pt ink dot in the left margin while they hold something, level with the middle of the capitals. Untagged shows only then, as the last row | The sidebar needs no counts (D55), and a darker name was hard to see (D56) |
-| Separation | Space, and one step of tone for the sidebar | No rules, boxes or lines between rows |
+| Separation | Space, and one step of tone for the sidebar, Today's day scale and Today's todos outside the plan. A field has an 8 pt radius and no edge | No rules, boxes or lines between rows. Tone tells the plan from what is left over without a word (D58) |
 | Controls | 28 pt buttons with a 6 pt radius, none highlighted | The orange stays free to mean now |
 
 #### Tokens
@@ -237,7 +237,8 @@ They live in `Theme.swift`.
 | Token | Light | Dark | Use |
 |---|---|---|---|
 | `body` | `#F3F3F1` | `#2E2E2C` | The window |
-| `side` | `#EBEBE7` | `#272725` | The sidebar, and the other days in the week |
+| `side` | `#EBEBE7` | `#272725` | The sidebar, the other days in the week, and Today's scale field and tray |
+| `sideSel` | `#DDDDD8` | `#393936` | The selection on a `side` field, inset 4 pt |
 | `today` | `#FBFBFA` | `#3A3A37` | Today in the week |
 | `ink` | `#222220` | `#DEDDD7` | Text |
 | `soft` | `#62625E` | `#A6A59E` | Quiet text, 5.5:1 on the dark body |

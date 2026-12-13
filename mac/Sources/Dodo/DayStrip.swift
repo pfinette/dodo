@@ -87,3 +87,25 @@ struct DayStrip: View {
     /// "3h 20 open", for the line above the scale.
     static func openLabel(_ a: Agenda) -> String { a.open == 0 ? "No open time" : "\(span(a.open)) open" }
 }
+
+/// Today's scale on a field of the sidebar's tone, with the open time above it.
+struct DayField: View {
+    nonisolated static let height: CGFloat = 12 + 18 + 6 + DayStrip.height + 6 + 26
+
+    let agenda: Agenda
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(DayStrip.openLabel(agenda)).font(.sans(13)).foregroundStyle(Color(Theme.soft)).frame(height: 18)
+            DayStrip(agenda: agenda)
+        }
+        .padding(.horizontal, Layout.outset)
+        .padding(.top, 12)
+        .padding(.bottom, 6)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color(Theme.side)))
+        .padding(.leading, Layout.left - Layout.outset)
+        .padding(.trailing, Layout.right - Layout.outset)
+        .padding(.bottom, 26)
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+}

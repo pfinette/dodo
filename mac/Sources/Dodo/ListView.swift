@@ -9,12 +9,53 @@ extension NSPasteboard.PasteboardType {
 
 /// Selected rows draw a rounded fill that reaches a little past the text.
 final class RowBackground: NSTableRowView {
+    /// A row in Today's tray of todos outside the plan, and whether it opens or closes the tray.
+    var tray: (top: Bool, bottom: Bool)?
+
+    override var isFlipped: Bool { true }
+
+    private var lane: NSRect {
+        let left = Layout.left - Layout.outset, right = Layout.right - Layout.outset
+        return NSRect(x: left, y: 0, width: bounds.width - left - right, height: bounds.height)
+    }
+
+    override func drawBackground(in dirtyRect: NSRect) {
+        guard let tray else { return }
+        Theme.side.setFill()
+        Self.rounded(lane, top: tray.top, bottom: tray.bottom, radius: 8).fill()
+    }
+
     override func drawSelection(in dirtyRect: NSRect) {
         // An opened todo's own row is a sliver under its card.
         guard bounds.height > 2 else { return }
-        let left = Layout.left - Layout.outset, right = Layout.right - Layout.outset
-        Theme.sel.setFill()
-        NSBezierPath(roundedRect: NSRect(x: left, y: 0, width: bounds.width - left - right, height: bounds.height), xRadius: 6, yRadius: 6).fill()
+        guard let tray else {
+            Theme.sel.setFill()
+            NSBezierPath(roundedRect: lane, xRadius: 6, yRadius: 6).fill()
+            return
+        }
+
+        // Inside the tray the selection keeps a little of the tray around it.
+        var r = lane.insetBy(dx: 4, dy: 0)
+        if tray.top { r.origin.y += 4; r.size.height -= 4 }
+        if tray.bottom { r.size.height -= 4 }
+        Theme.sideSel.setFill()
+        NSBezierPath(roundedRect: r, xRadius: 6, yRadius: 6).fill()
+    }
+
+    /// A rect rounded only at the corners of the ends it closes.
+    private static func rounded(_ r: NSRect, top: Bool, bottom: Bool, radius: CGFloat) -> NSBezierPath {
+        let p = NSBezierPath()
+        let t = top ? radius : 0, b = bottom ? radius : 0
+        p.move(to: NSPoint(x: r.minX, y: r.minY + t))
+        if top { p.appendArc(from: NSPoint(x: r.minX, y: r.minY), to: NSPoint(x: r.minX + t, y: r.minY), radius: t) }
+        p.line(to: NSPoint(x: r.maxX - t, y: r.minY))
+        if top { p.appendArc(from: NSPoint(x: r.maxX, y: r.minY), to: NSPoint(x: r.maxX, y: r.minY + t), radius: t) }
+        p.line(to: NSPoint(x: r.maxX, y: r.maxY - b))
+        if bottom { p.appendArc(from: NSPoint(x: r.maxX, y: r.maxY), to: NSPoint(x: r.maxX - b, y: r.maxY), radius: b) }
+        p.line(to: NSPoint(x: r.minX + b, y: r.maxY))
+        if bottom { p.appendArc(from: NSPoint(x: r.minX, y: r.maxY), to: NSPoint(x: r.minX, y: r.maxY - b), radius: b) }
+        p.close()
+        return p
     }
 }
 
@@ -286,14 +327,24 @@ struct ListView: NSViewRepresentable {
         func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { rows[row].selectableID != nil }
 
         func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-            RowBackground()
+            let v = RowBackground()
+            if let tray = trayRange, tray.contains(row) {
+                v.tray = (top: row == tray.lowerBound, bottom: row == tray.upperBound - 1)
+            }
+            return v
+        }
+
+        /// Today's todos outside the plan, which sit after its gap on a tray of the sidebar's tone.
+        private var trayRange: Range<Int>? {
+            guard store.current == .today, let g = rows.firstIndex(of: .gap), g + 1 < rows.count else { return nil }
+            return (g + 1)..<rows.count
         }
 
         func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
             let r = rows[row]
             if case .detail(let todo) = r { return detailHost(for: todo) }
             if case .noteDetail(let note) = r { return noteHost(for: note) }
-            if case .strip(let a) = r { return NSHostingView(rootView: DayStrip(agenda: a).padding(.leading, Layout.left).padding(.trailing, Layout.right).padding(.bottom, 22)) }
+            if case .strip(let a) = r { return NSHostingView(rootView: DayField(agenda: a)) }
             let cell = RowCell()
             cell.row = r
             cell.hiddenTag = hiddenTag

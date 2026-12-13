@@ -61,6 +61,7 @@
 | D55 | 2026-12-12 | The sidebar shows no counts. Inbox turns to ink while it holds something. Untagged moves under the pinned tags and shows only while it holds something or is open. Waiting shows no signal. ⌘1 to ⌘9 stay as they were. Amends D46 and D52 | Counts on three views out of nine looked arbitrary. Only Inbox and Untagged are piles to empty, and waiting todos come back in Today on their date. The last row can come and go without moving another |
 | D56 | 2026-12-12 | Inbox and Untagged show an ink dot in the left margin while they hold something, and their names stay grey. Amends D55 | Grey against ink was hard to tell apart in daily use. A dot is there or it isn't, and orange is taken |
 | D57 | 2026-12-13 | A done plan step's title is struck through again, in the grey of its text. Todos outside the plan are not. Restores D41, which D52 dropped | Grey alone reads as quieter, not finished. The line makes a step read as crossed off the list |
+| D58 | 2026-12-13 | Today's day scale and open time sit on a field of the sidebar's tone, and the open time leaves the date's line. Todos outside the plan sit on a tray of the same tone, with no label. Amends D52 | The plan and the leftover todos read as one long list. A step of tone separates them without a line, a box or a word |
 
 ## Open
 

@@ -17,6 +17,8 @@ enum Theme {
     static let quiet = dyn(0xDADAD5, 0x484844)
     /// The selection and an opened todo or note.
     static let sel = dyn(0xE7E7E3, 0x393936)
+    /// The selection on a `side` field, where `sel` would barely show in light mode.
+    static let sideSel = dyn(0xDDDDD8, 0x393936)
     static let key = dyn(0xFFFFFF, 0x3E3E3B)
     /// A switch's selected position, lighter than its track in both themes.
     static let thumb = dyn(0xFFFFFF, 0x60605B)

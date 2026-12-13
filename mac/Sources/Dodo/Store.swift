@@ -479,7 +479,7 @@ final class Store: ObservableObject {
         switch current {
         case .today:
             let day = agenda.flatMap { $0.date == Dates.today ? $0 : nil }
-            out.append(.head(Dates.full(Dates.today), right: day.map(DayStrip.openLabel)))
+            out.append(.head(Dates.full(Dates.today), right: nil))
             if let day { out.append(.strip(day)) }
             let items = plan.sorted { $0.rank < $1.rank }
             let nextID = items.first { !isDone($0.todo) }?.todo.id
