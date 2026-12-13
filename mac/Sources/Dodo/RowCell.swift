@@ -163,6 +163,13 @@ final class RowCell: NSView {
         if let fact { put(fact, x: rightX, baseline: base, right: true) }
 
         let title = NSMutableAttributedString(attributedString: attr(t.title, font, done ? Theme.soft : Theme.ink))
+
+        // A finished plan step is crossed off.
+        if done && slot != nil {
+            title.addAttributes([.strikethroughStyle: NSUnderlineStyle.single.rawValue, .strikethroughColor: Theme.soft],
+                                range: NSRange(location: 0, length: title.length))
+        }
+
         for (range, url) in MarkdownStyler.links(in: t.title) {
             title.addAttributes([.underlineStyle: MarkdownStyler.dotted, .underlineColor: Theme.soft], range: range)
             let left = textX + width(title.attributedSubstring(from: NSRange(location: 0, length: range.location)))

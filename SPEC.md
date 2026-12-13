@@ -120,7 +120,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 - 3.83 Candidates are listed in this order: unfinished plan items from today, todos dated tomorrow, overdue todos, Inbox, then every other open todo, then search across everything. Due waiting todos are listed after overdue ones for review but can't be picked. A nudged one is open again and can be picked.
 - 3.84 Pascal picks and drags to rank. The cap is a soft 6. A seventh pick works but shows a warning.
 - 3.85 Picking a todo for the plan leaves its date unchanged.
-- 3.86 Today shows the plan numbered. The next unfinished step is the headline, set large with its number in orange, and finishing it makes the one after it grow. Clicking a number finishes that step. Done steps show a check mark and a grey title. Other todos for today sit below.
+- 3.86 Today shows the plan numbered. The next unfinished step is the headline, set large with its number in orange, and finishing it makes the one after it grow. Clicking a number finishes that step. Done steps show a check mark and a grey title, struck through. Other todos for today sit below.
 - 3.87 Unfinished plan items carry into the next plan with a "carried 2×" count.
 - 3.88 The planning session doubles as a daily review. An overdue todo can take a decision: today, reschedule, move to Notes, or delete. A due waiting todo can take one too: got it, nudge, or wait more (3.156). Decisions are optional (D48).
 - 3.89 Plan vs done is kept per day, so the history is queryable.
