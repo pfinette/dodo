@@ -1,5 +1,7 @@
 # Dodo
 
+> I built Dodo for my own use. It has no releases, no support and no roadmap. Fork it freely.
+
 ![Dodo's Today view with the day's plan on top](assets/screenshot.png)
 
 Dodo is a small, keyboard-first todo app for macOS, built around the Ivy Lee method. Each evening you pick up to six todos for tomorrow and rank them. The next day you work them in order, and whatever is left carries forward. Everything the app does, a command-line tool called `dodo` does too, so an AI assistant can read and write your todos.
