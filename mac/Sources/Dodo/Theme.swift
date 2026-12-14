@@ -27,9 +27,9 @@ enum Theme {
     static let edge = dyn(0xDDDDD9, 0x4A4A46)
     /// Orange means now: the pointer on the day and the marker behind the step you are on.
     static let now = dyn(0xEC5B13, 0xF4793A)
-    /// The highlighter ink behind the step you are on. It is laid down at `markerAlpha`, so overlaps darken like real ink.
-    static let marker = dyn(0xF7883A, 0xE0702F)
-    static let markerAlpha: CGFloat = 0.3
+    /// The highlighter ink behind the step you are on. It is translucent, so overlaps darken like real ink.
+    /// Dark mode needs a hotter, denser ink, since a thin one mixes with the grey into brown.
+    static let marker = dyn(0xF7883A, 0xFF6A14, alpha: 0.3, 0.55)
 
     /// Akkurat is a paid font, so the repo can't carry it. Macs without it get the system font.
     static let akkurat = ["Akkurat-Regular", "Akkurat-Bold"].allSatisfy { NSFont(name: $0, size: 12) != nil }
@@ -44,16 +44,18 @@ enum Theme {
     static func kern(_ size: CGFloat) -> CGFloat? { akkurat && size > 16 ? -size * 0.018 : nil }
 
     /// A color that follows the system appearance.
-    private static func dyn(_ light: UInt32, _ dark: UInt32) -> NSColor {
-        NSColor(name: nil) { a in rgb(a.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light) }
+    private static func dyn(_ light: UInt32, _ dark: UInt32, alpha la: CGFloat = 1, _ da: CGFloat = 1) -> NSColor {
+        NSColor(name: nil) { a in
+            a.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? rgb(dark, da) : rgb(light, la)
+        }
     }
 
-    private static func rgb(_ hex: UInt32) -> NSColor {
+    private static func rgb(_ hex: UInt32, _ alpha: CGFloat = 1) -> NSColor {
         NSColor(
             srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
             green: CGFloat((hex >> 8) & 0xFF) / 255,
             blue: CGFloat(hex & 0xFF) / 255,
-            alpha: 1
+            alpha: alpha
         )
     }
 }

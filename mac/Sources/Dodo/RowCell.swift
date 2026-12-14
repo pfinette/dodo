@@ -165,7 +165,6 @@ final class RowCell: NSView {
         }
 
         NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current?.cgContext.setAlpha(Theme.markerAlpha)
         Theme.marker.setFill()
         Self.smooth(pts).fill()
         for (x, w) in [(a + r.in(1, 3), r.in(5, 8)), (b - r.in(5, 9), r.in(3, 6))] {

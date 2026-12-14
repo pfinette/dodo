@@ -248,7 +248,7 @@ They live in `Theme.swift`.
 | `sel` | `#E7E7E3` | `#393936` | The selection, an opened todo or note |
 | `key`, `edge` | `#FFFFFF`, `#DDDDD9` | `#3E3E3B`, `#4A4A46` | Buttons and panel edges |
 | `now` | `#EC5B13` | `#F4793A` | The pointer on the day scale. 3.1:1 on the light body, so it never colors small text |
-| `marker` | `#F7883A` | `#E0702F` | Highlighter ink behind the next step, laid down at 30% so overlaps darken |
+| `marker` | `#F7883A` at 30% | `#FF6A14` at 55% | Highlighter ink behind the next step, translucent so overlaps darken. Dark mode needs the denser ink, or it turns brown |
 
 #### Measures
 
