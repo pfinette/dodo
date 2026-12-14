@@ -63,6 +63,7 @@
 | D57 | 2026-12-13 | A done plan step's title is struck through again, in the grey of its text. Todos outside the plan are not. Restores D41, which D52 dropped | Grey alone reads as quieter, not finished. The line makes a step read as crossed off the list |
 | D58 | 2026-12-13 | Today's day scale and open time sit on a field of the sidebar's tone, and the open time leaves the date's line. Todos outside the plan sit on a tray of the same tone, with no label. Amends D52 | The plan and the leftover todos read as one long list. A step of tone separates them without a line, a box or a word |
 | D59 | 2026-12-13 | The next plan step keeps the list's 15 pt size and row height. Its title is bold over a light orange highlighter swipe with a hand-drawn edge, and its number is grey like the others. Amends D52 | The 26 pt headline with an orange number was over the top. A marker swipe says now at a glance without breaking the list |
+| D60 | 2026-12-14 | The main window snaps to the top right of the main screen, 12 pt in from the edges, each time it opens. It keeps its last size. Dragging it moves it until it closes. The week and shortcut windows open where they did | Pascal wants Dodo in the same corner every time |
 
 ## Open
 

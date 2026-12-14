@@ -18,6 +18,7 @@ struct MainWindow: View {
         .background(Color(Theme.body))
         .ignoresSafeArea()
         .frame(minWidth: 620, minHeight: 420)
+        .background(TopRight())
         // The shortcuts open in their own window. A sheet wider than this window blocked dragging and Quit.
         .onChange(of: store.showKeys) { _, show in
             guard show else { return }
@@ -27,6 +28,42 @@ struct MainWindow: View {
         .onAppear {
             AppDelegate.openMain = { [openWindow] in openWindow(id: "main") }
             store.onWeek = { [openWindow] in openWindow(id: "week") }
+        }
+    }
+}
+
+/// Snaps the main window to the top right of the main screen each time it opens. It keeps its size.
+private struct TopRight: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { Snapper() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    final class Snapper: NSView {
+        static let gap: CGFloat = 12
+        private var closed = false
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let w = window else { return }
+
+            // SwiftUI restores the saved frame after this, so snap on the next turn.
+            DispatchQueue.main.async { [weak self] in self?.snap() }
+
+            // SwiftUI keeps the closed window and shows it again on reopen, so snap when it comes back.
+            let nc = NotificationCenter.default
+            nc.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { [weak self] _ in
+                self?.closed = true
+            }
+            nc.addObserver(forName: NSWindow.didBecomeKeyNotification, object: w, queue: .main) { [weak self] _ in
+                guard let self, closed else { return }
+                closed = false
+                snap()
+            }
+        }
+
+        private func snap() {
+            guard let w = window, let screen = NSScreen.screens.first else { return }
+            let vis = screen.visibleFrame
+            w.setFrameTopLeftPoint(NSPoint(x: vis.maxX - w.frame.width - Self.gap, y: vis.maxY - Self.gap))
         }
     }
 }
