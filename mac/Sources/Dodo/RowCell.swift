@@ -144,44 +144,12 @@ final class RowCell: NSView {
         }
     }
 
-    /// A highlighter stroke behind a title, from `x0` to `x1`. The todo's id seeds the wobble, so
-    /// the same stroke comes back on every redraw. The pen tips are cut on a slant, the edges waver,
-    /// and ink pools where the pen lands and lifts.
+    /// A highlighter stroke behind a title, from `x0` to `x1`.
     private func drawSwipe(from x0: CGFloat, to x1: CGFloat, seed: String) {
-        var r = Wobble(seed)
-        let a = x0 - 5 - r.in(0, 2), b = x1 + 4 + r.in(0, 3)
-        let mid = bounds.midY + 1, half: CGFloat = 10
-        let rise = r.in(-1.6, 1.6)
-        let steps = max(2, Int((b - a) / 18))
-        func y(_ i: Int, _ edge: CGFloat) -> CGFloat {
-            mid + edge + rise * (CGFloat(i) / CGFloat(steps) - 0.5) + r.in(-1.2, 1.2)
-        }
-
-        var pts: [NSPoint] = []
-        for i in 0...steps { pts.append(NSPoint(x: a + (b - a) * CGFloat(i) / CGFloat(steps) + (i == 0 ? r.in(2, 4) : 0), y: y(i, -half))) }
-        pts.append(NSPoint(x: b + r.in(1, 2.5), y: mid + rise / 2 + r.in(-2, 2)))
-        for i in stride(from: steps, through: 0, by: -1) {
-            pts.append(NSPoint(x: a + (b - a) * CGFloat(i) / CGFloat(steps) - (i == steps ? r.in(2, 5) : 0), y: y(i, half)))
-        }
-
         NSGraphicsContext.saveGraphicsState()
         Theme.marker.setFill()
-        Self.smooth(pts).fill()
-        for (x, w) in [(a + r.in(1, 3), r.in(5, 8)), (b - r.in(5, 9), r.in(3, 6))] {
-            let blob = NSRect(x: x, y: mid - half + r.in(1, 2), width: w, height: half * 2 - r.in(2, 4))
-            NSBezierPath(roundedRect: blob, xRadius: 2.5, yRadius: 4).fill()
-        }
+        for shape in Swipe.shapes(from: x0, to: x1, mid: bounds.midY + 1, half: 10, seed: seed) { shape.fill() }
         NSGraphicsContext.restoreGraphicsState()
-    }
-
-    /// A closed outline through the midpoints of `pts`, with each point as the curve's pull.
-    private static func smooth(_ pts: [NSPoint]) -> NSBezierPath {
-        let path = NSBezierPath()
-        func m(_ p: NSPoint, _ q: NSPoint) -> NSPoint { NSPoint(x: (p.x + q.x) / 2, y: (p.y + q.y) / 2) }
-        path.move(to: m(pts[pts.count - 1], pts[0]))
-        for i in pts.indices { path.curve(to: m(pts[i], pts[(i + 1) % pts.count]), controlPoint: pts[i]) }
-        path.close()
-        return path
     }
 
     private func drawTodo(_ t: Todo, _ slot: Int?, _ next: Bool, _ done: Bool, _ time: String?) {
@@ -236,6 +204,45 @@ final class RowCell: NSView {
             put(attr(excerpt, Theme.sans(13), Theme.soft), x: Layout.left, baseline: baseline(Theme.sans(13), midY: bounds.midY + 10), maxX: rightX)
         }
         setAccessibilityLabel(title)
+    }
+}
+
+/// A hand-drawn highlighter stroke. The seed fixes the wobble, so the same stroke comes back on every
+/// redraw. The pen tips are cut on a slant, the edges waver, and ink pools where the pen lands and lifts.
+/// Fill each shape on its own in a translucent ink, so the pools darken.
+enum Swipe {
+    static func shapes(from x0: CGFloat, to x1: CGFloat, mid: CGFloat, half: CGFloat, seed: String) -> [NSBezierPath] {
+        var r = Wobble(seed)
+        let a = x0 - 5 - r.in(0, 2), b = x1 + 4 + r.in(0, 3)
+        let rise = r.in(-1.6, 1.6)
+        let steps = max(2, Int((b - a) / 18))
+        func y(_ i: Int, _ edge: CGFloat) -> CGFloat {
+            mid + edge + rise * (CGFloat(i) / CGFloat(steps) - 0.5) + r.in(-1.2, 1.2)
+        }
+
+        var pts: [NSPoint] = []
+        for i in 0...steps { pts.append(NSPoint(x: a + (b - a) * CGFloat(i) / CGFloat(steps) + (i == 0 ? r.in(2, 4) : 0), y: y(i, -half))) }
+        pts.append(NSPoint(x: b + r.in(1, 2.5), y: mid + rise / 2 + r.in(-2, 2)))
+        for i in stride(from: steps, through: 0, by: -1) {
+            pts.append(NSPoint(x: a + (b - a) * CGFloat(i) / CGFloat(steps) - (i == steps ? r.in(2, 5) : 0), y: y(i, half)))
+        }
+
+        var out = [smooth(pts)]
+        for (x, w) in [(a + r.in(1, 3), r.in(5, 8)), (b - r.in(5, 9), r.in(3, 6))] {
+            let blob = NSRect(x: x, y: mid - half + r.in(1, 2), width: w, height: half * 2 - r.in(2, 4))
+            out.append(NSBezierPath(roundedRect: blob, xRadius: 2.5, yRadius: 4))
+        }
+        return out
+    }
+
+    /// A closed outline through the midpoints of `pts`, with each point as the curve's pull.
+    private static func smooth(_ pts: [NSPoint]) -> NSBezierPath {
+        let path = NSBezierPath()
+        func m(_ p: NSPoint, _ q: NSPoint) -> NSPoint { NSPoint(x: (p.x + q.x) / 2, y: (p.y + q.y) / 2) }
+        path.move(to: m(pts[pts.count - 1], pts[0]))
+        for i in pts.indices { path.curve(to: m(pts[i], pts[(i + 1) % pts.count]), controlPoint: pts[i]) }
+        path.close()
+        return path
     }
 }
 

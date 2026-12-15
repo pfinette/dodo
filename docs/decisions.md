@@ -65,6 +65,7 @@
 | D59 | 2026-12-13 | The next plan step keeps the list's 15 pt size and row height. Its title is bold over a light orange highlighter swipe with a hand-drawn edge, and its number is grey like the others. Amends D52 | The 26 pt headline with an orange number was over the top. A marker swipe says now at a glance without breaking the list |
 | D60 | 2026-12-14 | The main window snaps to the top right of the main screen, 12 pt in from the edges, each time it opens. It keeps its last size. Dragging it moves it until it closes. The week and shortcut windows open where they did | Pascal wants Dodo in the same corner every time |
 | D61 | 2026-12-14 | The Inbox and Untagged dots take the tone of their name, grey unless the view is open. Amends D56 | Ink dots beside grey names popped more than a pile to empty needs |
+| D62 | 2026-12-15 | The week marks today's next step like Today does: bold over the highlighter swipe, one swipe per wrapped line, at 13 pt with a grey number. Amends D53 | The 17 pt title with an orange number was the headline D59 dropped from Today |
 
 ## Open
 

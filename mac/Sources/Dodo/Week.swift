@@ -223,7 +223,7 @@ private struct DayColumn: View {
     }
 
     private func line(_ t: Todo, _ marker: TodoLine.Marker) -> some View {
-        TodoLine(marker: marker, title: t.title, late: t.fact(done: false, time: nil).flatMap { $0.late ? $0.text : nil },
+        TodoLine(marker: marker, title: t.title, seed: t.id, late: t.fact(done: false, time: nil).flatMap { $0.late ? $0.text : nil },
                  finish: { model.complete(t) }, open: { PaletteModel.reveal(t, open: true); AppDelegate.openMain() })
             .draggable(t.id)
     }
@@ -269,6 +269,7 @@ private struct TodoLine: View {
 
     let marker: Marker
     let title: String
+    var seed = ""
     var late: String?
     var finish: (() -> Void)?
     let open: () -> Void
@@ -278,14 +279,17 @@ private struct TodoLine: View {
         let done = if case .check = marker { true } else { false }
         HStack(alignment: .top, spacing: 0) {
             Button { finish?() } label: {
-                mark.frame(width: 13, height: now ? 22 : 18).frame(width: 22, alignment: .leading).contentShape(Rectangle())
+                mark.frame(width: 13, height: 18).frame(width: 22, alignment: .leading).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .allowsHitTesting(finish != nil)
             .accessibilityLabel(done ? "Done" : "Finish \(title)")
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(.sans(now ? 17 : 13)).foregroundStyle(Color(done ? Theme.soft : Theme.ink))
-                    .lineLimit(2).lineSpacing(2).frame(minHeight: now ? 22 : 18)
+
+                // The step you are on is set in bold over a highlighter swipe, as in Today.
+                Text(title).font(.sans(13, now ? .bold : .regular)).foregroundStyle(Color(done ? Theme.soft : Theme.ink))
+                    .textRenderer(Highlighter(seed: seed, ink: now ? Color(Theme.marker) : nil))
+                    .lineLimit(2).lineSpacing(2).frame(minHeight: 18)
                 if let late { Text(late).meta() }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -295,15 +299,33 @@ private struct TodoLine: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityAction(.default, open)
         }
-        .padding(.vertical, now ? 7 : 4)
+        .padding(.vertical, 4)
     }
 
     @ViewBuilder private var mark: some View {
         switch marker {
         case .ring(let waiting): Ring(waiting: waiting)
-        case .number(let n, let now): Text("\(n)").font(.sans(now ? 17 : 13)).foregroundStyle(Color(now ? Theme.now : Theme.soft)).fixedSize()
+        case .number(let n, _): Text("\(n)").font(.sans(13)).foregroundStyle(Color(Theme.soft)).fixedSize()
         case .check: Image(systemName: "checkmark").font(.system(size: 10, weight: .medium)).foregroundStyle(Color(Theme.soft))
         }
+    }
+}
+
+/// Draws a highlighter swipe behind each line of a text, or nothing without `ink`.
+private struct Highlighter: TextRenderer {
+    let seed: String
+    let ink: Color?
+
+    func draw(layout: Text.Layout, in ctx: inout GraphicsContext) {
+        if let ink {
+            for (i, line) in layout.enumerated() {
+                let b = line.typographicBounds.rect
+                for shape in Swipe.shapes(from: b.minX, to: b.maxX, mid: b.midY, half: 9, seed: seed + "\(i)") {
+                    ctx.fill(Path(shape.cgPath), with: .color(ink))
+                }
+            }
+        }
+        for line in layout { ctx.draw(line) }
     }
 }
 

@@ -231,7 +231,7 @@ The week has its own window, so a todo can move to a day with room for it. The W
 
 - 3.171 Monday to Friday are five columns, and the weekend shares a sixth. On a weekend, today takes two thirds of that column. Every day is a darker field except today, which is light.
 - 3.172 A day shows its scale and open time (3.16), its meetings by name, then its todos. A day with more than five meetings names four and counts the rest. Routine meetings show only on the scale.
-- 3.173 Today lists the plan's open steps by rank, then late todos, then the day's others. What is finished folds into one line, "2 done", and a click on that line shows the list.
+- 3.173 Today lists the plan's open steps by rank, then late todos, then the day's others. The first open step is set in bold over the highlighter swipe of 3.86, one swipe per line, at the size of the other todos. What is finished folds into one line, "2 done", and a click on that line shows the list.
 - 3.174 A past day shows only its meetings and what was finished on it, folded the same way.
 - 3.175 A shelf below the days holds every open todo without a date that isn't in a plan.
 - 3.176 Dragging a todo to a day gives it that date, and dragging it to the shelf clears the date. Either way it leaves the plan of today and later days, unless that plan is for the day it lands on. ⌘Z undoes both at once. A past day takes no drops.
