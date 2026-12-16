@@ -25,7 +25,7 @@ enum Theme {
     /// A button's face inside an opened todo or note.
     static let cardKey = dyn(0xF3F3F1, 0x3E3E3B)
     static let edge = dyn(0xDDDDD9, 0x4A4A46)
-    /// Blue means now: the pointer on the day and the marker behind the step you are on. Dart's blues.
+    /// Blue means now: the pointer on the day and the marker behind the step you are on. Emailer's blues.
     static let now = dyn(0x2A8AD4, 0x6CBEF4)
     /// The highlighter ink behind the step you are on. It is translucent, so overlaps darken like real ink.
     static let marker = dyn(0x4FB3F0, 0x3A9EEA, alpha: 0.4, 0.42)
