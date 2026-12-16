@@ -224,11 +224,11 @@ Less, but better, after Dieter Rams (D52). The window shows the day and the todo
 |---|---|---|
 | Type | Akkurat, regular and bold, in sentence case. The system font, regular and semibold, on a Mac without Akkurat. `Theme.swift` corrects Akkurat's height in the line and its headline spacing | One voice for a window read all day |
 | Sizes | 15 for text, 13 for buttons and facts, 12 for small grey text. Headlines are 26 | One size for every row keeps the list calm |
-| Color | Warm greys, and one orange | Orange means now: the pointer on the day scale and the highlighter swipe behind the step you are on |
+| Color | Warm greys, and one blue | Blue means now: the pointer on the day scale and the highlighter swipe behind the step you are on |
 | Late | "4 days late" in ink, where other facts are grey. Grey in the week, where it sits under the title | Bold was too loud once the text moved to Akkurat (D54) |
 | Piles | Inbox and Untagged have a 6 pt ink dot in the left margin while they hold something, level with the middle of the capitals. Untagged shows only then, as the last row | The sidebar needs no counts (D55), and a darker name was hard to see (D56) |
 | Separation | Space, and one step of tone for the sidebar, Today's day scale and Today's todos outside the plan. A field has an 8 pt radius and no edge | No rules, boxes or lines between rows. Tone tells the plan from what is left over without a word (D58) |
-| Controls | 28 pt buttons with a 6 pt radius, none highlighted | The orange stays free to mean now |
+| Controls | 28 pt buttons with a 6 pt radius, none highlighted | The blue stays free to mean now |
 
 #### Tokens
 
@@ -247,8 +247,8 @@ They live in `Theme.swift`.
 | `thumb` | `#FFFFFF` | `#60605B` | A switch's selected position |
 | `sel` | `#E7E7E3` | `#393936` | The selection, an opened todo or note |
 | `key`, `edge` | `#FFFFFF`, `#DDDDD9` | `#3E3E3B`, `#4A4A46` | Buttons and panel edges |
-| `now` | `#EC5B13` | `#F4793A` | The pointer on the day scale. 3.1:1 on the light body, so it never colors small text |
-| `marker` | `#F7883A` at 30% | `#FF6A14` at 55% | Highlighter ink behind the next step, translucent so overlaps darken. Dark mode needs the denser ink, or it turns brown |
+| `now` | `#2A8AD4` | `#6CBEF4` | The pointer on the day scale. 3.3:1 on the light body, so it never colors small text |
+| `marker` | `#4FB3F0` at 40% | `#3A9EEA` at 42% | Highlighter ink behind the next step, translucent so overlaps darken |
 
 #### Measures
 

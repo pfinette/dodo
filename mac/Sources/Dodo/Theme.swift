@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// Tokens from docs/plan.md §3.1: one typeface, warm greys and one orange.
+// Tokens from docs/plan.md §3.1: one typeface, warm greys and one blue.
 
 enum Theme {
     static let body = dyn(0xF3F3F1, 0x2E2E2C)
@@ -25,11 +25,10 @@ enum Theme {
     /// A button's face inside an opened todo or note.
     static let cardKey = dyn(0xF3F3F1, 0x3E3E3B)
     static let edge = dyn(0xDDDDD9, 0x4A4A46)
-    /// Orange means now: the pointer on the day and the marker behind the step you are on.
-    static let now = dyn(0xEC5B13, 0xF4793A)
+    /// Blue means now: the pointer on the day and the marker behind the step you are on. Dart's blues.
+    static let now = dyn(0x2A8AD4, 0x6CBEF4)
     /// The highlighter ink behind the step you are on. It is translucent, so overlaps darken like real ink.
-    /// Dark mode needs a hotter, denser ink, since a thin one mixes with the grey into brown.
-    static let marker = dyn(0xF7883A, 0xFF6A14, alpha: 0.3, 0.55)
+    static let marker = dyn(0x4FB3F0, 0x3A9EEA, alpha: 0.4, 0.42)
 
     /// Akkurat is a paid font, so the repo can't carry it. Macs without it get the system font.
     static let akkurat = ["Akkurat-Regular", "Akkurat-Bold"].allSatisfy { NSFont(name: $0, size: 12) != nil }

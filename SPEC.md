@@ -120,7 +120,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 - 3.83 Candidates are listed in this order: unfinished plan items from today, todos dated tomorrow, overdue todos, Inbox, then every other open todo, then search across everything. Due waiting todos are listed after overdue ones for review but can't be picked. A nudged one is open again and can be picked.
 - 3.84 Pascal picks and drags to rank. The cap is a soft 6. A seventh pick works but shows a warning.
 - 3.85 Picking a todo for the plan leaves its date unchanged.
-- 3.86 Today shows the plan numbered. The next unfinished step is set in bold over an orange highlighter swipe, at the size of the other rows, and finishing it moves the swipe to the one after it. Clicking a number finishes that step. Done steps show a check mark and a grey title, struck through. Other todos for today sit below.
+- 3.86 Today shows the plan numbered. The next unfinished step is set in bold over a blue highlighter swipe, at the size of the other rows, and finishing it moves the swipe to the one after it. Clicking a number finishes that step. Done steps show a check mark and a grey title, struck through. Other todos for today sit below.
 - 3.87 Unfinished plan items carry into the next plan with a "carried 2×" count.
 - 3.88 The planning session doubles as a daily review. An overdue todo can take a decision: today, reschedule, move to Notes, or delete. A due waiting todo can take one too: got it, nudge, or wait more (3.156). Decisions are optional (D48).
 - 3.89 Plan vs done is kept per day, so the history is queryable.
@@ -217,7 +217,7 @@ A waiting todo is one where Pascal has done his part and someone else owes the n
 Dodo reads the day's meetings from Google Calendar, so a plan can fit the day. It never writes to the calendar and stores no events.
 
 - 3.161 A day scale shows the meetings between 8:00 and 18:00 as bars over the hours, with the open time above it.
-- 3.162 Today shows the scale under the date, with an orange pointer at the current time and the name of the meeting that is on or next. Planning shows it above the six steps for the day being planned.
+- 3.162 Today shows the scale under the date, with a blue pointer at the current time and the name of the meeting that is on or next. Planning shows it above the six steps for the day being planned.
 - 3.163 Open time is what meetings leave free between 9:00 and 17:00. Today counts only what is left of the day.
 - 3.164 A meeting isn't a todo. It has no checkbox, is never overdue and never takes a plan slot. Clicking one opens its call link, if it has one.
 - 3.165 Events in Google's graphite color are routine (lunch, drives, training). They draw as thin grey bars and take up time, but Today never names one as the next meeting.
@@ -286,7 +286,7 @@ None.
 | Core | Rust crate `dodo` in `cli/`: library and CLI, all logic (D20) |
 | App | Swift, in `mac/`. Draws only, and talks to `dodo serve` over stdin/stdout (D20) |
 | Core dependencies | `rusqlite`, `serde`, `serde_json`. `curl` and `security` as subprocesses (D21) |
-| Look | One typeface, warm greys and one orange that means now. Light and dark follow the system (D52) |
+| Look | One typeface, warm greys and one blue that means now. Light and dark follow the system (D52) |
 | Protocol | `docs/protocol.md` |
 
 Layout, schema, change log, repeat engine and importer are in `docs/plan.md` §2.

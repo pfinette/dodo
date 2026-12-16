@@ -66,6 +66,7 @@
 | D60 | 2026-12-14 | The main window snaps to the top right of the main screen, 12 pt in from the edges, each time it opens. It keeps its last size. Dragging it moves it until it closes. The week and shortcut windows open where they did | Pascal wants Dodo in the same corner every time |
 | D61 | 2026-12-14 | The Inbox and Untagged dots take the tone of their name, grey unless the view is open. Amends D56 | Ink dots beside grey names popped more than a pile to empty needs |
 | D62 | 2026-12-15 | The week marks today's next step like Today does: bold over the highlighter swipe, one swipe per wrapped line, at 13 pt with a grey number. Amends D53 | The 17 pt title with an orange number was the headline D59 dropped from Today |
+| D63 | 2026-12-16 | The color that means now turns from orange to Dart's blue: the pointer on the day scale and the highlighter swipe. Amends D52 | The icon's plate went blue with the Organize group, and Dodo and Dart now share one blue |
 
 ## Open
 
