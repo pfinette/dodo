@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// The day as a radio scale (SPEC 3.16). Meetings are bars above the hours and the blue pointer is now.
+// The day as a radio scale (SPEC 3.16). Meetings are bars above the hours and the red pointer is now.
 
 struct DayStrip: View {
     nonisolated static let height: CGFloat = 58

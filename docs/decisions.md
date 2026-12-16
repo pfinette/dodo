@@ -67,6 +67,7 @@
 | D61 | 2026-12-14 | The Inbox and Untagged dots take the tone of their name, grey unless the view is open. Amends D56 | Ink dots beside grey names popped more than a pile to empty needs |
 | D62 | 2026-12-15 | The week marks today's next step like Today does: bold over the highlighter swipe, one swipe per wrapped line, at 13 pt with a grey number. Amends D53 | The 17 pt title with an orange number was the headline D59 dropped from Today |
 | D63 | 2026-12-16 | The color that means now turns from orange to Dart's blue: the pointer on the day scale and the highlighter swipe. Amends D52 | The icon's plate went blue with the Organize group, and Dodo and Dart now share one blue |
+| D64 | 2026-12-16 | The highlighter swipe turns yellow and the pointer on the day scale turns red. Amends D63 | Pascal wanted a highlighter that looks like one. A thin pointer needs a color that reads on grey and across an ink bar, and red is a dial's needle |
 
 ## Open
 
