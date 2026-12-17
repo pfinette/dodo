@@ -28,8 +28,9 @@ enum Theme {
     /// The pointer on the day scale, a radio dial's red needle. It reads on the grey and across an ink bar.
     static let now = dyn(0xE0301E, 0xFF5A45)
     /// The highlighter ink behind the step you are on. It is translucent, so overlaps darken like real ink.
-    /// Yellow only reads as yellow when it is bright, so dark mode lays it on thick and sets the title in `onMarker`.
-    static let marker = dyn(0xFFDD33, 0xFFD83D, alpha: 0.75, 0.82)
+    /// Light mode lays it on thin, like a real pen on paper. Yellow only reads as yellow on dark grey when it
+    /// is bright, so dark mode lays it on thick and sets the title in `onMarker`.
+    static let marker = dyn(0xFFDD33, 0xFFD83D, alpha: 0.45, 0.82)
     /// A title over the highlighter, dark in both themes.
     static let onMarker = dyn(0x222220, 0x222220)
 
