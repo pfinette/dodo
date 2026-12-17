@@ -287,7 +287,7 @@ private struct TodoLine: View {
             VStack(alignment: .leading, spacing: 0) {
 
                 // The step you are on is set in bold over a highlighter swipe, as in Today.
-                Text(title).font(.sans(13, now ? .bold : .regular)).foregroundStyle(Color(done ? Theme.soft : Theme.ink))
+                Text(title).font(.sans(13, now ? .bold : .regular)).foregroundStyle(Color(done ? Theme.soft : now ? Theme.onMarker : Theme.ink))
                     .textRenderer(Highlighter(seed: seed, ink: now ? Color(Theme.marker) : nil))
                     .lineLimit(2).lineSpacing(2).frame(minHeight: 18)
                 if let late { Text(late).meta() }

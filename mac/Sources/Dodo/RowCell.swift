@@ -167,7 +167,7 @@ final class RowCell: NSView {
         drawMarker(t, slot, Theme.sans(15), done, base)
         if let fact { put(fact, x: rightX, baseline: base, right: true) }
 
-        let title = NSMutableAttributedString(attributedString: attr(t.title, font, done ? Theme.soft : Theme.ink))
+        let title = NSMutableAttributedString(attributedString: attr(t.title, font, done ? Theme.soft : current ? Theme.onMarker : Theme.ink))
         if current { drawSwipe(from: textX, to: textX + min(width(title), maxX - textX), seed: t.id) }
 
         // A finished plan step is crossed off.

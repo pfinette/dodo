@@ -252,7 +252,7 @@ They live in `Theme.swift`.
 
 #### Measures
 
-- Rows are 34 pt, the next step's too. Its title is bold over a highlighter swipe 20 pt tall that starts 5 pt before the text and ends 4 pt after it. The swipe's tips are slanted, its edges waver, and ink pools at both ends. The todo's id seeds the wobble, so a stroke never changes between redraws.
+- Rows are 34 pt, the next step's too. Its title is bold and dark, in both themes, over a highlighter swipe 20 pt tall that starts 5 pt before the text and ends 4 pt after it. The swipe's tips are slanted, its edges waver, and ink pools at both ends. The todo's id seeds the wobble, so a stroke never changes between redraws.
 - Rings, numbers and check marks share one axis, 7 pt into a 28 pt marker column.
 - The selection and an opened card reach 12 pt past the text on both sides.
 

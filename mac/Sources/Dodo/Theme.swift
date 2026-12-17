@@ -28,8 +28,10 @@ enum Theme {
     /// The pointer on the day scale, a radio dial's red needle. It reads on the grey and across an ink bar.
     static let now = dyn(0xE0301E, 0xFF5A45)
     /// The highlighter ink behind the step you are on. It is translucent, so overlaps darken like real ink.
-    /// Dark mode leans amber, since a lemon ink mixes with the grey into olive.
-    static let marker = dyn(0xFFDD33, 0xFFC933, alpha: 0.75, 0.42)
+    /// Yellow only reads as yellow when it is bright, so dark mode lays it on thick and sets the title in `onMarker`.
+    static let marker = dyn(0xFFDD33, 0xFFD83D, alpha: 0.75, 0.82)
+    /// A title over the highlighter, dark in both themes.
+    static let onMarker = dyn(0x222220, 0x222220)
 
     /// Akkurat is a paid font, so the repo can't carry it. Macs without it get the system font.
     static let akkurat = ["Akkurat-Regular", "Akkurat-Bold"].allSatisfy { NSFont(name: $0, size: 12) != nil }
