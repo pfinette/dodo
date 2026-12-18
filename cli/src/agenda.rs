@@ -58,7 +58,12 @@ fn one(conn: &Connection, raw: &Value, day: Date, today: Date) -> Res<Value> {
             "url": link(e),
         }));
     }
-    let now = if day == today { conn.query_row("SELECT strftime('%H', 'now', 'localtime') * 60 + strftime('%M', 'now', 'localtime')", [], |r| r.get(0))? } else { 0 };
+    // `$DODO_NOW=HH:MM` pins the clock, for screenshots.
+    let pinned = std::env::var("DODO_NOW").ok().and_then(|s| {
+        let (h, m) = s.split_once(':')?;
+        Some(h.parse::<i64>().ok()? * 60 + m.parse::<i64>().ok()?)
+    });
+    let now = if let (true, Some(p)) = (day == today, pinned) { p } else if day == today { conn.query_row("SELECT strftime('%H', 'now', 'localtime') * 60 + strftime('%M', 'now', 'localtime')", [], |r| r.get(0))? } else { 0 };
     let busy = events.iter().filter_map(|e| Some((e["start"].as_i64()?, e["end"].as_i64()?)));
     let (open, longest) = open_time(busy, now);
     Ok(json!({ "date": day.to_string(), "events": events, "open": open, "longest": longest }))

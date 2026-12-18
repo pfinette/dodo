@@ -28,6 +28,10 @@ struct MainWindow: View {
         .onAppear {
             AppDelegate.openMain = { [openWindow] in openWindow(id: "main") }
             store.onWeek = { [openWindow] in openWindow(id: "week") }
+            // Dev aid: DODO_OPEN=week opens the week window at launch, for screenshots.
+            if ProcessInfo.processInfo.environment["DODO_OPEN"] == "week" {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { openWindow(id: "week") }
+            }
         }
     }
 }

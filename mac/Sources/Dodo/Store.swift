@@ -85,6 +85,10 @@ enum Dates {
 
     /// Minutes since midnight.
     static var minute: Int {
+        // Dev aid: DODO_NOW=HH:MM pins the clock, for screenshots.
+        if let t = ProcessInfo.processInfo.environment["DODO_NOW"]?.split(separator: ":").compactMap({ Int($0) }), t.count == 2 {
+            return t[0] * 60 + t[1]
+        }
         let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
         return (c.hour ?? 0) * 60 + (c.minute ?? 0)
     }
