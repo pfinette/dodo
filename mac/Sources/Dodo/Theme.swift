@@ -29,8 +29,11 @@ enum Theme {
     static let now = dyn(0xE0301E, 0xFF5A45)
     /// The highlighter ink behind the step you are on. It is translucent, so overlaps darken like real ink.
     /// Light mode lays it on thin, like a real pen on paper. Yellow only reads as yellow on dark grey when it
-    /// is bright, so dark mode lays it on thick and sets the title in `onMarker`.
-    static let marker = dyn(0xFFDD33, 0xFFD83D, alpha: 0.45, 0.82)
+    /// is bright, so dark mode lays a softer yellow on thick and sets the title in `onMarker`.
+    static let marker = dyn(0xFFDD33, 0xF5DA6A, alpha: 0.45, 0.76)
+    /// The ink that pools where the pen lands and lifts, laid over `marker`. Dark mode keeps it thin, or the
+    /// pools stack near opaque and read as hard caps.
+    static let pool = dyn(0xFFDD33, 0xF5DA6A, alpha: 0.45, 0.22)
     /// A title over the highlighter, dark in both themes.
     static let onMarker = dyn(0x222220, 0x222220)
 

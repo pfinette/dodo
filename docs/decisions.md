@@ -70,6 +70,7 @@
 | D64 | 2026-12-16 | The highlighter swipe turns yellow and the pointer on the day scale turns red. Amends D63 | Pascal wanted a highlighter that looks like one. A thin pointer needs a color that reads on grey and across an ink bar, and red is a dial's needle |
 | D65 | 2026-12-17 | In dark mode the highlighter ink goes on at 82% instead of 42%, and the title on it turns dark in both themes. Amends D64 | At 42% the yellow mixed with the dark grey into brown. Yellow only reads as yellow when it is bright, and light text can't be read on bright yellow |
 | D66 | 2026-12-17 | In light mode the highlighter ink goes on at 45% instead of 75%. Amends D64 | At 75% the swipe was a loud yellow bar. Pascal wanted the subtler stroke back in light mode and the bright one only in dark |
+| D67 | 2026-12-18 | In dark mode the highlighter ink turns a softer yellow, `#F5DA6A` at 76% instead of `#FFD83D` at 82%, and the ink pools at the stroke ends go on at 22%. Amends D65 | Pascal found the D65 swipe a tad too bright and dense. Less saturation tones it down without sliding back to the brown of 42%. At full ink the pools stacked near opaque and read as hard caps |
 
 ## Open
 

@@ -147,8 +147,10 @@ final class RowCell: NSView {
     /// A highlighter stroke behind a title, from `x0` to `x1`.
     private func drawSwipe(from x0: CGFloat, to x1: CGFloat, seed: String) {
         NSGraphicsContext.saveGraphicsState()
-        Theme.marker.setFill()
-        for shape in Swipe.shapes(from: x0, to: x1, mid: bounds.midY + 1, half: 10, seed: seed) { shape.fill() }
+        for (i, shape) in Swipe.shapes(from: x0, to: x1, mid: bounds.midY + 1, half: 10, seed: seed).enumerated() {
+            (i == 0 ? Theme.marker : Theme.pool).setFill()
+            shape.fill()
+        }
         NSGraphicsContext.restoreGraphicsState()
     }
 
@@ -209,7 +211,7 @@ final class RowCell: NSView {
 
 /// A hand-drawn highlighter stroke. The seed fixes the wobble, so the same stroke comes back on every
 /// redraw. The pen tips are cut on a slant, the edges waver, and ink pools where the pen lands and lifts.
-/// Fill each shape on its own in a translucent ink, so the pools darken.
+/// The first shape is the stroke, filled in `Theme.marker`. The rest are pools, filled over it in `Theme.pool`.
 enum Swipe {
     static func shapes(from x0: CGFloat, to x1: CGFloat, mid: CGFloat, half: CGFloat, seed: String) -> [NSBezierPath] {
         var r = Wobble(seed)

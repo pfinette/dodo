@@ -320,8 +320,8 @@ private struct Highlighter: TextRenderer {
         if let ink {
             for (i, line) in layout.enumerated() {
                 let b = line.typographicBounds.rect
-                for shape in Swipe.shapes(from: b.minX, to: b.maxX, mid: b.midY, half: 9, seed: seed + "\(i)") {
-                    ctx.fill(Path(shape.cgPath), with: .color(ink))
+                for (j, shape) in Swipe.shapes(from: b.minX, to: b.maxX, mid: b.midY, half: 9, seed: seed + "\(i)").enumerated() {
+                    ctx.fill(Path(shape.cgPath), with: .color(j == 0 ? ink : Color(Theme.pool)))
                 }
             }
         }
