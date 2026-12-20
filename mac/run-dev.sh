@@ -4,14 +4,14 @@
 set -e
 ROOT=${0:A:h:h}
 export DODO_BIN=${DODO_BIN:-$ROOT/target/debug/dodo}
-export DODO_DB=$ROOT/scratch/dev.db
-export DODO_AGENDA=$ROOT/scratch/agenda.json
+export DODO_DB=$ROOT/scratch.noindex/dev.db
+export DODO_AGENDA=$ROOT/scratch.noindex/agenda.json
 export DODO_TODAY=${DODO_TODAY:-2026-11-24}
 
 [[ -n $SKIP_CARGO ]] || (cd $ROOT && cargo build)
 
 if [[ $1 != --keep ]]; then
-  mkdir -p $ROOT/scratch
+  mkdir -p $ROOT/scratch.noindex
   rm -f $DODO_DB $DODO_DB-wal $DODO_DB-shm
   python3 -I - <<'PY'
 import datetime, json, os, subprocess

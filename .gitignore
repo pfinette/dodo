@@ -1,5 +1,5 @@
 /target
 .DS_Store
-/scratch
+/scratch.noindex
 .build/
 .swiftpm/
