@@ -137,7 +137,10 @@ final class PaletteModel: ObservableObject {
         go(view(for: t), select: t.id, open: open)
     }
 
-    private static func reveal(note n: Note) { go(.notes, select: n.id) }
+    private static func reveal(note n: Note) {
+        Store.shared.setShowArchived(n.archived)
+        go(.notes, select: n.id)
+    }
 
     /// Switches view, then selects the row once it loads.
     private static func go(_ kind: ViewKind, select id: String, open: Bool = false) {

@@ -210,6 +210,7 @@ struct DetailHost: View {
         ZStack {
             Button("Complete", action: completeAndClose).keyboardShortcut("k", modifiers: .command)
             Button("Reschedule", action: showReschedule).keyboardShortcut("s", modifiers: .command)
+            Button("Today", action: dateToday).keyboardShortcut("t", modifiers: .command)
             Button("Waiting", action: toggleWaiting).keyboardShortcut("k", modifiers: [.command, .shift])
         }
         .opacity(0)
@@ -310,6 +311,12 @@ struct DetailHost: View {
         store.selection = [todo.id]
         guard let v = dateAnchor.view else { return }
         store.showReschedule(at: NSPoint(x: 0, y: v.isFlipped ? v.bounds.maxY + 4 : -4), in: v)
+    }
+
+    /// ⌘T, as in the list. The row may leave the view, which closes the card, so typed text saves first.
+    private func dateToday() {
+        commitAll()
+        send("todo.date", ["ids": [todo.id], "date": "today"])
     }
 
     private var waiting: Bool { todo.state == "waiting" }

@@ -122,11 +122,12 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 - 3.85 Picking a todo for the plan leaves its date unchanged.
 - 3.86 Today shows the plan numbered. The next unfinished step is set in bold over a yellow highlighter swipe, at the size of the other rows, and finishing it moves the swipe to the one after it. Clicking a number finishes that step. Done steps show a check mark and a grey title, struck through. Other todos for today sit below.
 - 3.87 Unfinished plan items carry into the next plan with a "carried 2×" count.
-- 3.88 The planning session doubles as a daily review. An overdue todo can take a decision: today, reschedule, move to Notes, or delete. A due waiting todo can take one too: got it, nudge, or wait more (3.156). Decisions are optional (D48).
+- 3.88 The planning session doubles as a daily review. An overdue todo can take a decision: today, reschedule, move to Notes, or delete. A due waiting todo can take one too: got it, nudge, or wait more (3.156). Decisions are optional (D48). ⌘Z in planning undoes the last decision, and the todo comes back as a candidate.
 - 3.89 Plan vs done is kept per day, so the history is queryable.
 - 3.810 AI can propose a plan through the CLI. Pascal confirms it.
 - 3.811 Commit works once the candidates and the plan have loaded (D48).
 - 3.812 ⇧↩ in the planning search adds the typed text as a new todo, parsed like quick entry, and picks it. Clicking the field's "⇧Return adds it" hint does the same.
+- 3.813 Esc closes planning at once unless the picks are unsaved. Then it asks, and a second Esc within three seconds drops them. The close button asks the same way.
 
 ### 3.9 Notes (stickies)
 
@@ -157,12 +158,13 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
 
 ### 3.12 Search and keyboard
 
-- 3.121 Instant search across todos, notes, tags and the Logbook.
+- 3.121 Instant search across todos, notes, tags and the Logbook. Picking an archived note shows the archive and opens it.
 - 3.122 Command palette for every action.
 - 3.123 Multi-select with bulk actions (tag, reschedule, complete, delete).
 - 3.124 ⌘/ opens a window that lists every keyboard shortcut, including each tag's letter. The Help menu and the palette open it too, and Esc closes it.
-- 3.125 ⌘Z undoes the last batch and names what it undid in the status line.
+- 3.125 ⌘Z undoes the last batch and names what it undid in the status line. A todo checked off a moment before turns open again at once.
 - 3.126 J and K move down and up wherever ↓ and ↑ do, in lists and in planning, except while typing. No tag can take J or K as its letter.
+- 3.127 An open todo card takes ⌘K, ⌘S, ⌘⇧K and ⌘T as the list does, even while a field has focus.
 
 ### 3.13 Data
 

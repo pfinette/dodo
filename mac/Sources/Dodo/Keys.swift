@@ -32,6 +32,7 @@ private let list: Section = ("List", [
 private let card: Section = ("Card", [
     ("⇥", "Accept a tag suggestion"),
     ("⌘↩", "Save the notes"),
+    ("⌘K ⌘S ⌘T", "Complete, reschedule, date today"),
     ("Esc", "Close"),
 ])
 
@@ -63,6 +64,7 @@ private let planning: Section = ("Planning", [
     ("/ ⌘F", "Search"),
     ("⇧↩", "Add the search text as a todo"),
     ("⌘↩", "Commit the plan"),
+    ("⌘Z", "Undo the last decision"),
     ("Esc", "Clear search, or close"),
 ])
 

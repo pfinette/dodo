@@ -634,6 +634,9 @@ final class Store: ObservableObject {
         reload()
     }
 
+    /// A jump to a note shows the list it sits in, archived or not.
+    func setShowArchived(_ on: Bool) { showArchived = on }
+
     func toggleArchived() {
         showArchived.toggle()
         detailID = nil
@@ -643,12 +646,13 @@ final class Store: ObservableObject {
 
     /// ⌘Z undoes the last batch, which may be hours old, so the flash names it.
     func undo() {
-        struct Undone: Decodable { let summary: String }
         Task {
             do {
                 let u = try await bus.write("undo", [:], as: Undone.self)
-                let what = u.summary.split(separator: ":", maxSplits: 1).last ?? Substring(u.summary)
-                flash("Undid " + what.trimmingCharacters(in: .whitespaces))
+                // A todo checked off a moment ago stops drawing as done at once.
+                lingering.removeAll()
+                rebuild()
+                flash(u.label)
             } catch {
                 flash(error.localizedDescription)
             }
@@ -734,5 +738,15 @@ final class Store: ObservableObject {
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
         let current = selectedTodos.first?.date.flatMap { Dates.iso.date(from: $0) }
         pickDay(current ?? tomorrow) { self.setDate(Dates.iso.string(from: $0)) }
+    }
+}
+
+/// What the core's `undo` reports. The flash names the change it took back.
+struct Undone: Decodable {
+    let summary: String
+
+    var label: String {
+        let what = summary.split(separator: ":", maxSplits: 1).last ?? Substring(summary)
+        return "Undid " + what.trimmingCharacters(in: .whitespaces)
     }
 }

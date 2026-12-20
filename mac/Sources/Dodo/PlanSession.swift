@@ -43,6 +43,10 @@ final class PlanModel: ObservableObject {
     private var savedIDs: [String] = []
     /// The other day's saved plan while its picks sit here. Commit takes them off that day.
     private var source: (date: String, ids: [String])?
+    /// Todos that took a decision, oldest first, so ⌘Z can clear the newest one's label.
+    private var decisions: [String] = []
+    /// When esc last asked before dropping unsaved picks.
+    private var armed: Date?
 
     private let bus = Bus.shared
     private var generation = 0
@@ -168,6 +172,7 @@ final class PlanModel: ObservableObject {
         found = found?.filter { $0.id != t.id }
         picked.removeAll { $0.id == t.id }
         planCursor = min(planCursor, max(picked.count - 1, 0))
+        decisions.append(t.id)
     }
 
     func decide(_ t: Todo, _ key: String) {
@@ -190,6 +195,7 @@ final class PlanModel: ObservableObject {
                 guard let open = try await bus.write("todo.wait", ["ids": [t.id], "on": false], as: Moved.self).todos.first else { return }
                 groups = groups.map { g in CandidateGroup(key: g.key, todos: g.todos.map { $0.id == t.id ? open : $0 }) }
                 decided[t.id] = "nudge"
+                decisions.append(t.id)
             } catch { flash(error.localizedDescription) }
         }
     }
@@ -209,6 +215,7 @@ final class PlanModel: ObservableObject {
             do {
                 let d = try await bus.write("todo.date", ["ids": [t.id], "date": phrase], as: Moved.self).todos.first?.date
                 decided[t.id] = d.map(Dates.short) ?? "dated"
+                decisions.append(t.id)
             } catch { flash(error.localizedDescription) }
         }
     }
@@ -231,6 +238,30 @@ final class PlanModel: ObservableObject {
                 if t.state == "open" { picked.append(t) } else { flash("Added, but waiting todos can't be planned") }
             } catch { flash(error.localizedDescription) }
         }
+    }
+
+    /// ⌘Z takes back the last change through the core's undo, so a deleted or moved todo comes back as a candidate.
+    /// The picks stay as they are.
+    func undo() {
+        Task {
+            do {
+                let u = try await bus.write("undo", [:], as: Undone.self)
+                if let id = decisions.popLast() { decided[id] = nil }
+                let gen = generation
+                let c = try await bus.call("plan.candidates", ["date": forToday ? "today" : "tomorrow"], as: Candidates.self)
+                if gen == generation { groups = c.groups.filter { !$0.todos.isEmpty } }
+                flash(u.label)
+            } catch { flash(error.localizedDescription) }
+        }
+    }
+
+    /// Esc closes at once unless picks are unsaved. Then a second esc within three seconds drops them.
+    func mayClose() -> Bool {
+        guard loaded, picked.map(\.id) != savedIDs else { return true }
+        if let a = armed, Date().timeIntervalSince(a) < 3 { return true }
+        armed = Date()
+        flash("Press esc again to drop the picks")
+        return false
     }
 
     // MARK: Commit
@@ -355,6 +386,9 @@ final class PlanSession: NSObject, NSWindowDelegate {
 
     private func close() { window?.close() }
 
+    /// The close button asks as esc does. Commit closes without asking.
+    func windowShouldClose(_ sender: NSWindow) -> Bool { model?.mayClose() ?? true }
+
     func windowWillClose(_ notification: Notification) {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
@@ -374,6 +408,7 @@ final class PlanSession: NSObject, NSWindowDelegate {
 
         if mods == .command {
             if code == 36 || code == 76 { m.commit(); return nil }
+            if ch == "z", !typing { m.undo(); return nil }
             if ch == "f" { m.pane = .search; return nil }
             if ch == "k", !typing, m.menu == nil, m.pane == .candidates, let t = m.cursorTodo { m.decide(t, "k"); return nil }
             return e
@@ -393,7 +428,7 @@ final class PlanSession: NSObject, NSWindowDelegate {
         }
 
         if code == 53 {
-            if typing, !m.query.isEmpty { m.query = ""; m.pane = .candidates } else { close() }
+            if typing, !m.query.isEmpty { m.query = ""; m.pane = .candidates } else if m.mayClose() { close() }
             return nil
         }
 
