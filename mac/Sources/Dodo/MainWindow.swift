@@ -28,9 +28,10 @@ struct MainWindow: View {
         .onAppear {
             AppDelegate.openMain = { [openWindow] in openWindow(id: "main") }
             store.onWeek = { [openWindow] in openWindow(id: "week") }
-            // Dev aid: DODO_OPEN=week opens the week window at launch, for screenshots.
-            if ProcessInfo.processInfo.environment["DODO_OPEN"] == "week" {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { openWindow(id: "week") }
+            store.onProjects = { [openWindow] in openWindow(id: "projects") }
+            // Dev aid: DODO_OPEN=week|projects opens that window at launch, for screenshots.
+            if let id = ProcessInfo.processInfo.environment["DODO_OPEN"], ["week", "projects"].contains(id) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { openWindow(id: id) }
             }
         }
     }
@@ -140,6 +141,7 @@ private struct Footer: View {
             KeyButton(title: "New", help: "⌘N") { store.newItem() }
             KeyButton(title: "Search", help: "⌘F") { store.onSearch() }
             KeyButton(title: "Week", help: "⌘0") { store.onWeek() }
+            KeyButton(title: "Projects", help: "⌘J") { store.onProjects() }
             KeyButton(title: "Plan", help: "⌘⇧I") { store.onPlan() }
         }
         .padding(.leading, Layout.left)

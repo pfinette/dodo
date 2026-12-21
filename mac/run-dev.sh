@@ -92,6 +92,30 @@ json.dump({"items": [
 ]}, open(os.environ["DODO_AGENDA"], "w"))
 p.stdin.close()
 p.wait()
+
+def on(day, cmd, **args):
+    """Runs one project command as if it were `day`, so the cards get a past."""
+    out = subprocess.run([os.environ["DODO_BIN"], "raw", "project." + cmd, json.dumps(args)], check=True,
+                         capture_output=True, text=True, env={**os.environ, "DODO_TODAY": day}).stdout
+    return json.loads(out).get("id")
+
+def card(name, outcome, *moves, made="2026-11-10"):
+    id = on(made, "add", name=name, outcome=outcome)
+    for day, zone in moves:
+        on(day, "move", id=id, zone=zone)
+    return id
+
+# Oldest first, or a later card would fill a zone too early.
+card("Rebuild the server", "Move every service to the new disks", made="2026-10-20")
+card("Rowing block", "Sub-7:00 2k by April", ("2026-11-06", "today"), made="2026-11-02")
+on("2026-11-12", "end", id=card("Podcast", ""), finished=False, epitaph="No time this year.")
+card("Harbor board", "Budget approved", ("2026-11-18", "today"))
+on("2026-11-20", "end", id=card("Office move", ""), finished=True, epitaph="Four rooms down to one.")
+card("Harbor book", "Manuscript to Dana by March 1", ("2026-11-17", "today"), ("2026-11-23", "today"), ("2026-11-24", "now"))
+card("Boat survey", "Hull checked before the lift-out", ("2026-11-23", "today"), ("2026-11-23", "week"))
+card("New website", "Three pages live", ("2026-11-23", "week"))
+card("Newsletter", "Two issues banked before the holidays", ("2026-11-23", "today"), ("2026-11-24", "today"))
+card("Client workshop", "Handouts printed, room booked", ("2026-11-24", "today"))
 PY
 fi
 

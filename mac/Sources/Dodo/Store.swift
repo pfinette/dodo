@@ -170,6 +170,7 @@ final class Store: ObservableObject {
     var onSearch: () -> Void = {}
     var onPlan: () -> Void = {}
     var onWeek: () -> Void = {}
+    var onProjects: () -> Void = {}
 
     private let bus = Bus.shared
 

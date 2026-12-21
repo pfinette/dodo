@@ -7,7 +7,7 @@ use crate::parse;
 use crate::repeat::{self, Mode};
 use crate::store::{self, key, row, NewTodo};
 use crate::views::{self, Filter};
-use crate::{agenda, capture, export, fetch, plan, things};
+use crate::{agenda, capture, export, fetch, plan, project, things};
 use rusqlite::Connection;
 use serde_json::{json, Map, Value};
 
@@ -38,6 +38,7 @@ pub fn dispatch(conn: &mut Connection, ctx: &Ctx, cmd: &str, args: &Value) -> Re
             }
             return Ok(json!(store::notes(conn, &sql, &params)?));
         }
+        "project.list" => return Ok(json!(project::list(conn, today)?)),
         "log" => return log::list(conn, a.int("limit").unwrap_or(50), a.opt_str("actor")),
         "parse" => return Ok(parsed_json(&parse::parse(a.str("text")?, today))),
         "export" => return export::run(conn, today, a.opt_str("format").unwrap_or("json")),
@@ -421,6 +422,7 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
             let t = store::todo(tx, today, &todo)?;
             (format!("to todo {}", t.title), json!(t))
         }
+        c if c.starts_with("project.") => project::write(tx, c, a.0)?,
         "undo" => {
             let batch = match a.int("batch") {
                 Some(b) => b,

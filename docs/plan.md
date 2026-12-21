@@ -224,7 +224,7 @@ Less, but better, after Dieter Rams (D52). The window shows the day and the todo
 |---|---|---|
 | Type | Akkurat, regular and bold, in sentence case. The system font, regular and semibold, on a Mac without Akkurat. `Theme.swift` corrects Akkurat's height in the line and its headline spacing | One voice for a window read all day |
 | Sizes | 15 for text, 13 for buttons and facts, 12 for small grey text. Headlines are 26 | One size for every row keeps the list calm |
-| Color | Warm greys, a red pointer and a yellow highlighter | Red is the pointer on the day scale, like a radio dial's needle. Yellow is the highlighter swipe behind the step you are on. Nothing else takes a color (D64) |
+| Color | Warm greys, a red pointer and a yellow highlighter | Red is the pointer on the day scale, like a radio dial's needle. Yellow is the highlighter swipe behind the step you are on. Nothing else takes a color (D64), except the cards in the Projects window (D68) |
 | Late | "4 days late" in ink, where other facts are grey. Grey in the week, where it sits under the title | Bold was too loud once the text moved to Akkurat (D54) |
 | Piles | Inbox and Untagged have a 6 pt ink dot in the left margin while they hold something, level with the middle of the capitals. Untagged shows only then, as the last row | The sidebar needs no counts (D55), and a darker name was hard to see (D56) |
 | Separation | Space, and one step of tone for the sidebar, Today's day scale and Today's todos outside the plan. A field has an 8 pt radius and no edge | No rules, boxes or lines between rows. Tone tells the plan from what is left over without a word (D58) |

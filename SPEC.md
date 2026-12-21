@@ -18,6 +18,8 @@ Settled spec. The stack and look are decided (§7), and the V1 build is under wa
 
 Dodo replaces Things. How Things was actually used shaped the concept list: no projects, checklists or deadlines, tags instead of areas, and a daily plan in place of This Evening.
 
+The Projects window (3.18) came later. It answers which project gets attention, and its cards hold no todos.
+
 ---
 
 ## 2. Concepts
@@ -29,6 +31,7 @@ Dodo replaces Things. How Things was actually used shaped the concept list: no p
 | Tag | name, color?, pinned-as-view |
 | Repeat rule | belongs to a series; generates one open todo at a time |
 | Day plan (Ivy Lee) | date, ordered todo ids, soft cap |
+| Project card | id, name, outcome, color, zone (now / today / week / off / box), days and weeks in play, ended, finished, epitaph |
 | Change log | every write, with actor (pascal / claude / cli / phone) and timestamp |
 
 ---
@@ -184,7 +187,7 @@ The method: at the end of each day, pick up to six todos for tomorrow, rank them
   - Views run down a slightly darker sidebar, the current one in bold. Pinned tags follow. The sidebar shows no counts (D55).
   - Inbox and Untagged are the piles to empty. Each has a dot in the left margin, in the tone of its name, while it holds something (D56, D61). Untagged sits last, under the pinned tags, and shows only while it holds something or is open. ⌘7, the View menu and the palette always reach it.
   - Each view opens with its name and count. Today opens with the date alone. Its day scale and open time sit on a field one step darker, and todos outside the plan sit on a tray of the same tone below the plan (D58).
-  - The footer holds the New, Search, Week and Plan buttons on the right.
+  - The footer holds the New, Search, Week, Projects and Plan buttons on the right.
   - The footer's left side shows one line, only when there is something to say: the core not answering, an error, focus, or the last phone check while the phone link is down. Clicking the focus line changes or ends focus.
   - Dates read "Wed 25 Nov", with the year added for dates outside the current year.
 - 3.142 Closing the window leaves Dodo running, so the hotkey and the phone pull keep working. A Dock click reopens the window (Q27).
@@ -240,13 +243,26 @@ The week has its own window, so a todo can move to a day with room for it. The W
 - 3.177 The ring finishes a todo, and a click on its title opens it in the main window.
 - 3.178 ⌘[ and ⌘] move a week back or ahead. Focus applies here too.
 
+### 3.18 Projects
+
+The project table has its own window, where about ten projects lie as cards. Pascal opens it, picks what gets attention and closes it. The Projects button, ⌘J, the View menu and the palette open it (D68).
+
+- 3.181 A card has a name, one line on the outcome and a color. It holds no todos and no links to them.
+- 3.182 The table has four zones. Now holds one card, Today three and This week five. The rest lie under Not this week.
+- 3.183 Cards move by dragging, or with 1, 2, 3 and 0 on the selected card. A full zone refuses a card, and dropping onto a card swaps the two. A card moved into a taken Now swaps with the one there.
+- 3.184 Now and Today clear overnight into This week, and Monday clears the whole table. The core works this out on every read, so nothing runs at midnight.
+- 3.185 A card says when it was last in play, and seven dots show the days of this week it was in play. A card fades after 14 days out of play. After 30 it asks to be kept or killed.
+- 3.186 ↩ or a double-click opens a card's editor, which saves when a field loses the caret and when it closes. A new card without a name is never made.
+- 3.187 Finishing or killing a card puts it in the box with an optional last line. The box folds into one line under the table, and Put back returns a card.
+- 3.188 Every move is one step for ⌘Z. `dodo raw project.*` covers the window for scripts and Claude.
+
 ---
 
 ## 4. Out of scope
 
 | Feature | Status |
 |---|---|
-| Projects and headings | Out. 0 in use |
+| Projects that hold todos, and headings | Out. 0 in use. A project card (3.18) has no link to todos |
 | Areas | Out. Become tags |
 | Deadlines | Out. One date does both jobs |
 | Someday | Out. Notes and Anytime absorb it |

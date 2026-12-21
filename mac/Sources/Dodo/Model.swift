@@ -121,6 +121,28 @@ struct Note: Codable, Hashable, Identifiable {
     let modifiedAt: Int64
 }
 
+/// A card on the project table. `zone` is `now`, `today`, `week`, `off` or `box`.
+struct Project: Codable, Hashable, Identifiable {
+    let id: String
+    let name: String
+    let outcome: String
+    let color: String
+    let zone: String
+    let movedAt: Int64
+    let idleDays: Int
+    let played: [String]
+    let ended: String?
+    let finished: Bool?
+    let epitaph: String
+
+    /// The card's bottom line, on when it was last in play.
+    var fact: String {
+        if zone == "now" { return "Since \(Dates.clock.string(from: Date(timeIntervalSince1970: Double(movedAt) / 1000)))" }
+        if idleDays >= 7 { return "Out of play \(idleDays) days" }
+        return played.max().map { "In play \(Dates.short($0))" } ?? "Not in play yet"
+    }
+}
+
 struct Counts: Codable {
     let inbox: Int
     let today: Int

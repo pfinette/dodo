@@ -48,14 +48,16 @@ Quick entry (⌃Space, from any app) reads dates and tags as you type:
 | A tag's letter | Add or remove that tag on the selected todo |
 | ⌘⇧I | Plan tomorrow |
 | ⌘0 | The week |
+| ⌘J | The project table |
 | ⌘/ | Every shortcut |
 
 - **Planning.** Plan or ⌘⇧I opens the session for tomorrow, and a Today switch plans today instead. Candidates come in order: today's unfinished picks, tomorrow's todos, overdue ones, the Inbox, then everything else. Overdue todos can take a decision on the spot (today, reschedule, move to Notes, delete), and ⌘↩ commits the plan. The cap of six is soft.
 - **Evening prompt.** If Dodo is running and tomorrow has no plan, planning opens on its own at 20:00. Change the time with `defaults write local.dodo planTime 21:30`.
 - **Today.** The plan sits on top, numbered, with the next unfinished item bold on a yellow highlighter swipe. Done steps are struck through. An item that carries over shows how often it has ("carried 2×").
 - **Week.** Week or ⌘0 opens the week in its own window, with meetings and todos by day. Drag a todo to another day to change its date, or to the shelf below to clear it. ⌘[ and ⌘] move between weeks, and a past day shows what you finished.
+- **Projects.** Projects or ⌘J opens a table with a card per project. Pick one for now, up to three for today and five for the week, by dragging or with 1, 2, 3 and 0. Now and Today clear overnight, and Monday clears the table. Cards you leave alone fade after two weeks, and after 30 days they ask to be kept or killed. A card holds no todos.
 - **Waiting.** A waiting todo is one where someone else owes the next move. Its date is the check-back date. It sits in the Waiting view and comes back to Today on that date.
-- **Tags.** Tags replace projects and areas. Pinned tags get their own view, and focus limits every view to one tag.
+- **Tags.** Tags group todos in place of projects and areas. Pinned tags get their own view, and focus limits every view to one tag.
 - **Notes.** Ideas that aren't todos yet. A note turns into a todo, and back, in one step.
 - **Repeats.** Every N days, weeks, months or years, on set weekdays, or one interval after you finish. Only the next instance shows, and missed ones don't pile up.
 - **Logbook and Trash.** Done todos stay in the Logbook for 90 days, deleted ones in the Trash for 30.
@@ -109,7 +111,7 @@ cd dodo
 
 `APPS_DIR=/Applications ./install.sh` installs the app somewhere else. `install.sh` signs the app ad hoc, which is enough to run a copy you built yourself. `cargo test` runs the core's tests, and `swift test --package-path mac` runs the app's.
 
-`mac/run-dev.sh` seeds a scratch database with invented todos and runs the app on it, so development never touches your real data. `DODO_DB` points the CLI and the app at another database, `DODO_TODAY` pins the date and `DODO_NOW=HH:MM` pins the time. `DODO_AGENDA` names a calendar file to read in place of Google. `DODO_OPEN=plan|week|search|palette` opens that window at launch and `DODO_APPEARANCE=light|dark` pins the appearance. The screenshots come from this setup.
+`mac/run-dev.sh` seeds a scratch database with invented todos and runs the app on it, so development never touches your real data. `DODO_DB` points the CLI and the app at another database, `DODO_TODAY` pins the date and `DODO_NOW=HH:MM` pins the time. `DODO_AGENDA` names a calendar file to read in place of Google. `DODO_OPEN=plan|week|projects|search|palette` opens that window at launch and `DODO_APPEARANCE=light|dark` pins the appearance. The screenshots come from this setup.
 
 ## Layout
 

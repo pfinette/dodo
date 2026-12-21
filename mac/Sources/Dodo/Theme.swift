@@ -13,6 +13,8 @@ enum Theme {
     static let soft = dyn(0x62625E, 0xA6A59E)
     /// Rings, ticks and past meetings.
     static let mark = dyn(0xB4B4AE, 0x7E7D77)
+    /// A free spot on the project table.
+    static let slot = dyn(0xE2E2DD, 0x232321)
     /// A switch's track.
     static let quiet = dyn(0xDADAD5, 0x484844)
     /// The selection and an opened todo or note.
@@ -50,7 +52,7 @@ enum Theme {
     static func kern(_ size: CGFloat) -> CGFloat? { akkurat && size > 16 ? -size * 0.018 : nil }
 
     /// A color that follows the system appearance.
-    private static func dyn(_ light: UInt32, _ dark: UInt32, alpha la: CGFloat = 1, _ da: CGFloat = 1) -> NSColor {
+    static func dyn(_ light: UInt32, _ dark: UInt32, alpha la: CGFloat = 1, _ da: CGFloat = 1) -> NSColor {
         NSColor(name: nil) { a in
             a.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? rgb(dark, da) : rgb(light, la)
         }

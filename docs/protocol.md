@@ -75,6 +75,16 @@ The CLI errors on a flag the command doesn't read (`dodo wait ID --date fri`) in
 {"id": "r7d2ka", "title": "", "body": "…", "tags": [], "pinned": false, "archived": false, "created_at": 0, "modified_at": 0}
 ```
 
+### Project
+
+```json
+{"id": "p4k9sd", "name": "Harbor book", "outcome": "Manuscript to Dana by March 1", "color": "brass", "zone": "now", "moved_at": 0, "idle_days": 0, "played": ["2026-11-24"], "weeks": ["2026-11-23"], "ended": null, "finished": null, "epitaph": ""}
+```
+
+- `zone` is `now`, `today`, `week`, `off` or `box`, after the overnight and Monday clearing.
+- `idle_days` counts days since the card was last in play, made, kept or put back.
+- `played` holds the days in Now or Today, and `weeks` the Mondays of the weeks on the table.
+
 ### Parse result
 
 ```json
@@ -182,6 +192,18 @@ PlanItem is `{"rank":1, "todo":Todo}`.
 | `note.edit` | `id`, `title?`, `body?`, `tags?`, `pinned?`, `archived?` | Note |
 | `note.delete` | `ids` | `{}` |
 | `note.to_todo` | `id` | Todo |
+
+### Projects
+
+| cmd | args | ok |
+|---|---|---|
+| `project.list` | none | `[Project]`, boxed cards included |
+| `project.add` | `name`, `outcome?`, `color?` (default the first unused one) | Project, in `off` |
+| `project.edit` | `id`, `name?`, `outcome?`, `color?` | Project |
+| `project.move` | `id`, and `zone` or `onto` (the id of a card to swap with) | Project. A full zone is an error, except Now, which swaps. Moving a boxed card to `off` puts it back |
+| `project.keep` | `id` | Project. Restarts `idle_days` |
+| `project.end` | `id`, `finished`, `epitaph?` | Project, in `box` |
+| `project.delete` | `id` | `{}` |
 
 ### Change log
 

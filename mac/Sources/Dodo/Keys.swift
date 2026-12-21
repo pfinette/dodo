@@ -11,6 +11,7 @@ private let anywhere: Section = ("Anywhere", [
     ("⌘P", "Command palette"),
     ("⌘⇧I", "Plan tomorrow"),
     ("⌘0", "The week"),
+    ("⌘J", "The project table"),
     ("⌘[ ⌘]", "Earlier or later week"),
     ("⌘1–⌘\(ViewKind.key(ViewKind.builtins.count - 1))", "Go to Inbox … Trash"),
     ("⌘/", "These shortcuts"),

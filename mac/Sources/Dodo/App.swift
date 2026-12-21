@@ -77,12 +77,18 @@ struct DodoApp: App {
                             .keyboardShortcut(KeyEquivalent(Character(ViewKind.key(i))), modifiers: .command)
                     }
                     Button("Week") { Store.shared.onWeek() }.keyboardShortcut("0")
+                    Button("Projects") { Store.shared.onProjects() }.keyboardShortcut("j")
                 }
             }
 
         Window("Week", id: "week") { WeekView() }
             .windowStyle(.hiddenTitleBar)
             .defaultSize(width: 1200, height: 720)
+            .restorationBehavior(.disabled)
+
+        Window("Projects", id: "projects") { ProjectsView() }
+            .windowStyle(.hiddenTitleBar)
+            .defaultSize(width: 1240, height: 840)
             .restorationBehavior(.disabled)
 
         Window("Keyboard Shortcuts", id: "keys") { KeysSheet(store: Store.shared) }

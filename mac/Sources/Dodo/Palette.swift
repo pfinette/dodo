@@ -183,6 +183,7 @@ final class PaletteModel: ObservableObject {
         add("New Note", "⌘N") { s.current = .notes; s.newItem() }
         add("Plan Tomorrow", "⌘⇧I") { PlanSession.shared.show() }
         add("Show Week", "⌘0") { s.onWeek() }
+        add("Show Projects", "⌘J") { s.onProjects() }
         add("Plan Today") { PlanSession.shared.show(today: true) }
         for (i, k) in ViewKind.builtins.enumerated() { add("Go to \(k.title)", "⌘\(ViewKind.key(i))") { s.current = k } }
         for t in s.pinnedTags { add("Go to \(t.name)") { s.current = .tag(t.name) } }

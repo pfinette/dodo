@@ -22,6 +22,7 @@ pub fn run(conn: &Connection, today: Date, format: &str) -> Res<Value> {
                 "tags": store::tags(conn)?,
                 "series": series,
                 "plans": plans,
+                "projects": crate::project::list(conn, today)?,
             });
             serde_json::to_string_pretty(&doc)? + "\n"
         }
@@ -96,6 +97,13 @@ fn markdown(conn: &Connection, today: Date, todos: &[Todo], notes: &[store::Note
             let tags: String = n.tags.iter().map(|t| format!(" #{t}")).collect();
             let title = if n.title.is_empty() { "(untitled)" } else { &n.title };
             let _ = write!(out, "\n### {title}{tags}\n\n{}\n", n.body.trim_end());
+        }
+    }
+    let projects = crate::project::list(conn, today)?;
+    if !projects.is_empty() {
+        out.push_str("\n## Projects\n\n");
+        for p in &projects {
+            let _ = writeln!(out, "- {} ({}) {}", p.name, p.zone, p.outcome);
         }
     }
     let mut days: BTreeMap<Date, Vec<&Todo>> = BTreeMap::new();

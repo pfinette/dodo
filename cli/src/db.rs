@@ -127,6 +127,21 @@ fn migrate(conn: &Connection) -> Res<()> {
          CREATE TABLE IF NOT EXISTS series_tag (series_id TEXT NOT NULL, tag_id TEXT NOT NULL, PRIMARY KEY (series_id, tag_id));
          CREATE TABLE IF NOT EXISTS plan (date TEXT PRIMARY KEY, session TEXT NOT NULL, created_at INTEGER NOT NULL);
          CREATE TABLE IF NOT EXISTS plan_item (date TEXT NOT NULL, todo_id TEXT NOT NULL, rank INTEGER NOT NULL, PRIMARY KEY (date, todo_id));
+         CREATE TABLE IF NOT EXISTS project (
+           id       TEXT PRIMARY KEY,
+           name     TEXT NOT NULL,
+           outcome  TEXT NOT NULL DEFAULT '',
+           color    TEXT NOT NULL,
+           zone     TEXT NOT NULL,
+           moved    TEXT NOT NULL,
+           moved_at INTEGER NOT NULL,
+           fresh    TEXT NOT NULL,
+           played   TEXT NOT NULL DEFAULT '[]',
+           weeks    TEXT NOT NULL DEFAULT '[]',
+           ended    TEXT,
+           finished INTEGER,
+           epitaph  TEXT NOT NULL DEFAULT ''
+         );
          CREATE TABLE IF NOT EXISTS batch (
            id      INTEGER PRIMARY KEY,
            at      INTEGER NOT NULL,
