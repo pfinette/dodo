@@ -6,12 +6,11 @@ private typealias Section = (title: String, keys: [(String, String)])
 
 private let anywhere: Section = ("Anywhere", [
     ("⌃Space", "Quick entry, from any app"),
-    ("⌘N", "New todo or note"),
+    ("⌘N", "New todo, note or project"),
     ("⌘F", "Search"),
     ("⌘P", "Command palette"),
-    ("⌘⇧I", "Plan tomorrow"),
     ("⌘0", "The week"),
-    ("⌘J", "The project table"),
+    ("⌘J", "GYSHIDO"),
     ("⌘[ ⌘]", "Earlier or later week"),
     ("⌘1–⌘\(ViewKind.key(ViewKind.builtins.count - 1))", "Go to Inbox … Trash"),
     ("⌘/", "These shortcuts"),
@@ -27,7 +26,8 @@ private let list: Section = ("List", [
     ("⌘S", "Reschedule"),
     ("⌫", "Delete"),
     ("⌘Z", "Undo"),
-    ("⌥↑ ⌥↓", "Rank in today's plan"),
+    ("1–6", "Rank for today, same key takes it off"),
+    ("0", "Take the rank off"),
 ])
 
 private let card: Section = ("Card", [
@@ -49,32 +49,6 @@ private let palette: Section = ("Palette", [
     ("↑ ↓", "Move, or ⌃N ⌃P"),
     ("↩", "Run"),
     ("Esc", "Close"),
-])
-
-private let planning: Section = ("Planning", [
-    ("↑ ↓ J K", "Move"),
-    ("↩ Space", "Pick or unpick"),
-    ("⇥", "Jump to plan and back"),
-    ("⌥↑ ⌥↓", "Rank the plan"),
-    ("T", "Date today"),
-    ("W", "Mark waiting, or nudge"),
-    ("⌘K", "Got it (waiting)"),
-    ("N", "Move to Notes"),
-    ("R", "Reschedule, then 1–4"),
-    ("⌫", "Delete, or drop from plan"),
-    ("/ ⌘F", "Search"),
-    ("⇧↩", "Add the search text as a todo"),
-    ("⌘↩", "Commit the plan"),
-    ("⌘Z", "Undo the last decision"),
-    ("Esc", "Clear search, or close"),
-])
-
-private let projects: Section = ("Projects", [
-    ("1 2 3 0", "Now, today, this week, off"),
-    ("↩", "Edit the card"),
-    ("⌘N", "New card"),
-    ("⌘Z", "Undo"),
-    ("Esc", "Close the editor, or the window"),
 ])
 
 /// A section caption on the sheet.
@@ -103,15 +77,14 @@ struct KeysSheet: View {
         }
         .padding(.horizontal, 28)
         .padding(.vertical, 24)
-        .frame(width: 940)
+        .frame(width: 640)
         .background(Color(Theme.body))
     }
 
     private var columns: some View {
         HStack(alignment: .top, spacing: 32) {
             column { group(anywhere); group(list); tagGroup }
-            column { group(card); group(quickEntry); group(palette); group(projects) }
-            column { group(planning) }
+            column { group(card); group(quickEntry); group(palette) }
         }
     }
 

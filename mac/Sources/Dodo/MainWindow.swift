@@ -1,7 +1,7 @@
 import SwiftUI
 
-// The main window. The views sit on a slightly darker sidebar, the list fills the rest, and four
-// buttons sit under it.
+// The main window. The views sit on a slightly darker sidebar, the list or the GYSHIDO page fills the rest, and
+// three buttons sit under it.
 
 struct MainWindow: View {
     @ObservedObject var store = Store.shared
@@ -11,7 +11,10 @@ struct MainWindow: View {
         HStack(spacing: 0) {
             Sidebar(store: store).frame(width: 160).background(Color(Theme.side))
             VStack(spacing: 0) {
-                ListView(store: store).padding(.top, 56)
+                Group {
+                    if store.current == .projects { ProjectsPage(store: store) } else { ListView(store: store) }
+                }
+                .padding(.top, 56)
                 Footer(store: store)
             }
         }
@@ -28,10 +31,11 @@ struct MainWindow: View {
         .onAppear {
             AppDelegate.openMain = { [openWindow] in openWindow(id: "main") }
             store.onWeek = { [openWindow] in openWindow(id: "week") }
-            store.onProjects = { [openWindow] in openWindow(id: "projects") }
-            // Dev aid: DODO_OPEN=week|projects opens that window at launch, for screenshots.
-            if let id = ProcessInfo.processInfo.environment["DODO_OPEN"], ["week", "projects"].contains(id) {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { openWindow(id: id) }
+            // Dev aid: DODO_OPEN=week|projects shows that at launch, for screenshots.
+            switch ProcessInfo.processInfo.environment["DODO_OPEN"] {
+            case "week": DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { openWindow(id: "week") }
+            case "projects": store.current = .projects
+            default: break
             }
         }
     }
@@ -80,7 +84,8 @@ private struct Sidebar: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(ViewKind.builtins.enumerated()), id: \.offset) { i, kind in
-                    if kind != .untagged { item(kind, i).padding(.top, kind == .notes ? 20 : 0) }
+                    if kind == .notes { NavItem(store: store, kind: .projects, help: "⌘J").padding(.top, 20) }
+                    if kind != .untagged { item(kind, i) }
                 }
                 if !store.pinnedTags.isEmpty || showsUntagged { Color.clear.frame(height: 20) }
                 ForEach(store.pinnedTags) { tag in NavItem(store: store, kind: .tag(tag.name), help: "") }
@@ -141,8 +146,6 @@ private struct Footer: View {
             KeyButton(title: "New", help: "⌘N") { store.newItem() }
             KeyButton(title: "Search", help: "⌘F") { store.onSearch() }
             KeyButton(title: "Week", help: "⌘0") { store.onWeek() }
-            KeyButton(title: "Projects", help: "⌘J") { store.onProjects() }
-            KeyButton(title: "Plan", help: "⌘⇧I") { store.onPlan() }
         }
         .padding(.leading, Layout.left)
         .padding(.trailing, Layout.right)
@@ -159,6 +162,10 @@ private struct Footer: View {
             Button { store.showFocusMenu() } label: { Text("Focus on \(f)").meta(strong: true).lineLimit(1) }
                 .buttonStyle(.plain)
                 .help("Show another tag, or turn focus off")
+        } else if let p = store.pointed, p != store.projects.first, !p.outcome.isEmpty {
+            Text(p.outcome).meta().lineLimit(1)
+        } else if let hint = store.rankHint {
+            Text(hint).meta().lineLimit(1)
         } else if !store.phoneLive, store.lastPull != nil {
             TimelineView(.periodic(from: .now, by: 20)) { _ in
                 let m = store.minutesSincePull ?? 0

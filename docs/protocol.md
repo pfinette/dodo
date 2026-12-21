@@ -47,8 +47,7 @@ The CLI errors on a flag the command doesn't read (`dodo wait ID --date fri`) in
   "completed_at": null,
   "deleted_at": null,
   "age_days": 3,
-  "overdue_days": 0,
-  "carried": 0
+  "overdue_days": 0
 }
 ```
 
@@ -56,9 +55,8 @@ The CLI errors on a flag the command doesn't read (`dodo wait ID --date fri`) in
 - `age_days` counts calendar days since creation, or since a waiting todo started waiting.
 - `series` is `null` for a todo that doesn't repeat.
 - A fixed `rule` with an interval above 1 carries `DTSTART=YYYY-MM-DD`, its first instance. Every later instance falls on that grid.
-- `source` is the actor that created it: `pascal`, `claude`, `cli`, `phone` or `things`.
+- `source` is the actor that created it: `pascal`, `claude`, `cli`, `phone` or `things`. Todos from the import that is now gone still carry `things`.
 - `overdue_days` is today minus `date` when positive, else 0.
-- `carried` counts the day plans before its latest one that held this todo.
 - `tags` are names, sorted by the tags' `sort` order.
 
 ### Tag
@@ -78,12 +76,10 @@ The CLI errors on a flag the command doesn't read (`dodo wait ID --date fri`) in
 ### Project
 
 ```json
-{"id": "p4k9sd", "name": "Harbor book", "outcome": "Manuscript to Dana by March 1", "color": "brass", "zone": "now", "moved_at": 0, "idle_days": 0, "played": ["2026-11-24"], "weeks": ["2026-11-23"], "ended": null, "finished": null, "epitaph": ""}
+{"id": "p4k9sd", "name": "Harbor book", "outcome": "Manuscript to Dana by March 1"}
 ```
 
-- `zone` is `now`, `today`, `week`, `off` or `box`, after the overnight and Monday clearing.
-- `idle_days` counts days since the card was last in play, made, kept or put back.
-- `played` holds the days in Now or Today, and `weeks` the Mondays of the weeks on the table.
+`outcome` is what done looks like, or empty.
 
 ### Parse result
 
@@ -115,7 +111,8 @@ The CLI errors on a flag the command doesn't read (`dodo wait ID --date fri`) in
 | `todo.complete` | `ids` | `{"todos":[Todo], "next":[Todo]}`, where `next` holds new repeat instances. Works on open and waiting todos |
 | `todo.reopen` | `ids` | `{"todos":[Todo]}`. Works on done and deleted todos |
 | `todo.delete` | `ids` | `{"todos":[Todo], "next":[Todo]}`. Deleting a repeat instance skips to the next one |
-| `todo.date` | `ids`, `date`, `unplan?` | `{"todos":[Todo]}`. A null date on a waiting todo is an error. `unplan` also takes the todos off the plans of today and later, except the plan of `date` |
+| `todo.date` | `ids`, `date` | `{"todos":[Todo]}`. A null date on a waiting todo is an error. A todo that leaves today loses its rank |
+| `todo.rank` | `id` or `ids`, `rank` (1 to 6, or `null` for none) | `{"todos":[Todo], "plan":[PlanItem]}`. Several `ids` take the ranks from `rank` on. A taken rank pushes its todo down to the next gap, and past 6 off the list. An undated or later todo gets today's date. A waiting or done todo is an error |
 | `todo.wait` | `ids`, `on?` (default true), `date?` | `{"todos":[Todo]}`. On marks open todos waiting until `date`, default a week out. On a waiting todo it only moves the date, when one is given. Off makes waiting todos open and keeps their date. Other todos are skipped |
 | `todo.tag` | `ids`, `add?`, `remove?`, `toggle?` (tag names), `scope?` | `{"todos":[Todo]}`. Unknown names create the tag. Toggle removes the tag when every todo has it, else adds it to all |
 | `todo.repeat` | `id`, `repeat` (rule text such as `every 2 weeks`, or `null` to end the series). Any other value is an error | Todo |
@@ -130,14 +127,14 @@ The CLI errors on a flag the command doesn't read (`dodo wait ID --date fri`) in
 | cmd | args | ok |
 |---|---|---|
 | `view` | `name`, `tags?` (focus filter, any of), `source?`, `q?`, `limit?` | `{"name":…, "todos":[Todo], "plan":[PlanItem]?}` |
-| `counts` | `tags?` | `{"inbox":2, "today":7, "overdue":3, "scheduled":31, "anytime":14, "waiting":4, "untagged":6, "notes":12, "plan_done":2, "plan_total":6, "tags":{"work":5}}` |
+| `counts` | `tags?` | `{"inbox":2, "today":7, "overdue":3, "scheduled":31, "anytime":14, "waiting":4, "untagged":6, "notes":12, "tags":{"work":5}}` |
 | `search` | `q` | `{"todos":[Todo], "notes":[Note]}`. Open and done todos, open first, at most 100. Deleted todos are left out. Matching ignores case for all of Unicode |
 
 View names:
 
 | name | todos |
 |---|---|
-| `today` | open or waiting, dated today or earlier and not in today's plan, oldest date first. `plan` holds today's plan |
+| `today` | open or waiting, dated today or earlier and not ranked, oldest date first. `plan` holds the ranked ones |
 | `inbox` | open, no date, no tags |
 | `scheduled` | open with any date, by date |
 | `anytime` | open, no date, at least one tag |
@@ -148,19 +145,7 @@ View names:
 | `trash` | deleted, newest first. Purged after 30 days |
 | `overdue` | open, dated before today |
 
-### Plans (Ivy Lee)
-
-PlanItem is `{"rank":1, "todo":Todo}`.
-
-| cmd | args | ok |
-|---|---|---|
-| `plan.show` | `date?` (default today) | `{"date":…, "items":[PlanItem]}` |
-| `plan.candidates` | `date?` (default tomorrow) | `{"date":…, "groups":[{"key":"carried","todos":[Todo]}, …]}` |
-| `plan.set` | `date?` (default tomorrow), `ids` (ranked) | the plan, as `plan.show` returns it. A waiting todo in `ids` is an error |
-
-- Candidate groups come in the order of SPEC 3.83: `carried`, `dated`, `overdue`, `waiting`, `inbox`, `rest`. A todo appears in the first group that holds it, so `rest` holds every open todo the others don't, undated newest first, then dated by date.
-- `carried` holds the open items of the latest earlier plan. `dated` holds todos dated on the plan's date. `overdue` holds todos dated before the plan's date. `waiting` holds waiting todos due by the plan's date, for review only. The other groups hold open todos.
-- An AI proposes a plan by calling `plan.set` as `claude`. The planning session opens pre-filled with it, and Pascal's commit replaces it.
+PlanItem is `{"rank":1, "todo":Todo}`. Finished todos come first, with `rank` 0, in the order they were finished.
 
 ### Calendar
 
@@ -179,7 +164,7 @@ PlanItem is `{"rank":1, "todo":Todo}`.
 |---|---|---|
 | `tag.list` | | `[Tag]` |
 | `tag.add` | `name`, `letter?`, `pinned?` | Tag |
-| `tag.edit` | `name`, `rename?`, `letter?` (`null` clears, never `j` or `k`), `pinned?`, `sort?` | Tag |
+| `tag.edit` | `name`, `rename?`, `letter?` (`null` clears, one letter, never `j` or `k`), `pinned?`, `sort?` | Tag |
 | `tag.merge` | `name`, `into` | Tag `into`. Every todo, note and series with `name` gets `into`, then `name` is deleted |
 | `tag.delete` | `name` | `{}` |
 
@@ -197,12 +182,10 @@ PlanItem is `{"rank":1, "todo":Todo}`.
 
 | cmd | args | ok |
 |---|---|---|
-| `project.list` | none | `[Project]`, boxed cards included |
-| `project.add` | `name`, `outcome?`, `color?` (default the first unused one) | Project, in `off` |
-| `project.edit` | `id`, `name?`, `outcome?`, `color?` | Project |
-| `project.move` | `id`, and `zone` or `onto` (the id of a card to swap with) | Project. A full zone is an error, except Now, which swaps. Moving a boxed card to `off` puts it back |
-| `project.keep` | `id` | Project. Restarts `idle_days` |
-| `project.end` | `id`, `finished`, `epitaph?` | Project, in `box` |
+| `project.list` | none | `[Project]`, first on top |
+| `project.add` | `name`, `outcome?` | Project, at the end |
+| `project.edit` | `id`, `name?`, `outcome?` | Project |
+| `project.move` | `id`, `to` (its new place, from 0) | `[Project]` |
 | `project.delete` | `id` | `{}` |
 
 ### Change log
@@ -221,4 +204,3 @@ Undo refuses when a row in the batch has changed since. `force` overrides. A tag
 | `parse` | `text` | Parse result. Reads nothing, writes nothing |
 | `capture.import` | `items`: `[{id, text, created_at?}]` | `{"imported":2, "todos":[Todo]}`. Writes as `phone`. Every id lands in `capture_seen`, and an id already there is skipped, so the caller deletes all it sent after success. A capture longer than one line or 1,000 characters is imported unparsed (SPEC 3.25) |
 | `export` | `format` (`json` or `md`) | `{"text":…}` |
-| `import.things` | `path` | `{"todos":n, "notes":n, "skipped":n}` |

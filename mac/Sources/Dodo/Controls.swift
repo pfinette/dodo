@@ -104,7 +104,7 @@ final class PopMenu: NSObject {
 }
 
 /// A month calendar in a small modal panel. Arrow keys move the day, Return sets it, Esc cancels.
-/// It replaces NSDatePicker in an alert, whose system-blue day and buttons broke the flat form.
+/// It replaces NSDatePicker in an alert, whose system-blue day and buttons didn't match.
 /// The panel opens on the next run-loop turn. Opened inside a menu or button action, it ignores mouse clicks.
 @MainActor func pickDay(_ initial: Date, then set: @escaping (Date) -> Void) {
     DispatchQueue.main.async { if let day = runDayPicker(initial) { set(day) } }

@@ -7,7 +7,7 @@ use crate::parse;
 use crate::repeat::{self, Mode};
 use crate::store::{self, key, row, NewTodo};
 use crate::views::{self, Filter};
-use crate::{agenda, capture, export, fetch, plan, project, things};
+use crate::{agenda, capture, export, fetch, plan, project};
 use rusqlite::Connection;
 use serde_json::{json, Map, Value};
 
@@ -25,8 +25,6 @@ pub fn dispatch(conn: &mut Connection, ctx: &Ctx, cmd: &str, args: &Value) -> Re
         "view" => return views::view(conn, today, a.str("name")?, &a.filter()?, a.int("limit")),
         "counts" => return views::counts(conn, today, &a.filter()?),
         "search" => return views::search(conn, today, a.str("q")?),
-        "plan.show" => return plan::show(conn, today, a.date("date", today)?.flatten().unwrap_or(today)),
-        "plan.candidates" => return plan::candidates(conn, today, plan_date(&a, today)?),
         "agenda" => return agenda::show(conn, a.date("date", today)?.flatten().unwrap_or(today), a.int("days"), today),
         "tag.list" => return store::tags(conn),
         "note.list" => {
@@ -38,12 +36,11 @@ pub fn dispatch(conn: &mut Connection, ctx: &Ctx, cmd: &str, args: &Value) -> Re
             }
             return Ok(json!(store::notes(conn, &sql, &params)?));
         }
-        "project.list" => return Ok(json!(project::list(conn, today)?)),
+        "project.list" => return Ok(json!(project::list(conn)?)),
         "log" => return log::list(conn, a.int("limit").unwrap_or(50), a.opt_str("actor")),
         "parse" => return Ok(parsed_json(&parse::parse(a.str("text")?, today))),
         "export" => return export::run(conn, today, a.opt_str("format").unwrap_or("json")),
         "capture.import" => return capture::import(conn, a.0["items"].as_array().map_or(&[][..], Vec::as_slice), a.bool("dry_run")),
-        "import.things" => return things::import(conn, a.str("path")?, a.bool("dry_run")),
         _ => {}
     }
 
@@ -147,6 +144,9 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
                         store::update_todo(tx, &other, row(vec![("state", json!("deleted")), ("deleted_at", json!(now))]))?;
                     }
                 }
+
+                // Its number may be taken by now, so it comes back without one.
+                plan::unrank(tx, &id)?;
                 store::update_todo(
                     tx,
                     &id,
@@ -165,17 +165,6 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
                     return err("a waiting todo needs a date");
                 }
                 store::update_todo(tx, &id, row(vec![("date", json!(date.map(|d| d.to_string())))]))?;
-
-                // A todo moved to another day leaves the plans it was in. Past plans are history and stay.
-                if a.bool("unplan") {
-                    let plans: Vec<String> = tx
-                        .prepare("SELECT date FROM plan_item WHERE todo_id = ?1 AND date >= ?2 AND date IS NOT ?3")?
-                        .query_map((&id, today.to_string(), date.map(|d| d.to_string())), |r| r.get(0))?
-                        .collect::<Result<_, _>>()?;
-                    for d in plans {
-                        tx.delete("plan_item", &[("date", json!(d)), ("todo_id", json!(id))])?;
-                    }
-                }
                 todos.push(store::todo(tx, today, &id)?);
             }
             let when = date.map(|d| d.to_string()).unwrap_or_else(|| "no date".into());
@@ -230,6 +219,18 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
             let what: Vec<String> = changes.iter().map(|(t, on)| format!("{}{t}", if *on { "+" } else { "-" })).collect();
             (format!("{} {}", summary("tag", &todos), what.join(" ")), json!({ "todos": todos }))
         }
+        "todo.rank" => {
+            let ids = a.ids()?;
+            let rank = match a.0.get("rank") {
+                None => return err("missing 'rank' (1 to 6, or null to take it off)"),
+                Some(Value::Null) => None,
+                Some(_) => Some(a.int("rank").ok_or_else(|| Error("'rank' must be a number".into()))?),
+            };
+            plan::rank(tx, &ids, rank)?;
+            let todos = ids.iter().map(|id| store::todo(tx, today, id)).collect::<Res<Vec<_>>>()?;
+            let what = rank.map_or("off".into(), |n| n.to_string());
+            (format!("{} {what}", summary("rank", &todos)), json!({ "todos": todos, "plan": plan::items(tx, today)? }))
+        }
         "todo.repeat" => {
             let id = a.str("id")?;
             let t = store::todo(tx, today, id)?;
@@ -283,15 +284,6 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
                 todos.push(t);
             }
             (summary("to note", &todos), json!({ "notes": notes }))
-        }
-        "plan.set" => {
-            let date = plan_date(a, today)?;
-            let ids = a.strs("ids")?;
-            if ids.iter().any(|id| ids.iter().filter(|x| *x == id).count() > 1) {
-                return err("a todo can be in the plan only once");
-            }
-            plan::set(tx, date, &ids)?;
-            (format!("plan {date}: {} items", ids.len()), plan::show(tx, today, date)?)
         }
         "tag.add" => {
             let name = store::tag_name(a.str("name")?)?;
@@ -449,7 +441,7 @@ fn note_label(n: &store::Note) -> String {
     if n.title.is_empty() { n.body.lines().next().unwrap_or("").to_string() } else { n.title.clone() }
 }
 
-pub fn insert_note(tx: &mut Tx, title: &str, body: &str, tags: &[String]) -> Res<String> {
+fn insert_note(tx: &mut Tx, title: &str, body: &str, tags: &[String]) -> Res<String> {
     let id = db::new_id(tx, "note")?;
     let now = tx.now;
     tx.insert(
@@ -471,19 +463,14 @@ pub fn insert_note(tx: &mut Tx, title: &str, body: &str, tags: &[String]) -> Res
     Ok(id)
 }
 
-/// The day a plan command works on: `date`, default tomorrow (SPEC 3.81).
-fn plan_date(a: &Args, today: Date) -> Res<Date> {
-    Ok(a.date("date", today)?.flatten().unwrap_or(today.add_days(1)))
-}
-
 fn tag_fields(tx: &mut Tx, id: &str, a: &Args) -> Res<()> {
     let mut set = Map::new();
     if let Some(v) = a.0.get("letter") {
         let letter = match v.as_str() {
             Some(s) => {
                 let s = s.to_lowercase();
-                if s.chars().count() != 1 || !s.chars().all(|c| c.is_ascii_alphanumeric()) {
-                    return err("a tag letter is one letter or digit");
+                if s.chars().count() != 1 || !s.chars().all(|c| c.is_ascii_alphabetic()) {
+                    return err("a tag letter is one letter, since digits rank todos");
                 }
                 if s == "j" || s == "k" {
                     return err("j and k move the cursor, so no tag can have them");
@@ -514,7 +501,7 @@ fn tag_fields(tx: &mut Tx, id: &str, a: &Args) -> Res<()> {
     Ok(())
 }
 
-// Adding todos, shared with the phone importer and the Things import.
+// Adding todos, shared with the phone importer.
 
 pub struct NewAdd {
     pub todo: NewTodo,

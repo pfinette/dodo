@@ -41,24 +41,17 @@ final class WeekModel: ObservableObject {
     private func fetch(_ dates: [String]) async throws {
         let today = Dates.today
         let filter = Store.shared.focus.map { ["tags": [$0]] } ?? [:]
-        func view(_ name: String, _ args: [String: Any] = [:]) async throws -> [Todo] {
-            try await bus.call("view", args.merging(filter) { a, _ in a }.merging(["name": name]) { a, _ in a }, as: ViewResult.self).todos
+        func view(_ name: String, _ args: [String: Any] = [:]) async throws -> ViewResult {
+            try await bus.call("view", args.merging(filter) { a, _ in a }.merging(["name": name]) { a, _ in a }, as: ViewResult.self)
         }
-        let dated = try await view("scheduled") + view("waiting")
-        let undated = try await view("anytime") + view("inbox")
+        let dated = try await view("scheduled").todos + view("waiting").todos
+        let undated = try await view("anytime").todos + view("inbox").todos
         // shortcut: earlier weeks show what the last 500 finished todos hold, page the logbook if that runs short.
-        let done = try await view("logbook", ["limit": 500])
-        var plans: [String: [PlanItem]] = [:]
-
-        // Tomorrow's plan counts in every week, so its steps never show as undated.
-        for d in Set(dates + [today, Dates.tomorrow]) where d >= today {
-            plans[d] = try await bus.call("plan.show", ["date": d], as: Plan.self).items
-                .filter { i in Store.shared.focus.map(i.todo.tags.contains) ?? true }
-        }
+        let done = try await view("logbook", ["limit": 500]).todos
+        let ranked = try await view("today").plan ?? []
         guard days.map(\.date) == dates else { return }
-        days = dates.map { Self.day($0, today: today, plan: plans[$0] ?? [], dated: dated, done: done) }
-        let planned = Set(plans.values.joined().map(\.todo.id))
-        shelf = undated.filter { !planned.contains($0.id) }
+        days = dates.map { Self.day($0, today: today, plan: $0 == today ? ranked : [], dated: dated, done: done) }
+        shelf = undated
     }
 
     /// One day's column. Late todos sit in today, and a past day holds only what was finished on it.
@@ -88,7 +81,7 @@ final class WeekModel: ObservableObject {
         guard let id = ids.first, days.contains(where: { $0.holds(id) }) || shelf.contains(where: { $0.id == id }) else { return false }
         if let date { if days.first(where: { $0.date == date })?.holds(id) ?? false { return false } }
         else if shelf.contains(where: { $0.id == id }) { return false }
-        write("todo.date", ["ids": [id], "date": date ?? NSNull(), "unplan": true])
+        write("todo.date", ["ids": [id], "date": date ?? NSNull()])
         return true
     }
 

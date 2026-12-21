@@ -156,65 +156,75 @@ fn dry_run_leaves_nothing_behind() {
     assert_eq!(t.ok("log", json!({})), json!([]));
 }
 
-#[test]
-fn plans_rank_and_candidates_follow_3_83() {
-    let mut t = T::new();
-    let a = t.add("Carried item");
-    let b = t.ok("todo.add", json!({ "text": "Ship it", "date": "2026-11-25" }))["id"].as_str().unwrap().to_string();
-    let c = t.ok("todo.add", json!({ "text": "Overdue", "date": "2026-11-01" }))["id"].as_str().unwrap().to_string();
-    let d = t.add("In the inbox");
-    let filed = t.add("Filed away #work");
-    let later = t.add("Filed later #work");
-    t.ok("plan.set", json!({ "ids": [a, c], "date": "today" }));
-    let today = t.ok("view", json!({ "name": "today" }));
-    assert_eq!(today["plan"][0]["todo"]["id"], json!(a));
-    assert_eq!(today["todos"], json!([]), "plan items leave the rest of Today");
-    let groups = t.ok("plan.candidates", json!({}))["groups"].clone();
-    let keys: Vec<(String, Vec<String>)> = groups
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|g| {
-            let ids = g["todos"].as_array().unwrap().iter().map(|t| t["id"].as_str().unwrap().to_string()).collect();
-            (g["key"].as_str().unwrap().to_string(), ids)
-        })
-        .collect();
-    assert_eq!(
-        keys,
-        [
-            ("carried".to_string(), vec![a.clone(), c.clone()]),
-            ("dated".to_string(), vec![b.clone()]),
-            ("overdue".to_string(), vec![]),
-            ("waiting".to_string(), vec![]),
-            ("inbox".to_string(), vec![d.clone()]),
-            ("rest".to_string(), vec![later.clone(), filed.clone()]),
-        ]
-    );
-    let plan = t.ok("plan.set", json!({ "ids": [b, a] }));
-    assert_eq!(plan["date"], "2026-11-25");
-    assert_eq!(plan["items"][1]["todo"]["carried"], 1);
-    assert!(t.err("plan.set", json!({ "ids": [d, d] })).contains("once"));
+fn ranked(t: &mut T) -> Vec<(i64, String)> {
+    let plan = t.ok("view", json!({ "name": "today" }))["plan"].clone();
+    plan.as_array().unwrap().iter().map(|i| (i["rank"].as_i64().unwrap(), i["todo"]["title"].as_str().unwrap().into())).collect()
 }
 
 #[test]
-fn a_todo_moved_to_another_day_leaves_its_plan_in_one_undo() {
+fn ranks_stay_as_pressed_and_push_down_to_the_next_gap() {
     let mut t = T::new();
-    let (a, b) = (t.add("Step one"), t.add("Step two"));
-    for day in ["2026-11-23", "today", "tomorrow"] {
-        t.ok("plan.set", json!({ "ids": [a, b], "date": day }));
-    }
-    let steps = |t: &mut T, day: &str| t.ok("plan.show", json!({ "date": day }))["items"].as_array().unwrap().len();
-    t.ok("todo.date", json!({ "ids": [a], "date": "tomorrow", "unplan": true }));
-    assert_eq!((steps(&mut t, "2026-11-23"), steps(&mut t, "today"), steps(&mut t, "tomorrow")), (2, 1, 2));
-    t.ok("undo", json!({}));
-    assert_eq!(steps(&mut t, "today"), 2);
-    assert!(t.ok("todo.show", json!({ "id": a }))["date"].is_null());
+    let ids: Vec<String> = ["A", "B", "C", "D", "E", "F", "G"]
+        .iter()
+        .map(|n| t.ok("todo.add", json!({ "text": n, "date": "today" }))["id"].as_str().unwrap().to_string())
+        .collect();
+    let put = |t: &mut T, i: usize, n: i64| t.ok("todo.rank", json!({ "id": ids[i], "rank": n }));
+    let show = |t: &mut T| ranked(t).iter().map(|(n, s)| format!("{n}{s}")).collect::<String>();
 
-    // Without a date it leaves every plan from today on. Without `unplan` a plan keeps its step (3.85).
-    t.ok("todo.date", json!({ "ids": [a], "date": null, "unplan": true }));
-    assert_eq!((steps(&mut t, "today"), steps(&mut t, "tomorrow")), (1, 1));
-    t.ok("todo.date", json!({ "ids": [b], "date": "fri" }));
-    assert_eq!(steps(&mut t, "today"), 1);
+    // Pressed 3, 2, 1, with gaps left alone.
+    put(&mut t, 0, 5);
+    put(&mut t, 1, 2);
+    put(&mut t, 2, 1);
+    assert_eq!(show(&mut t), "1C2B5A");
+    assert_eq!(t.titles("today"), ["D", "E", "F", "G"]);
+
+    // A taken number moves its todo down, only as far as the gap.
+    put(&mut t, 3, 1);
+    assert_eq!(show(&mut t), "1D2C3B5A");
+    put(&mut t, 0, 2);
+    assert_eq!(show(&mut t), "1D2A3C4B");
+
+    // The seventh falls back to the tray, and one undo brings it all back.
+    put(&mut t, 4, 5);
+    put(&mut t, 5, 6);
+    put(&mut t, 6, 1);
+    assert_eq!(show(&mut t), "1G2D3A4C5B6E");
+    assert_eq!(t.titles("today"), ["F"]);
+    t.ok("undo", json!({}));
+    assert_eq!(show(&mut t), "1D2A3C4B5E6F");
+
+    // A finished todo gives up its number and stays on top. Reopened, it goes to the tray.
+    t.ok("todo.complete", json!({ "ids": [ids[3]] }));
+    put(&mut t, 6, 1);
+    assert_eq!(show(&mut t), "0D1G2A3C4B5E6F");
+    t.ok("todo.reopen", json!({ "ids": [ids[3]] }));
+    assert_eq!(show(&mut t), "1G2A3C4B5E6F");
+    t.ok("todo.rank", json!({ "id": ids[6], "rank": null }));
+    assert_eq!(show(&mut t), "2A3C4B5E6F");
+
+    // Several take consecutive numbers.
+    t.ok("todo.rank", json!({ "ids": [ids[5], ids[4]], "rank": 1 }));
+    assert_eq!(show(&mut t), "1F2E3A4C5B");
+    assert!(t.err("todo.rank", json!({ "id": ids[0], "rank": 7 })).contains("1 to 6"));
+    assert!(t.err("todo.rank", json!({ "ids": [ids[0], ids[1]], "rank": 6 })).contains("1 to 6"));
+}
+
+#[test]
+fn ranking_puts_a_todo_in_today_and_leaving_today_drops_the_rank() {
+    let mut t = T::new();
+    let inbox = t.add("From the inbox");
+    let later = t.ok("todo.add", json!({ "text": "Later", "date": "2026-12-01" }))["id"].as_str().unwrap().to_string();
+    let late = t.ok("todo.add", json!({ "text": "Late", "date": "2026-11-01" }))["id"].as_str().unwrap().to_string();
+    let out = t.ok("todo.rank", json!({ "ids": [inbox, later, late], "rank": 1 }));
+    let dates: Vec<_> = out["todos"].as_array().unwrap().iter().map(|t| t["date"].as_str().unwrap()).collect();
+    assert_eq!(dates, ["2026-11-24", "2026-11-24", "2026-11-01"]);
+
+    t.ok("todo.date", json!({ "ids": [inbox], "date": "tomorrow" }));
+    t.ok("todo.wait", json!({ "ids": [later] }));
+    assert_eq!(ranked(&mut t), [(3, "Late".into())]);
+    t.ok("undo", json!({}));
+    t.ok("todo.edit", json!({ "id": late, "date": null }));
+    assert_eq!(ranked(&mut t), [(2, "Later".into())]);
 }
 
 #[test]
@@ -230,6 +240,7 @@ fn tags_toggle_across_a_selection() {
     t.ok("tag.add", json!({ "name": "call" }));
     assert!(t.err("tag.edit", json!({ "name": "call", "letter": "w" })).contains("belongs to work"));
     assert!(t.err("tag.edit", json!({ "name": "call", "letter": "K" })).contains("move the cursor"));
+    assert!(t.err("tag.edit", json!({ "name": "call", "letter": "7" })).contains("rank"));
 }
 
 #[test]
@@ -258,13 +269,13 @@ fn search_finds_todos_notes_and_tags() {
 }
 
 #[test]
-fn undoing_an_add_that_a_plan_holds_keeps_today_working() {
+fn undoing_an_add_that_a_rank_holds_keeps_today_working() {
     let mut t = T::new();
     let id = t.add("Short-lived");
-    t.ok("plan.set", json!({ "ids": [id], "date": "today" }));
+    t.ok("todo.rank", json!({ "id": id, "rank": 1 }));
     t.ok("undo", json!({ "batch": 1, "force": true }));
     assert_eq!(t.ok("view", json!({ "name": "today" }))["plan"], json!([]));
-    assert_eq!(t.ok("counts", json!({}))["plan_total"], 0);
+    assert_eq!(t.ok("counts", json!({}))["today"], 0);
 }
 
 #[test]
@@ -390,14 +401,14 @@ fn dry_runs_return_no_batch() {
 }
 
 #[test]
-fn focus_narrows_the_plan_too() {
+fn focus_narrows_the_ranks_too() {
     let mut t = T::new();
     let w = t.add("Work thing #work");
     let p = t.add("Home thing #home");
-    t.ok("plan.set", json!({ "ids": [w, p], "date": "today" }));
+    t.ok("todo.rank", json!({ "ids": [w, p], "rank": 1 }));
     let today = t.ok("view", json!({ "name": "today", "tags": ["work"] }));
     assert_eq!(today["plan"].as_array().unwrap().len(), 1);
-    assert_eq!(t.ok("counts", json!({ "tags": ["work"] }))["plan_total"], 1);
+    assert_eq!(t.ok("counts", json!({ "tags": ["work"] }))["today"], 1);
 }
 
 #[test]
@@ -545,10 +556,6 @@ fn waiting_todos_leave_lists_and_come_back_when_due() {
     assert_eq!(t.titles("waiting"), ["Quote from roofer", "Proposal to Becky", "Ask Dad"]);
     assert_eq!(t.titles("tag:work"), ["Quote from roofer", "Proposal to Becky"]);
     assert_eq!(t.ok("counts", json!({}))["waiting"], 3);
-    let cands = t.ok("plan.candidates", json!({}));
-    let picked: Vec<_> = cands["groups"].as_array().unwrap().iter().filter(|g| !g["todos"].as_array().unwrap().is_empty()).collect();
-    assert_eq!(picked.len(), 1);
-    assert_eq!((picked[0]["key"].as_str(), picked[0]["todos"][0]["title"].as_str()), (Some("waiting"), Some("Quote from roofer")));
 
     // Nudge keeps the date, so the todo sits in Today as an open todo.
     let qid = q["id"].as_str().unwrap();
@@ -572,13 +579,13 @@ fn fixed_repeat_keeps_its_grid_when_a_todo_moves() {
 }
 
 #[test]
-fn waiting_todos_keep_their_date_and_stay_unplanned() {
+fn waiting_todos_keep_their_date_and_stay_unranked() {
     let mut t = T::new();
     let id = t.add("Proposal");
     t.ok("todo.wait", json!({ "ids": [id] }));
     assert!(t.err("todo.date", json!({ "ids": [id], "date": null })).contains("needs a date"));
     assert!(t.err("todo.edit", json!({ "id": id, "date": null })).contains("needs a date"));
-    assert!(t.err("plan.set", json!({ "ids": [id] })).contains("waiting"));
+    assert!(t.err("todo.rank", json!({ "id": id, "rank": 1 })).contains("waiting"));
 }
 
 #[test]

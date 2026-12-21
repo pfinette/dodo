@@ -13,8 +13,6 @@ enum Theme {
     static let soft = dyn(0x62625E, 0xA6A59E)
     /// Rings, ticks and past meetings.
     static let mark = dyn(0xB4B4AE, 0x7E7D77)
-    /// A free spot on the project table.
-    static let slot = dyn(0xE2E2DD, 0x232321)
     /// A switch's track.
     static let quiet = dyn(0xDADAD5, 0x484844)
     /// The selection and an opened todo or note.
@@ -48,6 +46,11 @@ enum Theme {
             ?? .monospacedDigitSystemFont(ofSize: size, weight: weight)
     }
 
+    /// gyshido.com's typeface, for the GYSHIDO page. It is a paid font too, so this is nil without it.
+    static func brutal(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont? {
+        NSFont(name: weight == .regular ? "BrutalType" : weight == .medium ? "BrutalType-Medium" : "BrutalType-ExtraBold", size: size)
+    }
+
     /// Letter spacing for Akkurat's headlines. The system font tightens itself, and a kern of 0 would stop that.
     static func kern(_ size: CGFloat) -> CGFloat? { akkurat && size > 16 ? -size * 0.018 : nil }
 
@@ -78,6 +81,10 @@ struct Sans {
 
     static func sans(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> Sans {
         Sans(font: Font(Theme.sans(size, weight)), drop: Theme.akkurat ? size * 0.2 : 0, kern: Theme.kern(size))
+    }
+
+    static func brutal(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> Sans {
+        Theme.brutal(size, weight).map { Sans(font: Font($0), drop: 0, kern: nil) } ?? .sans(size, weight)
     }
 }
 

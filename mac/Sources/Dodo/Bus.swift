@@ -59,14 +59,14 @@ final class Bus: ObservableObject {
 
     /// Sends one command and returns its reply line. Fails after 30 s, so a lost reply can't hang a caller.
     private func send(_ cmd: String, _ args: [String: Any]) async throws -> Data {
-        guard let stdin else { throw CoreError(message: "CORE OFFLINE") }
+        guard let stdin else { throw CoreError(message: "Dodo's core isn't answering") }
         let id = nextID
         nextID += 1
         let line = try JSONSerialization.data(withJSONObject: ["id": id, "cmd": cmd, "args": args])
         timeouts[id] = Task {
             do { try await Task.sleep(nanoseconds: 30_000_000_000) } catch { return }
             guard let cont = take(id) else { return }
-            cont.resume(throwing: CoreError(message: "CORE TIMEOUT"))
+            cont.resume(throwing: CoreError(message: "Dodo's core took too long"))
             missed += 1
             if missed >= 2 { process?.terminate() }
         }
@@ -77,7 +77,7 @@ final class Bus: ObservableObject {
             // The serial queue keeps requests in order, and the throwing write avoids the uncatchable exception on a dead pipe.
             writer.async {
                 do { try stdin.write(contentsOf: line + Data([0x0A])) } catch {
-                    Task { @MainActor in self.take(id)?.resume(throwing: CoreError(message: "CORE OFFLINE")) }
+                    Task { @MainActor in self.take(id)?.resume(throwing: CoreError(message: "Dodo's core isn't answering")) }
                 }
             }
         }
@@ -142,7 +142,7 @@ final class Bus: ObservableObject {
         timeouts.values.forEach { $0.cancel() }
         timeouts.removeAll()
         missed = 0
-        for cont in failed.values { cont.resume(throwing: CoreError(message: "CORE OFFLINE")) }
+        for cont in failed.values { cont.resume(throwing: CoreError(message: "Dodo's core isn't answering")) }
         scheduleRestart()
     }
 

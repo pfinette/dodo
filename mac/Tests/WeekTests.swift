@@ -17,7 +17,7 @@ final class WeekTests: XCTestCase {
         func todo(_ id: String, _ date: String?, doneOn: String? = nil) -> Todo {
             let at = doneOn.flatMap { Dates.iso.date(from: $0) }.map { Int64($0.timeIntervalSince1970 + 43200) * 1000 }
             return Todo(id: id, title: "", notes: "", date: date, state: at == nil ? "open" : "done", tags: [], series: nil, source: "pascal",
-                        createdAt: 0, modifiedAt: 0, completedAt: at, deletedAt: nil, ageDays: 0, overdueDays: 0, carried: 0)
+                        createdAt: 0, completedAt: at, ageDays: 0, overdueDays: 0)
         }
         let finished = todo("a", nil, doneOn: "2026-11-24")
         let plan = [PlanItem(rank: 1, todo: finished), PlanItem(rank: 2, todo: todo("b", "2026-11-26"))]

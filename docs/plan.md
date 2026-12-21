@@ -1,6 +1,6 @@
 # Dodo — Stack, architecture and design proposal
 
-Proposal for review. Approved parts move to `docs/decisions.md` and `SPEC.md`. Everything here is approved (D20–D26). Mockups are in `docs/mockups/dodo.html`.
+Proposal for review. Approved parts move to `docs/decisions.md` and `SPEC.md`. Everything here is approved (D20–D26).
 
 ---
 
@@ -64,39 +64,12 @@ The spikes ran as the first pieces of the real build, not as throwaway code, sin
 dodo/
   Cargo.toml        workspace
   cli/              crate `dodo`, library + CLI binary; all logic
-    src/main.rs     CLI dispatch, hand-parsed args
-    src/lib.rs
-    src/db.rs       open, migrate, path resolution, daily snapshot
-    src/model.rs    Todo, Note, Tag, Series, Plan, Change
-    src/cmd.rs      Request enum and dispatch; every write goes through here
-    src/serve.rs    `dodo serve`: JSON lines on stdin/stdout, change events
-    src/views.rs    Today, Inbox, Scheduled, Anytime, Untagged, Logbook, Trash, tag views
-    src/parse.rs    quick-entry grammar: dates, tags, repeats, URLs
-    src/dates.rs    civil dates, local "today", calendar math
-    src/repeat.rs   the repeat engine
-    src/plan.rs     Ivy Lee sessions, candidates, carry counts
-    src/log.rs      change log, undo, dry run
-    src/capture.rs  phone-capture importer (files from the app)
-    src/fetch.rs    page titles for pasted URLs
-    src/export.rs   JSON and Markdown export
-    src/things.rs   one-time Things import
+    src/            each file opens with a line on what it holds
     tests/
   mac/              Swift package, Dodo.app; draws only
-    Package.swift
-    Sources/Dodo/
-      App.swift         lifecycle, windows, menus, keys
-      Bus.swift         runs `dodo serve`, sends requests, receives events
-      Model.swift       Codable mirrors of the core's JSON
-      Theme.swift       palette, fonts, painted parts (screen, LCD, lamp, switch, button)
-      ListView.swift    NSTableView wrapper: keys, multi-select, drag to rank
-      Today.swift
-      Detail.swift
-      NotesEditor.swift NSTextView: markdown styling, data detectors
-      QuickEntry.swift  NSPanel and global hotkey
-      PlanSession.swift
-      Week.swift        the week window: days, meetings, drag to a date
-      Palette.swift     ⌘P command palette
-    Tests/          decodes the shared fixtures in cli/tests/fixtures/json
+    Sources/Dodo/   the same
+    Tests/
+    run-dev.sh      runs the app on a scratch database
   install.sh        builds both, installs `dodo` and Dodo.app together
 ```
 
@@ -156,16 +129,16 @@ note      (id, title, body, pinned, archived, created_at, modified_at, deleted_a
 note_tag  (note_id, tag_id)
 series    (id, rule, mode, title, notes, active)   -- template; mode = fixed | after
 series_tag(series_id, tag_id)
-plan      (date PRIMARY KEY, session, created_at)  -- session is unused, kept so old change-log images restore
-plan_item (date, todo_id, rank)
+plan      (date PRIMARY KEY, session, created_at)  -- unused, kept so old change-log images restore
+plan_item (date, todo_id, rank)                    -- each day's ranks
+project   (id, name, outcome, sort)                -- the GYSHIDO list (3.18), order by sort
 batch     (id INTEGER PRIMARY KEY, at, actor, cmd, summary, undoes)
 change    (batch_id, seq, entity, entity_id, before, after)   -- JSON row images
 capture_seen (name PRIMARY KEY, imported_at)
 meta      (key PRIMARY KEY, value)                 -- schema version, settings
 ```
 
-- "Carried 2×" is derived. It counts the earlier plans holding the todo while it stayed open.
-- Plan vs done (3.89) is derived from `plan_item` and `completed_at`.
+- What was ranked and done on a day (3.89) is derived from `plan_item` and `completed_at`.
 - `source` repeats the actor of the creating batch, so "added by AI" filters without a join.
 
 ### 2.6 Change log and undo
@@ -210,7 +183,7 @@ meta      (key PRIMARY KEY, value)                 -- schema version, settings
 
 - `parse.rs` returns the cleaned title, date, tags, repeat and URL, plus the character span of each token it recognized.
 - The app underlines those spans as Pascal types and shows what it understood before saving (3.13).
-- The CLI's `dodo add`, the phone importer and the Things import use the same parser.
+- The CLI's `dodo add` and the phone importer use the same parser.
 
 ---
 
@@ -222,12 +195,12 @@ Less, but better, after Dieter Rams (D52). The window shows the day and the todo
 
 | Choice | Value | Why |
 |---|---|---|
-| Type | Akkurat, regular and bold, in sentence case. The system font, regular and semibold, on a Mac without Akkurat. `Theme.swift` corrects Akkurat's height in the line and its headline spacing | One voice for a window read all day |
+| Type | Akkurat, regular and bold, in sentence case. The system font, regular and semibold, on a Mac without Akkurat. `Theme.swift` corrects Akkurat's height in the line and its headline spacing. The GYSHIDO page sets its lines in Brutal Type, the typeface of gyshido.com, and in Akkurat without it | One voice for a window read all day |
 | Sizes | 15 for text, 13 for buttons and facts, 12 for small grey text. Headlines are 26 | One size for every row keeps the list calm |
-| Color | Warm greys, a red pointer and a yellow highlighter | Red is the pointer on the day scale, like a radio dial's needle. Yellow is the highlighter swipe behind the step you are on. Nothing else takes a color (D64), except the cards in the Projects window (D68) |
+| Color | Warm greys, a red pointer and a yellow highlighter | Red is the pointer on the day scale, like a radio dial's needle. Yellow is the highlighter swipe behind the step you are on. Nothing else takes a color (D64), except the 一、 on the GYSHIDO page (D70) |
 | Late | "4 days late" in ink, where other facts are grey. Grey in the week, where it sits under the title | Bold was too loud once the text moved to Akkurat (D54) |
 | Piles | Inbox and Untagged have a 6 pt ink dot in the left margin while they hold something, level with the middle of the capitals. Untagged shows only then, as the last row | The sidebar needs no counts (D55), and a darker name was hard to see (D56) |
-| Separation | Space, and one step of tone for the sidebar, Today's day scale and Today's todos outside the plan. A field has an 8 pt radius and no edge | No rules, boxes or lines between rows. Tone tells the plan from what is left over without a word (D58) |
+| Separation | Space, and one step of tone for the sidebar, Today's day scale and Today's unranked todos. A field has an 8 pt radius and no edge | No rules, boxes or lines between rows. Tone tells the ranked todos from what is left over without a word (D58) |
 | Controls | 28 pt buttons with a 6 pt radius, none highlighted | Red and yellow stay free for the pointer and the swipe |
 
 #### Tokens
@@ -247,7 +220,7 @@ They live in `Theme.swift`.
 | `thumb` | `#FFFFFF` | `#60605B` | A switch's selected position |
 | `sel` | `#E7E7E3` | `#393936` | The selection, an opened todo or note |
 | `key`, `edge` | `#FFFFFF`, `#DDDDD9` | `#3E3E3B`, `#4A4A46` | Buttons and panel edges |
-| `now` | `#E0301E` | `#FF5A45` | The pointer on the day scale. 4:1 on the light body and 3.5:1 on an ink bar. Never colors text |
+| `now` | `#E0301E` | `#FF5A45` | The pointer on the day scale. 4:1 on the light body and 3.5:1 on an ink bar. Colors no text but 一、 |
 | `marker` | `#FFDD33` at 45% | `#F5DA6A` at 76% | Highlighter ink behind the next step, translucent so overlaps darken |
 | `pool` | `#FFDD33` at 45% | `#F5DA6A` at 22% | Ink pooled at the stroke ends, laid over `marker` |
 
@@ -263,12 +236,10 @@ SPEC 3.14 describes it. The code is in `mac/Sources/Dodo/MainWindow.swift`, `Lis
 
 ### 3.3 Other screens
 
-`docs/mockups/dodo.html` draws the first layout from November 2026 and no longer matches.
-
 | Screen | What it shows |
 |---|---|
 | Quick entry | One large line. Words Dodo understood turn grey, and the line below says what it will do with them |
-| Planning | Candidates on the left in the 3.83 order, with their rank once picked. The day and six numbered lines on the right. A seventh step adds a warning. The selected late todo lists its keys: T today, R later, N note, ⌫ delete |
+| GYSHIDO | Grey verbs and bold names meeting on one edge, the first large in Brutal Type. `Projects.swift`, SPEC 3.18 |
 | Opened todo | The row unfolds in place. Notes render markdown with live links. Date, repeat and tags follow as plain facts, then the actions |
 | Week | Six columns on darker fields, with today light. `Week.swift`, SPEC 3.17 |
 | Search | The typed letters are bold in each result |
@@ -288,9 +259,9 @@ Shortcuts follow Things wherever Dodo has the same action, so muscle memory carr
 | ⌘F | Search | yes |
 | ⌘P | Command palette | no |
 | Tag letter | Toggle that tag (3.621) | no |
-| ⌥↑ ⌥↓ | Rank within the plan | no |
+| 1 … 6, 0 | Rank in Today, or take the rank off | no |
 | ⌘Z | Undo Pascal's last batch | yes |
-| ⌘⇧I | Planning session | no |
+| ⌘J | GYSHIDO | no |
 | ⌘0 | The week | no |
 | ⌘[ ⌘] | A week back or ahead | no |
 

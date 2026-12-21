@@ -2,17 +2,17 @@
 
 > I built Dodo for my own use. It has no releases, no support and no roadmap. Fork it freely.
 
-![Dodo's Today view with the day's plan on top](assets/screenshot.png)
+![Dodo's Today view with the ranked todos on top](assets/screenshot.png)
 
-Dodo is a small, keyboard-first todo app for macOS, built around the Ivy Lee method. Each evening you pick up to six todos for tomorrow and rank them. The next day you work them in order, and whatever is left carries forward. Everything the app does, a command-line tool called `dodo` does too, so an AI assistant can read and write your todos.
+Dodo is a small, keyboard-first todo app for macOS, built around the Ivy Lee method. You press 1 to 6 on the todos that matter today and work them in order. Everything the app does, a command-line tool called `dodo` does too, so an AI assistant can read and write your todos.
 
-![Planning tomorrow: candidates on the left, the ranked plan on the right](assets/planning.png)
+![The GYSHIDO list: the first project large, the rest below](assets/gyshido.png)
 
 ![The week: meetings and todos by day, undated todos on a shelf below](assets/week.png)
 
 ## Why
 
-Dodo replaces Things for me. Before I built it, I looked at how I actually used Things. I had no projects and no checklists, I used deadlines only to mark the day's picks, and I never canceled a todo. What I did need was a daily plan, quick capture from the phone, and a way for Claude to add and sort todos. So Dodo has one date per todo, tags instead of areas, a planning session that doubles as a daily review, and a CLI that covers the whole app.
+Dodo replaces Things for me. Before I built it, I looked at how I actually used Things. I had no projects and no checklists, I used deadlines only to mark the day's picks, and I never canceled a todo. What I did need was a ranked day, quick capture from the phone, and a way for Claude to add and sort todos. So Dodo has one date per todo, tags instead of areas, ranks for today, and a CLI that covers the whole app.
 
 ## Install
 
@@ -45,17 +45,15 @@ Quick entry (⌃Space, from any app) reads dates and tags as you type:
 | ⌘⇧K | Mark waiting, or open again |
 | ⌘T, ⌘S | Date today, reschedule |
 | ⌫, ⌘Z | Delete, undo |
+| 1 … 6, 0 | Rank the selected todo in Today, or take its number off |
 | A tag's letter | Add or remove that tag on the selected todo |
-| ⌘⇧I | Plan tomorrow |
 | ⌘0 | The week |
-| ⌘J | The project table |
+| ⌘J | GYSHIDO |
 | ⌘/ | Every shortcut |
 
-- **Planning.** Plan or ⌘⇧I opens the session for tomorrow, and a Today switch plans today instead. Candidates come in order: today's unfinished picks, tomorrow's todos, overdue ones, the Inbox, then everything else. Overdue todos can take a decision on the spot (today, reschedule, move to Notes, delete), and ⌘↩ commits the plan. The cap of six is soft.
-- **Evening prompt.** If Dodo is running and tomorrow has no plan, planning opens on its own at 20:00. Change the time with `defaults write local.dodo planTime 21:30`.
-- **Today.** The plan sits on top, numbered, with the next unfinished item bold on a yellow highlighter swipe. Done steps are struck through. An item that carries over shows how often it has ("carried 2×").
+- **Today.** 1 to 6 puts the selected todo on top under that number. A taken number pushes its todo down, and the same number again takes it off. Dragging works too. The first open one is bold on a yellow highlighter swipe, and finished ones are struck through. Ranks clear overnight.
 - **Week.** Week or ⌘0 opens the week in its own window, with meetings and todos by day. Drag a todo to another day to change its date, or to the shelf below to clear it. ⌘[ and ⌘] move between weeks, and a past day shows what you finished.
-- **Projects.** Projects or ⌘J opens a table with a card per project. Pick one for now, up to three for today and five for the week, by dragging or with 1, 2, 3 and 0. Now and Today clear overnight, and Monday clears the table. Cards you leave alone fade after two weeks, and after 30 days they ask to be kept or killed. A card holds no todos.
+- **GYSHIDO.** GYSHIDO or ⌘J shows your big projects as orders to yourself, such as "Finish the book". The name comes from [gyshido.com](https://gyshido.com), short for Get Your Shit Done. Drag them into your order, and the top one is always the big one. The page comes up first each day as a reminder, and any key goes on to Today. A project holds no todos.
 - **Waiting.** A waiting todo is one where someone else owes the next move. Its date is the check-back date. It sits in the Waiting view and comes back to Today on that date.
 - **Tags.** Tags group todos in place of projects and areas. Pinned tags get their own view, and focus limits every view to one tag.
 - **Notes.** Ideas that aren't todos yet. A note turns into a todo, and back, in one step.
@@ -70,7 +68,7 @@ The iPhone only captures. A Shortcut posts each capture to a topic on your own [
 
 ## Calendar
 
-Dodo can show your day's meetings from Google Calendar as a day scale in Today, in planning and in the week, with the open time they leave between 9:00 and 17:00. A red pointer marks the time now. It only reads the calendar. Clicking a meeting opens its call link. Events in Google's graphite color count as routine and draw as thin grey bars.
+Dodo can show your day's meetings from Google Calendar as a day scale in Today and in the week, with the open time they leave between 9:00 and 17:00. A red pointer marks the time now. It only reads the calendar. Clicking a meeting opens its call link. Events in Google's graphite color count as routine and draw as thin grey bars.
 
 1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable the **Google Calendar API**.
 2. Set up the OAuth consent screen. On Google Workspace choose **Internal**. On a personal account choose **External** and add yourself as a test user, which makes Google ask for a new sign-in every 7 days.
@@ -86,13 +84,11 @@ dodo                                  # today
 dodo add "renew passport feb 1 #personal"
 dodo inbox --json
 dodo done 4pp9q3
-dodo plan set 25fn5s 71f411 kcyq2a    # plan tomorrow
+dodo rank 25fn5s 71f411 1             # first and second for today
 dodo undo                             # undo the last change
 ```
 
 `dodo --help` lists every command. Every command takes `--json`, every write takes `--dry-run`, and every change is logged with who made it. The CLI writes as `claude` when it runs inside Claude Code, so `dodo log --by claude` shows what an assistant changed and `dodo undo` takes it back. The CLI and the app can run at the same time, and the app updates live.
-
-`dodo import things FILE` imports open todos from Things. `scripts/things/export.js` writes the file.
 
 ## Privacy
 
@@ -111,7 +107,7 @@ cd dodo
 
 `APPS_DIR=/Applications ./install.sh` installs the app somewhere else. `install.sh` signs the app ad hoc, which is enough to run a copy you built yourself. `cargo test` runs the core's tests, and `swift test --package-path mac` runs the app's.
 
-`mac/run-dev.sh` seeds a scratch database with invented todos and runs the app on it, so development never touches your real data. `DODO_DB` points the CLI and the app at another database, `DODO_TODAY` pins the date and `DODO_NOW=HH:MM` pins the time. `DODO_AGENDA` names a calendar file to read in place of Google. `DODO_OPEN=plan|week|projects|search|palette` opens that window at launch and `DODO_APPEARANCE=light|dark` pins the appearance. The screenshots come from this setup.
+`mac/run-dev.sh` seeds a scratch database with invented todos and runs the app on it, so development never touches your real data. `DODO_DB` points the CLI and the app at another database, `DODO_TODAY` pins the date and `DODO_NOW=HH:MM` pins the time. `DODO_AGENDA` names a calendar file to read in place of Google. `DODO_OPEN=week|projects|search|palette` opens that window at launch and `DODO_APPEARANCE=light|dark` pins the appearance. The screenshots come from this setup.
 
 ## Layout
 
@@ -123,7 +119,6 @@ cd dodo
 | `docs/protocol.md` | The JSON commands the CLI and the app share |
 | `docs/decisions.md` | Decision log |
 | `docs/phone-capture.md` | ntfy topic, iCloud Drive backup folder and iOS Shortcut setup |
-| `scripts/things/` | JXA scripts that read Things for the import |
 | `mac/assets/icon.svg` | App icon source. `icon.png` is its 1024 px render, made with the hardware-ui `render_icon.swift` |
 | `install.sh` | Builds, signs and installs the app and CLI |
 | `about.toml`, `about.hbs` | `cargo about` config that generates `THIRD_PARTY_LICENSES` |

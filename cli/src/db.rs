@@ -6,7 +6,7 @@ use std::fmt;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_VERSION: i64 = 5;
 const SNAPSHOTS_KEPT: usize = 14;
 const TRASH_DAYS: i64 = 30;
 const LOGBOOK_DAYS: i64 = 90;
@@ -125,22 +125,14 @@ fn migrate(conn: &Connection) -> Res<()> {
            last_due TEXT
          );
          CREATE TABLE IF NOT EXISTS series_tag (series_id TEXT NOT NULL, tag_id TEXT NOT NULL, PRIMARY KEY (series_id, tag_id));
+         -- `plan` is unused. Undo restores its rows from change-log images made before 2026-12-21.
          CREATE TABLE IF NOT EXISTS plan (date TEXT PRIMARY KEY, session TEXT NOT NULL, created_at INTEGER NOT NULL);
          CREATE TABLE IF NOT EXISTS plan_item (date TEXT NOT NULL, todo_id TEXT NOT NULL, rank INTEGER NOT NULL, PRIMARY KEY (date, todo_id));
          CREATE TABLE IF NOT EXISTS project (
-           id       TEXT PRIMARY KEY,
-           name     TEXT NOT NULL,
-           outcome  TEXT NOT NULL DEFAULT '',
-           color    TEXT NOT NULL,
-           zone     TEXT NOT NULL,
-           moved    TEXT NOT NULL,
-           moved_at INTEGER NOT NULL,
-           fresh    TEXT NOT NULL,
-           played   TEXT NOT NULL DEFAULT '[]',
-           weeks    TEXT NOT NULL DEFAULT '[]',
-           ended    TEXT,
-           finished INTEGER,
-           epitaph  TEXT NOT NULL DEFAULT ''
+           id      TEXT PRIMARY KEY,
+           name    TEXT NOT NULL,
+           outcome TEXT NOT NULL DEFAULT '',
+           sort    INTEGER NOT NULL
          );
          CREATE TABLE IF NOT EXISTS batch (
            id      INTEGER PRIMARY KEY,
@@ -181,6 +173,30 @@ fn migrate(conn: &Connection) -> Res<()> {
     if version < 4 {
         add_last_due(conn)?;
     }
+    if version < 5 {
+        list_projects(conn)?;
+    }
+    Ok(())
+}
+
+/// Version 5 turns the project table's cards into one ordered list. Undo can't restore an image of
+/// the old cards, so their batches leave the change log.
+fn list_projects(conn: &Connection) -> Res<()> {
+    let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)?;
+    let old: bool = tx.query_row("SELECT EXISTS (SELECT 1 FROM pragma_table_info('project') WHERE name = 'zone')", [], |r| r.get(0))?;
+    if old {
+        tx.execute_batch(
+            "ALTER TABLE project RENAME TO project_card;
+             CREATE TABLE project (id TEXT PRIMARY KEY, name TEXT NOT NULL, outcome TEXT NOT NULL DEFAULT '',
+                                   sort INTEGER NOT NULL);
+             INSERT INTO project (id, name, outcome, sort) SELECT id, name, outcome, row_number() OVER (ORDER BY moved_at) FROM project_card;
+             DROP TABLE project_card;
+             DELETE FROM batch WHERE id IN (SELECT batch_id FROM change WHERE entity = 'project');
+             DELETE FROM change WHERE entity = 'project';",
+        )?;
+    }
+    tx.execute("UPDATE meta SET value = '5' WHERE key = 'schema_version'", [])?;
+    tx.commit()?;
     Ok(())
 }
 

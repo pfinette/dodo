@@ -1,4 +1,4 @@
-// Phone-capture importer (docs/plan.md §2.8). The app reads Reminders and hands them over.
+// Phone-capture importer (docs/plan.md §2.8). The app reads them and hands them over.
 
 use crate::cmd::{insert_add, prepare_text, NewAdd};
 use crate::dates::Date;
@@ -8,7 +8,7 @@ use crate::store::{self, row};
 use rusqlite::Connection;
 use serde_json::{json, Value};
 
-/// Imports reminders the app read from the Dodo list as Inbox todos. `items` holds
+/// Imports phone captures as Inbox todos. `items` holds
 /// `{id, text, created_at}`. Every id lands in `capture_seen`, so the app may delete them all
 /// after success, and a resend after a failed delete is skipped.
 pub fn import(conn: &mut Connection, items: &[Value], dry_run: bool) -> Res<Value> {
@@ -91,39 +91,5 @@ fn clip(s: &str, max: usize) -> String {
     match s.char_indices().nth(max) {
         Some((i, _)) => format!("{}…", &s[..i]),
         None => s.to_string(),
-    }
-}
-
-/// Unix ms of a leading UTC timestamp such as `2026-11-24T08-31-05Z` or `2026-11-24T08:31:05.000Z`.
-pub fn timestamp_ms(s: &str) -> Option<i64> {
-    let date = Date::parse_iso(s.get(..10)?)?;
-    let mut secs = date.to_days() * 86400;
-    if s.as_bytes().get(10) == Some(&b'T') {
-        let num = |a: usize| s.get(a..a + 2).and_then(|p| p.parse::<i64>().ok());
-        secs += num(11)? * 3600 + num(14)? * 60 + num(17)?;
-        // An offset such as -08:00 (iOS Shortcuts' ISO 8601) shifts to UTC. Z or nothing means UTC.
-        let rest = s.get(19..).unwrap_or("").trim_start_matches(|c: char| c == '.' || c.is_ascii_digit());
-        if let Some(sign) = rest.chars().next().filter(|c| *c == '+' || *c == '-') {
-            let digits: String = rest[1..].chars().filter(char::is_ascii_digit).take(4).collect();
-            if digits.len() == 4 {
-                let off = digits[..2].parse::<i64>().ok()? * 3600 + digits[2..].parse::<i64>().ok()? * 60;
-                secs -= if sign == '+' { off } else { -off };
-            }
-        }
-    }
-    Some(secs * 1000)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn timestamps() {
-        assert_eq!(timestamp_ms("2026-11-24T08-31-05Z-x7.txt"), Some(1_795_509_065_000));
-        assert_eq!(timestamp_ms("2026-11-24T08:31:05.000Z"), Some(1_795_509_065_000));
-        assert_eq!(timestamp_ms("2026-11-24T00:31:05-08:00-x7.txt"), Some(1_795_509_065_000));
-        assert_eq!(timestamp_ms("2026-11-24T09-31-05+0100.txt"), Some(1_795_509_065_000));
-        assert_eq!(timestamp_ms("junk"), None);
     }
 }

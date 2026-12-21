@@ -19,7 +19,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         QuickEntry.shared.install()
         Store.shared.onNewTodo = { QuickEntry.shared.show() }
-        PlanSession.shared.install()
         Palette.shared.install()
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -66,7 +65,6 @@ struct DodoApp: App {
                 CommandGroup(after: .textEditing) {
                     Button("Search") { Store.shared.onSearch() }.keyboardShortcut("f")
                     Button("Command Palette") { Palette.shared.show() }.keyboardShortcut("p")
-                    Button("Plan Tomorrow") { Store.shared.onPlan() }.keyboardShortcut("i", modifiers: [.command, .shift])
                 }
                 CommandGroup(replacing: .help) {
                     Button("Keyboard Shortcuts") { Store.shared.showKeys.toggle() }.keyboardShortcut("/")
@@ -77,18 +75,13 @@ struct DodoApp: App {
                             .keyboardShortcut(KeyEquivalent(Character(ViewKind.key(i))), modifiers: .command)
                     }
                     Button("Week") { Store.shared.onWeek() }.keyboardShortcut("0")
-                    Button("Projects") { Store.shared.onProjects() }.keyboardShortcut("j")
+                    Button("GYSHIDO") { AppDelegate.openMain(); Store.shared.current = .projects }.keyboardShortcut("j")
                 }
             }
 
         Window("Week", id: "week") { WeekView() }
             .windowStyle(.hiddenTitleBar)
             .defaultSize(width: 1200, height: 720)
-            .restorationBehavior(.disabled)
-
-        Window("Projects", id: "projects") { ProjectsView() }
-            .windowStyle(.hiddenTitleBar)
-            .defaultSize(width: 1240, height: 840)
             .restorationBehavior(.disabled)
 
         Window("Keyboard Shortcuts", id: "keys") { KeysSheet(store: Store.shared) }

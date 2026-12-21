@@ -3,9 +3,6 @@ import Foundation
 // Codable mirrors of the shapes in docs/protocol.md. Keys arrive snake_case and decode to camelCase.
 
 struct Series: Codable, Hashable {
-    let id: String
-    let rule: String
-    let mode: String
     let text: String
     let active: Bool
 }
@@ -20,12 +17,9 @@ struct Todo: Codable, Hashable, Identifiable {
     let series: Series?
     let source: String
     let createdAt: Int64
-    let modifiedAt: Int64
     let completedAt: Int64?
-    let deletedAt: Int64?
     let ageDays: Int
     let overdueDays: Int
-    let carried: Int
 
     var isDone: Bool { state == "done" }
 
@@ -38,7 +32,6 @@ struct Todo: Codable, Hashable, Identifiable {
             return ageDays > 0 ? (ageLabel, false) : nil
         }
         if let time { return (time, false) }
-        if carried > 0 { return (carried == 1 ? "carried once" : "carried \(carried)×", false) }
 
         // Age flags undecided todos. A dated or repeating todo is decided, and late covers a missed one.
         return ageDays > 3 && date == nil && series == nil ? (ageLabel, false) : nil
@@ -60,12 +53,12 @@ struct Todo: Codable, Hashable, Identifiable {
 }
 
 struct PlanItem: Codable, Hashable {
+    /// 1 to 6, or 0 once the todo is done.
     let rank: Int
     let todo: Todo
 }
 
 struct ViewResult: Codable {
-    let name: String
     let todos: [Todo]
     let plan: [PlanItem]?
 }
@@ -83,22 +76,6 @@ struct Agenda: Codable, Hashable {
     let date: String
     let events: [Event]
     let open: Int
-    let longest: Int
-}
-
-struct Plan: Codable {
-    let date: String
-    let items: [PlanItem]
-}
-
-struct CandidateGroup: Codable {
-    let key: String
-    let todos: [Todo]
-}
-
-struct Candidates: Codable {
-    let date: String
-    let groups: [CandidateGroup]
 }
 
 struct Tag: Codable, Hashable, Identifiable {
@@ -106,7 +83,6 @@ struct Tag: Codable, Hashable, Identifiable {
     let letter: String?
     let pinned: Bool
     let sort: Int
-    let count: Int
     var id: String { name }
 }
 
@@ -121,40 +97,17 @@ struct Note: Codable, Hashable, Identifiable {
     let modifiedAt: Int64
 }
 
-/// A card on the project table. `zone` is `now`, `today`, `week`, `off` or `box`.
+/// A line of the GYSHIDO list. `outcome` is what done looks like.
 struct Project: Codable, Hashable, Identifiable {
     let id: String
     let name: String
     let outcome: String
-    let color: String
-    let zone: String
-    let movedAt: Int64
-    let idleDays: Int
-    let played: [String]
-    let ended: String?
-    let finished: Bool?
-    let epitaph: String
-
-    /// The card's bottom line, on when it was last in play.
-    var fact: String {
-        if zone == "now" { return "Since \(Dates.clock.string(from: Date(timeIntervalSince1970: Double(movedAt) / 1000)))" }
-        if idleDays >= 7 { return "Out of play \(idleDays) days" }
-        return played.max().map { "In play \(Dates.short($0))" } ?? "Not in play yet"
-    }
 }
 
+/// The two piles to empty. The core counts more, for the CLI.
 struct Counts: Codable {
     let inbox: Int
-    let today: Int
-    let overdue: Int
-    let scheduled: Int
-    let anytime: Int
-    let waiting: Int
     let untagged: Int
-    let notes: Int
-    let planDone: Int
-    let planTotal: Int
-    let tags: [String: Int]
 }
 
 struct Span: Codable, Hashable {
@@ -164,13 +117,10 @@ struct Span: Codable, Hashable {
 }
 
 struct ParsedRepeat: Codable, Hashable {
-    let rule: String
-    let mode: String
     let text: String
 }
 
 struct ParseResult: Codable {
-    let title: String
     let date: String?
     let tags: [String]
     let `repeat`: ParsedRepeat?

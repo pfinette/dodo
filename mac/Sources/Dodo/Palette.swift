@@ -181,11 +181,9 @@ final class PaletteModel: ObservableObject {
         }
         add("New Todo") { s.onNewTodo() }
         add("New Note", "⌘N") { s.current = .notes; s.newItem() }
-        add("Plan Tomorrow", "⌘⇧I") { PlanSession.shared.show() }
         add("Show Week", "⌘0") { s.onWeek() }
-        add("Show Projects", "⌘J") { s.onProjects() }
-        add("Plan Today") { PlanSession.shared.show(today: true) }
         for (i, k) in ViewKind.builtins.enumerated() { add("Go to \(k.title)", "⌘\(ViewKind.key(i))") { s.current = k } }
+        add("Go to GYSHIDO", "⌘J") { s.current = .projects }
         for t in s.pinnedTags { add("Go to \(t.name)") { s.current = .tag(t.name) } }
         if s.focus != nil { add("Focus off") { s.setFocus(nil) } }
         for t in s.tags where t.name != s.focus { add("Focus on \(t.name)") { s.setFocus(t.name) } }
@@ -215,7 +213,7 @@ final class Palette: NSObject, NSWindowDelegate {
     private var monitor: Any?
     private var resizing: Any?
 
-    /// Wires ⌘F and the SEARCH button. `DODO_OPEN=palette|search` opens it at launch, `DODO_TYPE` fills the field.
+    /// Wires ⌘F and the Search button. `DODO_OPEN=palette|search` opens it at launch, `DODO_TYPE` fills the field.
     func install() {
         Store.shared.onSearch = { [weak self] in self?.show(commands: false) }
         let env = ProcessInfo.processInfo.environment
@@ -223,7 +221,6 @@ final class Palette: NSObject, NSWindowDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                 self.show(commands: mode == "palette")
                 if let q = env["DODO_TYPE"] { self.model.query = q }
-                NSLog("Dodo palette window id \(self.panel?.windowNumber ?? -1) key \(self.panel?.isKeyWindow ?? false) fr \(String(describing: self.panel?.firstResponder))")
             }
         }
     }

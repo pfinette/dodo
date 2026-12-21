@@ -72,6 +72,9 @@
 | D66 | 2026-12-17 | In light mode the highlighter ink goes on at 45% instead of 75%. Amends D64 | At 75% the swipe was a loud yellow bar. Pascal wanted the subtler stroke back in light mode and the bright one only in dark |
 | D67 | 2026-12-18 | In dark mode the highlighter ink turns a softer yellow, `#F5DA6A` at 76% instead of `#FFD83D` at 82%, and the ink pools at the stroke ends go on at 22%. Amends D65 | Pascal found the D65 swipe a tad too bright and dense. Less saturation tones it down without sliding back to the brown of 42%. At full ink the pools stacked near opaque and read as hard caps |
 | D68 | 2026-12-20 | Projects get a window of their own, a table of cards with room for one now, three today and five this week. A card has no link to todos. Each card's color shows as a square highlighter dab, or as a spine in Now, and appears only in this window. Amends D64 | Pascal ran the table as a separate app first and wanted it in Dodo. He wouldn't tag every todo with its project, so a link would always be wrong. Ten cards need color to tell them apart, and the dab keeps to the highlighter theme |
+| D69 | 2026-12-21 | Ranking moves into Today: 1 to 6 on a todo gives it that number, and the planning window, its evening prompt and its key go. Finished todos give up their number, and ranks clear overnight. Supersedes D31, D47, D48 and D49, and closes Q23 | Pascal never used the planning window. He dated todos for today and wanted to press a number |
+| D70 | 2026-12-21 | Projects become the GYSHIDO page in the sidebar, a list of orders in Pascal's own order. The first is set large behind a red 一、. Zones, colors, fading and the box go. It shows first each day. Supersedes D68 | The card table asked for upkeep. Pascal wanted a reminder of the big things that speaks to him at a glance, in text. Drawn objects, covers and posters lost to type in mockups. Lines of one weight blurred together from six on, so only the first is large |
+| D71 | 2026-12-21 | A tag's letter must be a letter | Digits rank todos in every list |
 
 ## Open
 
@@ -80,10 +83,9 @@ Calls made during the build. Each is implemented as stated, and confirming it mo
 | # | Question | Built as |
 |---|---|---|
 | Q22 | What puts a todo in the Inbox? | Open, no date and no tags (3.12 read literally). Giving it a tag or a date files it. There is no inbox flag |
-| Q23 | How does an AI propose a plan (3.810)? | Claude writes the plan with `plan.set`. The planning session opens pre-filled with it, and Pascal's commit replaces it. There is no "proposed" state |
 | Q24 | Should D23's spikes be throwaway code? | No. Each spike became the production component, and all three risks are retired (plan §1.5) |
 | Q25 | What does closing quick entry by clicking away do? | Saves non-empty text, as Things does. Esc discards |
-| Q28 | Which keys, syntax and view slot does waiting get? | ⌘⇧K toggles in lists and the palette, W toggles and K resolves in planning, `~` marks captures, and the Waiting view sits after Anytime at ⌘5, which moves Untagged … Trash down one key. The card has a WAITING chip next to TO NOTE and takes ⌘⇧K. Waiting rows draw a dashed checkbox |
+| Q28 | Which keys, syntax and view slot does waiting get? | ⌘⇧K toggles in lists and the palette, `~` marks captures, and the Waiting view sits after Anytime at ⌘5, which moves Untagged … Trash down one key. The card has a WAITING chip next to TO NOTE and takes ⌘⇧K. Waiting rows draw a dashed checkbox |
 | Q27 | Does closing the window quit Dodo? | No. The app keeps running for the ⌃Space hotkey and the phone pull. A Dock click reopens the window, and ⌘Q quits |
 
 Proposals and their reasoning are in `docs/plan.md`.

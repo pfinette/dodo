@@ -2,7 +2,7 @@
 # Builds the core, seeds a scratch database with invented todos and runs the app against it.
 # Never touches ~/.config/dodo. Pass --keep to reuse the existing scratch database.
 set -e
-ROOT=${0:A:h:h}
+export ROOT=${0:A:h:h}
 export DODO_BIN=${DODO_BIN:-$ROOT/target/debug/dodo}
 export DODO_DB=$ROOT/scratch.noindex/dev.db
 export DODO_AGENDA=$ROOT/scratch.noindex/agenda.json
@@ -43,7 +43,7 @@ c1 = add("Send Dana the harbor contract", "2026-11-24", ["work"])
 c2 = add("Reboot the office router", "2026-11-24")
 c3 = add("Draft the newsletter intro", "2026-11-24", ["work"])
 c4 = add("Ping Uncle Max", "2026-11-24", ["contact"])
-c5 = add("Renew the boat registration", "2026-12-03")
+add("Renew the boat registration", "2026-12-03")
 c6 = add("Review the backup prune results", "2026-11-24", ["work"])
 add("Descale the kettle", "2026-11-24")
 add("Replace the furnace filter", "2026-11-20")
@@ -66,10 +66,10 @@ add("Call the landlord about the lease", "2026-11-27", ["contact"])
 add("Oil the deck", "2026-11-28", ["personal"])
 add("Weekly review", "2026-11-29", ["work"])
 
-# Yesterday's plan carries c3 and c4 into today's.
-call("plan.set", date="2026-11-23", ids=[c3, c4, c2])
-call("plan.set", date="2026-11-24", ids=[c1, c2, c3, c4, c5, c6])
-call("todo.complete", ids=[c1, c2])
+call("todo.rank", ids=[c1, c2], rank=1)
+call("todo.complete", ids=[c1])
+call("todo.complete", ids=[c2])
+call("todo.rank", ids=[c3, c4, c6], rank=1)
 call("todo.wait", ids=[add("Quote from the roofer", None, ["personal"])], date="2026-11-22")
 call("todo.wait", ids=[add("Dana's sign-off on the harbor contract", None, ["work"])])
 call("note.add", title="Boat names", body="Brainstorm\n- Lemon Squeezy\n- Second Wind", tags=[])
@@ -90,32 +90,20 @@ json.dump({"items": [
     event(27, 10, 10.5, "Dana 1:1", **call_link), event(27, 12, 13, "Lunch", colorId="8"),
     event(27, 16, 16.5, "Week wrap-up", **call_link), event(28, 9, 11, "Farmers market"),
 ]}, open(os.environ["DODO_AGENDA"], "w"))
+for name, outcome in [
+    ("Finish the harbor book", "Every chapter with the editor by March"),
+    ("Launch the podcast", "Six episodes live by summer"),
+    ("Rebuild the server", "Every service on the new disks"),
+    ("Nail the keynote", "Forty minutes, no slides"),
+    ("Ship the website", "Three pages, nothing else"),
+    ("Fix the newsletter", "Two issues banked before the holidays"),
+    ("Clear out the boat shed", "Room for a workbench"),
+    ("Learn to sail", "Across the bay and back, alone"),
+    ("Sell the old car", ""),
+]:
+    call("project.add", name=name, outcome=outcome)
 p.stdin.close()
 p.wait()
-
-def on(day, cmd, **args):
-    """Runs one project command as if it were `day`, so the cards get a past."""
-    out = subprocess.run([os.environ["DODO_BIN"], "raw", "project." + cmd, json.dumps(args)], check=True,
-                         capture_output=True, text=True, env={**os.environ, "DODO_TODAY": day}).stdout
-    return json.loads(out).get("id")
-
-def card(name, outcome, *moves, made="2026-11-10"):
-    id = on(made, "add", name=name, outcome=outcome)
-    for day, zone in moves:
-        on(day, "move", id=id, zone=zone)
-    return id
-
-# Oldest first, or a later card would fill a zone too early.
-card("Rebuild the server", "Move every service to the new disks", made="2026-10-20")
-card("Rowing block", "Sub-7:00 2k by April", ("2026-11-06", "today"), made="2026-11-02")
-on("2026-11-12", "end", id=card("Podcast", ""), finished=False, epitaph="No time this year.")
-card("Harbor board", "Budget approved", ("2026-11-18", "today"))
-on("2026-11-20", "end", id=card("Office move", ""), finished=True, epitaph="Four rooms down to one.")
-card("Harbor book", "Manuscript to Dana by March 1", ("2026-11-17", "today"), ("2026-11-23", "today"), ("2026-11-24", "now"))
-card("Boat survey", "Hull checked before the lift-out", ("2026-11-23", "today"), ("2026-11-23", "week"))
-card("New website", "Three pages live", ("2026-11-23", "week"))
-card("Newsletter", "Two issues banked before the holidays", ("2026-11-23", "today"), ("2026-11-24", "today"))
-card("Client workshop", "Handouts printed, room booked", ("2026-11-24", "today"))
 PY
 fi
 

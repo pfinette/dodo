@@ -34,7 +34,6 @@ pub struct Todo {
     pub deleted_at: Option<i64>,
     pub age_days: i64,
     pub overdue_days: i64,
-    pub carried: i64,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -55,7 +54,6 @@ const TODO_SELECT: &str = "SELECT t.id, t.title, t.notes, t.date, t.state, t.sou
        t.completed_at, t.deleted_at, s.id, s.rule, s.mode, s.active,
        (SELECT group_concat(name, char(31)) FROM
           (SELECT g.name FROM todo_tag tt JOIN tag g ON g.id = tt.tag_id WHERE tt.todo_id = t.id ORDER BY g.sort, g.name)),
-       (SELECT count(*) FROM plan_item p WHERE p.todo_id = t.id),
        date(coalesce(CASE WHEN t.state = 'waiting' THEN t.waiting_at END, t.created_at) / 1000, 'unixepoch', 'localtime')
      FROM todo t LEFT JOIN series s ON s.id = t.series_id";
 
@@ -80,7 +78,6 @@ pub fn todos(conn: &Connection, today: Date, where_sql: &str, order: &str, args:
             None => None,
         };
         let tags: Option<String> = r.get(14)?;
-        let plans: i64 = r.get(15)?;
         let overdue_days = date
             .as_deref()
             .and_then(Date::parse_iso)
@@ -101,9 +98,8 @@ pub fn todos(conn: &Connection, today: Date, where_sql: &str, order: &str, args:
             date,
             // Calendar days to `today`, so a pinned DODO_TODAY moves ages too. A waiting todo counts
             // from when it started waiting (3.154).
-            age_days: Date::parse_iso(&r.get::<_, String>(16)?).map_or(0, |d| crate::dates::days_between(d, today).max(0)),
+            age_days: Date::parse_iso(&r.get::<_, String>(15)?).map_or(0, |d| crate::dates::days_between(d, today).max(0)),
             overdue_days,
-            carried: (plans - 1).max(0),
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -292,7 +288,14 @@ pub fn update_todo(tx: &mut Tx, id: &str, mut set: Map<String, Value>) -> Res<()
         return Ok(());
     }
     set.insert("modified_at".into(), json!(tx.now));
-    tx.update("todo", &key(id), set)
+    tx.update("todo", &key(id), set)?;
+
+    // Only an open todo for today keeps its rank. A finished one stays on the day's list.
+    let t = todo(tx, tx.today, id)?;
+    if t.state == "waiting" || t.state == "open" && t.date.is_none_or(|d| d > tx.today.to_string()) {
+        crate::plan::unrank(tx, id)?;
+    }
+    Ok(())
 }
 
 /// Marks an open todo waiting until `date`, default a week out (3.152).

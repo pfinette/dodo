@@ -58,7 +58,7 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
             Task { @MainActor in QuickEntry.shared.toggle() }
             return noErr
         }, 1, &spec, nil, nil)
-        let id = EventHotKeyID(signature: OSType(0x574F5052), id: 1)
+        let id = EventHotKeyID(signature: OSType(0x444F444F), id: 1)
         let status = RegisterEventHotKey(UInt32(kVK_Space), UInt32(controlKey), id, GetApplicationEventTarget(), 0, &hotKey)
         if status != noErr { NSLog("Dodo: ⌃Space registration failed (\(status))") }
     }

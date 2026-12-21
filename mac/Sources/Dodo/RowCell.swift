@@ -121,7 +121,7 @@ final class RowCell: NSView {
         put(attr(names, Theme.sans(12), Theme.soft), x: x, baseline: baseline, maxX: maxX)
     }
 
-    /// A ring, a plan number or a check mark. All of them sit on one axis, 7 pt into the marker column.
+    /// A ring, a rank or a check mark. All of them sit on one axis, 7 pt into the marker column.
     private func drawMarker(_ t: Todo, _ slot: Int?, _ font: NSFont, _ done: Bool, _ baseline: CGFloat) {
         let x = Layout.left + 7, y = bounds.midY
         if done {
@@ -172,7 +172,7 @@ final class RowCell: NSView {
         let title = NSMutableAttributedString(attributedString: attr(t.title, font, done ? Theme.soft : current ? Theme.onMarker : Theme.ink))
         if current { drawSwipe(from: textX, to: textX + min(width(title), maxX - textX), seed: t.id) }
 
-        // A finished plan step is crossed off.
+        // A finished todo that had a rank is crossed off.
         if done && slot != nil {
             title.addAttributes([.strikethroughStyle: NSUnderlineStyle.single.rawValue, .strikethroughColor: Theme.soft],
                                 range: NSRange(location: 0, length: title.length))

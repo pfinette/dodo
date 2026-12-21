@@ -1,102 +1,91 @@
-// Ivy Lee day plans (SPEC 3.8).
+// Today's ranked todos, one to six (SPEC 3.8). `plan_item` keeps each day's ranks as history.
 
 use crate::dates::Date;
 use crate::db::{err, Res};
 use crate::log::Tx;
-use crate::views::{NO_TAGS, OPEN, OVERDUE, UNDATED, WAITING};
 use crate::store::{self, row, Todo};
 use rusqlite::types::Value as Sql;
 use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::HashMap;
+
+const MAX: i64 = 6;
 
 #[derive(Serialize, Clone, Debug)]
 pub struct PlanItem {
+    /// 0 once the todo is done, since a finished todo gives up its number.
     pub rank: i64,
     pub todo: Todo,
 }
 
-pub fn items(conn: &Connection, today: Date, date: Date) -> Res<Vec<PlanItem>> {
-    let d = Sql::Text(date.to_string());
-    let rank = "(SELECT rank FROM plan_item p WHERE p.todo_id = t.id AND p.date = ?1)";
+/// Today's ranked todos: the finished ones in the order they were finished, then the open ones by rank.
+pub fn items(conn: &Connection, today: Date) -> Res<Vec<PlanItem>> {
+    let day = today.to_string();
+    let ranks: HashMap<String, i64> = conn
+        .prepare("SELECT todo_id, rank FROM plan_item WHERE date = ?1")?
+        .query_map([&day], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
     let todos = store::todos(
         conn,
         today,
         "t.state != 'deleted' AND t.id IN (SELECT todo_id FROM plan_item WHERE date = ?1)",
-        rank,
-        &[d],
+        "t.completed_at",
+        &[Sql::Text(day)],
     )?;
-    Ok(todos.into_iter().enumerate().map(|(i, todo)| PlanItem { rank: i as i64 + 1, todo }).collect())
+    let mut out: Vec<PlanItem> = todos
+        .into_iter()
+        .map(|todo| PlanItem { rank: if todo.state == "done" { 0 } else { ranks[&todo.id] }, todo })
+        .collect();
+    out.sort_by_key(|i| i.rank);
+    Ok(out)
 }
 
-pub fn show(conn: &Connection, today: Date, date: Date) -> Res<Value> {
-    Ok(json!({ "date": date.to_string(), "items": items(conn, today, date)? }))
+fn item_key(day: Date, id: &str) -> [(&'static str, Value); 2] {
+    [("date", json!(day.to_string())), ("todo_id", json!(id))]
 }
 
-/// Candidates for planning `date`, in the order of SPEC 3.83. Each todo shows up in the first group
-/// that holds it.
-pub fn candidates(conn: &Connection, today: Date, date: Date) -> Res<Value> {
-    let d = Sql::Text(date.to_string());
-    let carried = "t.state = 'open' AND t.id IN (SELECT todo_id FROM plan_item WHERE date = (SELECT max(date) FROM plan WHERE date < ?1))";
-    let groups: [(&str, String, &str); 6] = [
-        ("carried", carried.into(), "(SELECT rank FROM plan_item p WHERE p.todo_id = t.id AND p.date = (SELECT max(date) FROM plan WHERE date < ?1))"),
-        ("dated", format!("{OPEN} AND t.date = ?1"), "t.created_at"),
-        ("overdue", format!("{OPEN} AND {OVERDUE}"), "t.date, t.created_at"),
+/// Takes a todo off today's ranks.
+pub fn unrank(tx: &mut Tx, id: &str) -> Res<()> {
+    tx.delete("plan_item", &item_key(tx.today, id))
+}
 
-        // Due waiting todos, for the review (3.88). They can't be picked until nudged.
-        ("waiting", format!("{WAITING} AND t.date <= ?1"), "t.date, t.created_at"),
-        (
-            "inbox",
-            format!("{OPEN} AND {UNDATED} AND {NO_TAGS}"),
-            "t.created_at",
-        ),
-
-        // Every other open todo, so Pascal can pick one whose name he forgot. Undated newest first,
-        // then dated by date.
-        ("rest", OPEN.into(), "t.date IS NOT NULL, t.date, t.created_at DESC"),
-    ];
-    let mut seen = HashSet::new();
-    let mut out = Vec::new();
-    for (key, where_sql, order) in groups {
-        let args = if where_sql.contains("?1") { vec![d.clone()] } else { vec![] };
-        let todos: Vec<Todo> = store::todos(conn, today, &where_sql, order, &args)?
-            .into_iter()
-            .filter(|t| seen.insert(t.id.clone()))
-            .collect();
-        out.push(json!({ "key": key, "todos": todos }));
+/// Gives `ids` the ranks from `rank` on, or none. A todo holding a rank already moves down one, and so on
+/// to the next gap. One pushed past the last rank loses its number. A ranked todo is a todo for today, so
+/// one without a date or with a later one gets today's.
+pub fn rank(tx: &mut Tx, ids: &[String], rank: Option<i64>) -> Res<()> {
+    let today = tx.today;
+    let Some(first) = rank else {
+        return ids.iter().try_for_each(|id| store::todo(tx, today, id).and_then(|_| unrank(tx, id)));
+    };
+    if first < 1 || first + ids.len() as i64 - 1 > MAX {
+        return err(format!("ranks go from 1 to {MAX}"));
     }
-    Ok(json!({ "date": date.to_string(), "groups": out }))
-}
-
-/// Replaces the plan for `date` with `ids` in rank order.
-pub fn set(tx: &mut Tx, date: Date, ids: &[String]) -> Res<()> {
-    let ds = date.to_string();
-    for id in ids {
-        if store::todo(tx, tx.today, id)?.state == "waiting" {
-            return err("a waiting todo can't be planned");
+    for (id, first) in ids.iter().zip(first..) {
+        let t = store::todo(tx, today, id)?;
+        if t.state != "open" {
+            return err(format!("a {} todo can't be ranked", t.state));
         }
-    }
-    let old: Vec<String> = tx
-        .prepare("SELECT todo_id FROM plan_item WHERE date = ?1")?
-        .query_map([&ds], |r| r.get(0))?
-        .collect::<Result<_, _>>()?;
-    for id in old.iter().filter(|id| !ids.contains(id)) {
-        tx.delete("plan_item", &[("date", json!(ds)), ("todo_id", json!(id))])?;
-    }
-    for (i, id) in ids.iter().enumerate() {
-        let key = [("date", json!(ds)), ("todo_id", json!(id))];
-        let rank = json!(i as i64 + 1);
-        if tx.get("plan_item", &key)?.is_some() {
-            tx.update("plan_item", &key, row(vec![("rank", rank)]))?;
-        } else {
-            tx.insert("plan_item", row(vec![("date", json!(ds)), ("todo_id", json!(id)), ("rank", rank)]))?;
+        if t.date.is_none_or(|d| d > today.to_string()) {
+            store::update_todo(tx, id, row(vec![("date", json!(today.to_string()))]))?;
         }
-    }
-    // `plan.session` is unused. It stays in the schema so older change-log images still restore.
-    if tx.get("plan", &[("date", json!(ds))])?.is_none() {
-        let now = tx.now;
-        tx.insert("plan", row(vec![("date", json!(ds)), ("session", json!("")), ("created_at", json!(now))]))?;
+        unrank(tx, id)?;
+        let mut moving = id.clone();
+        for at in first.. {
+            if at > MAX {
+                unrank(tx, &moving)?;
+                break;
+            }
+            let was = items(tx, today)?.into_iter().find(|i| i.rank == at && i.todo.id != moving);
+            let key = item_key(today, &moving);
+            if tx.get("plan_item", &key)?.is_some() {
+                tx.update("plan_item", &key, row(vec![("rank", json!(at))]))?;
+            } else {
+                tx.insert("plan_item", key.into_iter().chain([("rank", json!(at))]).map(|(k, v)| (k.into(), v)).collect())?;
+            }
+            let Some(was) = was else { break };
+            moving = was.todo.id;
+        }
     }
     Ok(())
 }

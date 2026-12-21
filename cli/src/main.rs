@@ -25,9 +25,7 @@ const HELP: &str = "dodo — Pascal's todos
   dodo to-note ID...
   dodo search TEXT
   dodo counts
-  dodo plan [--date D]              show a day's plan
-  dodo plan set ID... [--date D]    plan a day, default tomorrow
-  dodo plan candidates [--date D]
+  dodo rank ID... N|off             rank for today, 1 to 6. More ids take the next numbers
   dodo agenda [--date D]            a day's meetings and open time, from Google Calendar
   dodo agenda --login               sign in to Google
   dodo tags                         list tags
@@ -41,7 +39,6 @@ const HELP: &str = "dodo — Pascal's todos
   dodo log [--limit N] [--by ACTOR]
   dodo undo [BATCH] [--force]
   dodo export [--md]
-  dodo import things FILE
   dodo parse TEXT
   dodo raw CMD [JSON]               send any protocol command
   dodo serve                        JSON lines on stdin/stdout, for the app
@@ -230,6 +227,15 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
             args["date"] = if when == "none" { Value::Null } else { json!(when) };
             "todo.date"
         }
+        "rank" => {
+            let [_, ids @ .., n] = &cli.pos[..] else { return Err("usage: dodo rank ID... N|off".into()) };
+            if ids.is_empty() {
+                return Err("usage: dodo rank ID... N|off".into());
+            }
+            args["ids"] = json!(ids);
+            args["rank"] = if n == "off" { Value::Null } else { json!(n.parse::<i64>().map_err(|_| format!("bad rank '{n}'"))?) };
+            "todo.rank"
+        }
         "wait" => {
             let rest = cli.pos.get(1..).unwrap_or(&[]);
             let n = rest.iter().take_while(|p| is_id(p)).count();
@@ -282,29 +288,6 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
             "undo"
         }
         "export" => { args["format"] = json!(if cli.has("--md") { "md" } else { "json" }); "export" }
-        "import" => {
-            if cli.arg(1, "source")? != "things" {
-                return Err("usage: dodo import things FILE".into());
-            }
-            args["path"] = json!(cli.arg(2, "file")?);
-            "import.things"
-        }
-        "plan" => match cli.pos.get(1).map(String::as_str) {
-            None | Some("show") => {
-                cli.copy(&mut args, &[("--date", "date")]);
-                "plan.show"
-            }
-            Some("set") => {
-                args["ids"] = json!(cli.pos.get(2..).unwrap_or(&[]));
-                cli.copy(&mut args, &[("--date", "date")]);
-                "plan.set"
-            }
-            Some("candidates") => {
-                cli.copy(&mut args, &[("--date", "date")]);
-                "plan.candidates"
-            }
-            Some(other) => return Err(format!("unknown plan command '{other}'")),
-        },
         "tags" => {
             let pin = |args: &mut Value| {
                 if cli.has("--pin") { args["pinned"] = json!(true) }
@@ -411,10 +394,6 @@ fn todo_line(t: &Value) -> String {
     if overdue > 0 && t["state"] == "open" {
         s.push_str(&format!("  ({overdue}d overdue)"));
     }
-    let carried = t["carried"].as_i64().unwrap_or(0);
-    if carried > 0 {
-        s.push_str(&format!("  carried {carried}×"));
-    }
     s
 }
 
@@ -426,7 +405,8 @@ fn print_todos(v: &Value) {
 
 fn print_plan(items: &Value) {
     for i in items.as_array().into_iter().flatten() {
-        println!("{}. {}", i["rank"], todo_line(&i["todo"]));
+        let mark = if i["rank"] == 0 { "✓".into() } else { format!("{}.", i["rank"]) };
+        println!("{mark:<2} {}", todo_line(&i["todo"]));
     }
 }
 
@@ -434,7 +414,7 @@ fn print_human(cmd: &str, out: &Value, dry_run: bool) {
     match cmd {
         "view" => {
             if let Some(plan) = out.get("plan").filter(|p| p.as_array().is_some_and(|a| !a.is_empty())) {
-                println!("PLAN");
+                println!("RANKED");
                 print_plan(plan);
                 println!();
             }
@@ -453,19 +433,7 @@ fn print_human(cmd: &str, out: &Value, dry_run: bool) {
                 print_todos(&Value::Array(next.clone()));
             }
         }
-        "plan.show" | "plan.set" => {
-            println!("plan {}", out["date"].as_str().unwrap_or(""));
-            print_plan(&out["items"]);
-        }
-        "plan.candidates" => {
-            println!("candidates for {}", out["date"].as_str().unwrap_or(""));
-            for g in out["groups"].as_array().into_iter().flatten() {
-                if g["todos"].as_array().is_some_and(|a| !a.is_empty()) {
-                    println!("\n{}", g["key"].as_str().unwrap_or("").to_uppercase());
-                    print_todos(&g["todos"]);
-                }
-            }
-        }
+        "todo.rank" => print_plan(&out["plan"]),
         "agenda" => {
             println!("agenda {}", out["date"].as_str().unwrap_or(""));
             let clock = |v: &Value| v.as_i64().map_or(String::new(), |m| format!("{:02}:{:02}", m / 60, m % 60));

@@ -4,12 +4,12 @@ import SwiftUI
 // NSTableView for the list: keys, multi-select and drag to rank (docs/plan.md §1.1).
 
 extension NSPasteboard.PasteboardType {
-    static let planStep = NSPasteboard.PasteboardType("dev.pascal.dodo.plan-step")
+    static let todo = NSPasteboard.PasteboardType("dev.pascal.dodo.todo")
 }
 
 /// Selected rows draw a rounded fill that reaches a little past the text.
 final class RowBackground: NSTableRowView {
-    /// A row in Today's tray of todos outside the plan, and whether it opens or closes the tray.
+    /// A row in Today's tray of todos without a rank, and whether it opens or closes the tray.
     var tray: (top: Bool, bottom: Bool)?
 
     override var isFlipped: Bool { true }
@@ -107,15 +107,13 @@ final class KeyTable: NSTableView {
                     return super.keyDown(with: e)
                 }
             }
-        } else if mods == .option {
-            switch event.keyCode {
-            case 126: store.movePlan(by: -1); return
-            case 125: store.movePlan(by: 1); return
-            default: break
+            if let n = event.charactersIgnoringModifiers.flatMap({ Int($0) }), 0...6 ~= n, !store.selection.isEmpty {
+                if !event.isARepeat { store.rank(n) }
+                return
             }
         }
         if mods.isEmpty || mods == .shift, !event.isARepeat,
-           let ch = event.charactersIgnoringModifiers?.lowercased(), ch.count == 1, let c = ch.first, c.isLetter || c.isNumber,
+           let ch = event.charactersIgnoringModifiers?.lowercased(), ch.count == 1, let c = ch.first, c.isLetter,
            store.toggleTag(letter: ch) {
             return
         }
@@ -168,7 +166,7 @@ struct ListView: NSViewRepresentable {
         table.delegate = c
         table.target = c
         table.doubleAction = #selector(Coordinator.doubleClicked)
-        table.registerForDraggedTypes([.planStep])
+        table.registerForDraggedTypes([.todo])
         table.setDraggingSourceOperationMask(.move, forLocal: true)
         table.store = store
         c.table = table
@@ -334,7 +332,7 @@ struct ListView: NSViewRepresentable {
             return v
         }
 
-        /// Today's todos outside the plan, which sit after its gap on a tray of the sidebar's tone.
+        /// Today's todos without a rank, which sit after its gap on a tray of the sidebar's tone.
         private var trayRange: Range<Int>? {
             guard store.current == .today, let g = rows.firstIndex(of: .gap), g + 1 < rows.count else { return nil }
             return (g + 1)..<rows.count
@@ -418,44 +416,48 @@ struct ListView: NSViewRepresentable {
             if !applying { publishSelection() }
         }
 
-        // MARK: Drag to rank (Today plan only)
+        // MARK: Drag to rank (Today only)
 
-        private var planRange: ClosedRange<Int>? {
-            let idx = rows.indices.filter { if case .todo(_, let s, _, _, _) = rows[$0] { return s != nil } else { return false } }
-            guard let lo = idx.first, let hi = idx.last else { return nil }
-            return lo...hi
-        }
+        private enum Drop { case rank(Int), tray }
 
-        private var planIDs: [String] {
-            rows.compactMap { if case .todo(let t, let s, _, _, _) = $0, s != nil { return t.id } else { return nil } }
+        /// What a drop above `row` does to `id`. On a ranked row it takes that number, under the last one the
+        /// number after it, and in the tray none. Nil where it changes nothing.
+        private func drop(_ id: String, above row: Int) -> Drop? {
+            guard store.current == .today else { return nil }
+            var ranked: [(row: Int, id: String, rank: Int)] = []
+            for (i, r) in rows.enumerated() { if case .todo(let t, let s?, _, false, _) = r { ranked.append((i, t.id, s)) } }
+            if let tray = trayRange, row > tray.lowerBound || ranked.isEmpty && row == tray.lowerBound {
+                return ranked.contains { $0.id == id } ? .tray : nil
+            }
+            let next = ranked.first { $0.row >= row }, last = ranked.last { $0.row < row }
+            guard next?.id != id, last?.id != id else { return nil }
+            return .rank(next?.rank ?? min((last?.rank ?? 0) + 1, 6))
         }
 
         func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> NSPasteboardWriting? {
-            guard case .todo(let t, let slot, _, _, _) = rows[row], slot != nil else { return nil }
+            guard store.current == .today, case .todo(let t, _, _, false, _) = rows[row], t.state == "open" else { return nil }
             let item = NSPasteboardItem()
-            item.setString(t.id, forType: .planStep)
+            item.setString(t.id, forType: .todo)
             return item
         }
 
+        private func dragged(_ info: NSDraggingInfo) -> [String] {
+            info.draggingPasteboard.pasteboardItems?.compactMap { $0.string(forType: .todo) } ?? []
+        }
+
         func tableView(_ tableView: NSTableView, validateDrop info: NSDraggingInfo, proposedRow row: Int, proposedDropOperation op: NSTableView.DropOperation) -> NSDragOperation {
-            guard info.draggingSource as? NSTableView === tableView, let range = planRange else { return [] }
-            tableView.setDropRow(min(max(row, range.lowerBound), range.upperBound + 1), dropOperation: .above)
+            guard let id = dragged(info).first, drop(id, above: row) != nil else { return [] }
+            tableView.setDropRow(row, dropOperation: .above)
             return .move
         }
 
         func tableView(_ tableView: NSTableView, acceptDrop info: NSDraggingInfo, row: Int, dropOperation: NSTableView.DropOperation) -> Bool {
-            guard let range = planRange else { return false }
-            let dragged = Set(info.draggingPasteboard.pasteboardItems?.compactMap { $0.string(forType: .planStep) } ?? [])
-            var ids = planIDs
-
-            // Count plan rows above the drop point. An open card sits among them and isn't one.
-            let at = rows[range.lowerBound..<min(max(row, range.lowerBound), rows.count)]
-                .filter { if case .todo(_, let s, _, _, _) = $0 { return s != nil } else { return false } }.count
-            let movedBefore = ids.prefix(at).filter(dragged.contains).count
-            let moved = ids.filter(dragged.contains)
-            ids.removeAll(where: dragged.contains)
-            ids.insert(contentsOf: moved, at: at - movedBefore)
-            store.setPlanOrder(ids)
+            let ids = dragged(info)
+            guard let id = ids.first, let drop = drop(id, above: row) else { return false }
+            switch drop {
+            case .rank(let n): store.setRank(ids, n)
+            case .tray: store.setRank(ids, nil)
+            }
             return true
         }
     }

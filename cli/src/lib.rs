@@ -14,5 +14,4 @@ pub mod project;
 pub mod repeat;
 pub mod serve;
 pub mod store;
-pub mod things;
 pub mod views;

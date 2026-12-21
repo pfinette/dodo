@@ -4,9 +4,10 @@ import SwiftUI
 // What the main window shows, and every action on it. Reads and writes go through Bus.
 
 enum ViewKind: Hashable {
-    case inbox, today, scheduled, anytime, waiting, untagged, notes, logbook, trash
+    case inbox, today, scheduled, anytime, waiting, untagged, notes, logbook, trash, projects
     case tag(String)
 
+    /// The views with a ⌘-number. GYSHIDO has ⌘J.
     static let builtins: [ViewKind] = [.inbox, .today, .anytime, .waiting, .scheduled, .notes, .untagged, .logbook, .trash]
 
     /// The ⌘-key for the view at `index` in `builtins`: 1 to 9, then 0.
@@ -25,12 +26,13 @@ enum ViewKind: Hashable {
         case .notes: return "notes"
         case .logbook: return "logbook"
         case .trash: return "trash"
+        case .projects: return "projects"
         }
     }
 
     var title: String {
         if case .tag(let t) = self { return t }
-        return name.capitalized
+        return self == .projects ? "GYSHIDO" : name.capitalized
     }
 }
 
@@ -127,8 +129,6 @@ enum Dates {
         return parts.count > 1 ? parts[0].lowercased() : s.isEmpty ? s : day(s)
     }
 
-    static var tomorrow: String { shift(today, 1) }
-
     private static func shift(_ s: String, _ days: Int) -> String {
         iso.date(from: s).flatMap { Calendar.current.date(byAdding: .day, value: days, to: $0) }.map(iso.string) ?? s
     }
@@ -168,9 +168,7 @@ final class Store: ObservableObject {
     // Hooks for the windows other code owns. Defaults do nothing.
     var onNewTodo: () -> Void = {}
     var onSearch: () -> Void = {}
-    var onPlan: () -> Void = {}
     var onWeek: () -> Void = {}
-    var onProjects: () -> Void = {}
 
     private let bus = Bus.shared
 
@@ -207,6 +205,9 @@ final class Store: ObservableObject {
     private var todos: [Todo] = []
     private var plan: [PlanItem] = []
     private var notes: [Note] = []
+    @Published private(set) var projects: [Project] = []
+    /// The project under the pointer, for the line under the page.
+    @Published var pointed: Project?
     private var agenda: Agenda?
     private var lingering: [String: (todo: Todo, index: Int)] = [:]
 
@@ -224,7 +225,7 @@ final class Store: ObservableObject {
             MainActor.assumeIsolated { self?.reload() }
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.reload(); self?.pull(); self?.refreshAgenda() }
+            MainActor.assumeIsolated { self?.reload(); self?.pull(); self?.refreshAgenda(); self?.greet() }
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             // Timers stand still while the Mac sleeps, so the day may have changed without the midnight reload.
@@ -260,7 +261,11 @@ final class Store: ObservableObject {
         }
     }
 
-    private var planIDs: [String] { plan.sorted { $0.rank < $1.rank }.map(\.todo.id) }
+    /// What the number keys do to the selected todo, for the line under Today.
+    var rankHint: String? {
+        guard current == .today, detailID == nil, selection.count == 1, let t = selectedTodos.first, t.state == "open", lingering[t.id] == nil else { return nil }
+        return plan.contains { $0.todo.id == t.id } ? "1 to 6 moves it, 0 takes it off" : "1 to 6 ranks it"
+    }
 
     var selectedTodos: [Todo] {
         let byID = Dictionary((todos + plan.map(\.todo)).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -292,7 +297,10 @@ final class Store: ObservableObject {
             let c = try await bus.call("counts", args, as: Counts.self)
             let t = try await bus.call("tag.list", [:], as: [Tag].self)
             var newTodos: [Todo] = [], newPlan: [PlanItem] = [], newNotes: [Note] = []
-            if kind == .notes {
+            var newProjects = projects
+            if kind == .projects {
+                newProjects = try await bus.call("project.list", as: [Project].self)
+            } else if kind == .notes {
                 newNotes = try await bus.call("note.list", ["archived": showArchived], as: [Note].self)
             } else {
                 var a = args
@@ -307,6 +315,7 @@ final class Store: ObservableObject {
             todos = newTodos
             plan = newPlan
             notes = newNotes
+            projects = newProjects
             rebuild()
         } catch {
             flash(error.localizedDescription)
@@ -320,6 +329,16 @@ final class Store: ObservableObject {
             guard new != agenda else { return }
             agenda = new
             rebuild()
+        }
+    }
+
+    /// The first time the app comes forward each day, it shows the projects before anything else (SPEC 3.183).
+    private func greet() {
+        let seen = UserDefaults.standard
+        guard detailID == nil, seen.string(forKey: "projectsShown") != Dates.today else { return }
+        seen.set(Dates.today, forKey: "projectsShown")
+        Task {
+            if let list = try? await bus.call("project.list", as: [Project].self), !list.isEmpty { current = .projects }
         }
     }
 
@@ -350,13 +369,12 @@ final class Store: ObservableObject {
         .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/Dodo")
 
     /// Imports the text files in the capture folder, then deletes them. Switching back to the app
-    /// pulls at most once a minute; `force` skips that limit. Imports reach the views through serve's
-    /// change event.
-    func pull(force: Bool = false) {
+    /// pulls at most once a minute. Imports reach the views through serve's change event.
+    private func pull() {
 
         // A dev run's scratch database must never drain the real folder.
         guard ProcessInfo.processInfo.environment["DODO_DB"] == nil else { return }
-        guard !pulling, force || (lastPull.map { Date().timeIntervalSince($0) >= 60 } ?? true) else { return }
+        guard !pulling, lastPull.map({ Date().timeIntervalSince($0) >= 60 }) ?? true else { return }
         pulling = true
         Task.detached {
             let (files, args) = Store.readCaptures(in: Store.captureFolder)
@@ -440,7 +458,7 @@ final class Store: ObservableObject {
                 try? input.fileHandleForWriting.close()
             }
         }.value
-        if !ok { flash("PHONE PULL FAILED") }
+        if !ok { flash("Couldn't add the phone's captures") }
         return ok
     }
 
@@ -486,13 +504,17 @@ final class Store: ObservableObject {
             let day = agenda.flatMap { $0.date == Dates.today ? $0 : nil }
             out.append(.head(Dates.full(Dates.today), right: nil))
             if let day { out.append(.strip(day)) }
-            let items = plan.sorted { $0.rank < $1.rank }
-            let nextID = items.first { !isDone($0.todo) }?.todo.id
-            if items.isEmpty { out.append(.message("No plan yet", "Press ⌘P and choose Plan Today.")) }
-            for item in items { add(item.todo, slot: item.rank, next: item.todo.id == nextID) }
+            let nextID = plan.first { !isDone($0.todo) }?.todo.id
+            for item in plan { add(item.todo, slot: item.rank, next: item.todo.id == nextID) }
+            if nextID == nil {
+                let rankable = list.contains { $0.state == "open" && !isDone($0) }
+                out.append(rankable ? .message(plan.isEmpty ? "What matters today?" : "What comes next?", "Press 1 to 6 on a todo")
+                    : .message(plan.isEmpty && list.isEmpty ? "Nothing for today" : "All done", nil))
+            }
             if !list.isEmpty { out.append(.gap) }
             for t in list where t.state != "waiting" { add(t) }
             for t in list where t.state == "waiting" { add(t) }
+        case .projects: break
         case .notes:
             out.append(.noteHead(archived: showArchived))
             if detailID == Self.draftID {
@@ -541,18 +563,18 @@ final class Store: ObservableObject {
             for t in list { add(t) }
         }
 
-        if current != .today && current != .notes && list.isEmpty {
+        if ![.today, .notes, .projects].contains(current) && list.isEmpty {
             out.append(.message("Nothing here", current == .inbox ? "New captures land here." : nil))
         }
 
-        // A card whose todo or note has left the list closes, so it can't pop open when it returns.
-        if let d = detailID, d != Self.draftID, !out.contains(where: { $0.selectableID == d }) { detailID = nil }
+        // A card whose todo, note or project is gone closes, so it can't pop open when it returns.
+        if let d = detailID, d != Self.draftID, !out.contains(where: { $0.selectableID == d }), !projects.contains(where: { $0.id == d }) { detailID = nil }
         rows = out
     }
 
     // MARK: Actions
 
-    private func send(_ cmd: String, _ args: [String: Any]) {
+    func send(_ cmd: String, _ args: [String: Any]) {
         Task {
             do {
                 try await bus.write(cmd, args)
@@ -573,7 +595,7 @@ final class Store: ObservableObject {
         let sel = selectedTodos
         guard !sel.isEmpty else { return }
 
-        // The card closes on its todo, wherever focus was. A plan item stays in the list once done,
+        // The card closes on its todo, wherever focus was. A ranked todo stays in the list once done,
         // so an open card would hide that anything happened.
         if let d = detailID, sel.contains(where: { $0.id == d }) { detailID = nil }
         let open = sel.filter { $0.state == "open" || $0.state == "waiting" }
@@ -626,9 +648,16 @@ final class Store: ObservableObject {
         return true
     }
 
-    /// ⌘N. In Notes it opens a blank note card, elsewhere quick entry.
+    /// Puts a project at `index`. False when it isn't one or is already there.
+    func moveProject(_ id: String?, to index: Int) -> Bool {
+        guard let at = projects.firstIndex(where: { $0.id == id }), at != index else { return false }
+        send("project.move", ["id": projects[at].id, "to": index])
+        return true
+    }
+
+    /// ⌘N. In Notes and GYSHIDO it opens a blank card, elsewhere quick entry.
     func newItem() {
-        guard current == .notes else { onNewTodo(); return }
+        guard current == .notes || current == .projects else { onNewTodo(); return }
         showArchived = false
         detailID = Self.draftID
         selection = []
@@ -686,35 +715,21 @@ final class Store: ObservableObject {
         return true
     }
 
-    /// ⌥↑ and ⌥↓ move the selected plan step one slot.
-    func movePlan(by delta: Int) {
-        guard current == .today, selection.count == 1, let id = selection.first else { return }
-        var ids = planIDs
-        guard let i = ids.firstIndex(of: id), ids.indices.contains(i + delta) else { return }
-        ids.swapAt(i, i + delta)
-        setPlanOrder(ids)
-    }
+    /// 1 to 6 give the selected todos that rank for today. 0, or the number a todo has already, takes it off.
+    func rank(_ n: Int) {
+        let sel = selectedTodos
+        guard !sel.isEmpty else { return }
+        let off = n == 0 || sel.count == 1 && plan.contains { $0.todo.id == sel[0].id && $0.rank == n }
 
-    func setPlanOrder(_ ids: [String]) {
-        let byID = Dictionary(plan.map { ($0.todo.id, $0.todo) }, uniquingKeysWith: { a, _ in a })
-        plan = ids.enumerated().compactMap { i, id in byID[id].map { PlanItem(rank: i + 1, todo: $0) } }
-        rebuild()
-        Task {
-            do {
-                let cur = try await bus.call("plan.show", [:], as: Plan.self)
-
-                // Focus hides some plan items. They keep their slots, and the shown ones fill theirs in the new order.
-                let shown = Set(ids)
-                var rest = ids[...]
-                let full = cur.items.sorted { $0.rank < $1.rank }.map(\.todo.id)
-                    .map { shown.contains($0) ? rest.popFirst() ?? $0 : $0 } + rest
-                try await bus.write("plan.set", ["date": cur.date, "ids": full])
-            } catch {
-                flash(error.localizedDescription)
-                reload()
-            }
+        // A todo ranked out of the tray moves up, and the next one takes its place under the cursor.
+        if !off, current == .today, sel.count == 1 {
+            let tray = todos.filter { $0.state == "open" && lingering[$0.id] == nil }.map(\.id)
+            if let i = tray.firstIndex(of: sel[0].id) { selection = [tray[i + 1 < tray.count ? i + 1 : max(i - 1, 0)]] }
         }
+        setRank(sel.map(\.id), off ? nil : n)
     }
+
+    func setRank(_ ids: [String], _ n: Int?) { send("todo.rank", ["ids": ids, "rank": n ?? NSNull()]) }
 
     /// ⌘S menu, shown at `point` in `view`.
     func showReschedule(at point: NSPoint, in view: NSView) {
