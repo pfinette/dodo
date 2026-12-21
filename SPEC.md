@@ -250,7 +250,7 @@ The project table has its own window, where about ten projects lie as cards. Pas
 - 3.181 A card has a name, one line on the outcome and a color. It holds no todos and no links to them.
 - 3.182 The table has four zones. Now holds one card, Today three and This week five. The rest lie under Not this week.
 - 3.183 Cards move by dragging, or with 1, 2, 3 and 0 on the selected card. A full zone refuses a card, and dropping onto a card swaps the two. A card moved into a taken Now swaps with the one there.
-- 3.184 Now and Today clear overnight into This week, and Monday clears the whole table. The core works this out on every read, so nothing runs at midnight.
+- 3.184 Now and Today clear overnight into This week, which can then hold more than five and wraps onto a second row. Monday clears the whole table. The core works this out on every read, so nothing runs at midnight.
 - 3.185 A card says when it was last in play, and seven dots show the days of this week it was in play. A card fades after 14 days out of play. After 30 it asks to be kept or killed.
 - 3.186 ↩ or a double-click opens a card's editor, which saves when a field loses the caret and when it closes. A new card without a name is never made.
 - 3.187 Finishing or killing a card puts it in the box with an optional last line. The box folds into one line under the table, and Put back returns a card.

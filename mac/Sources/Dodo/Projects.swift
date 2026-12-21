@@ -31,10 +31,23 @@ final class ProjectsModel: ObservableObject {
     @Published var editing: String?
     @Published var adding = false
 
+    var typing: Bool { editing != nil || adding }
+
+    /// The card the window's keys act on. None while an editor is open, since its key presses reach the window too.
+    var target: String? { typing ? nil : selection }
+
     func load() {
         Task {
-            do { cards = try await Bus.shared.call("project.list", as: [Project].self) } catch { fail(error) }
+            do { show(try await Bus.shared.call("project.list", as: [Project].self)) } catch { fail(error) }
         }
+    }
+
+    /// A card that went in the box or was deleted is let go, or keys would still act on it unseen.
+    func show(_ new: [Project]) {
+        cards = new
+        let table = Set(new.filter { $0.zone != "box" }.map(\.id))
+        if let id = selection, !table.contains(id) { selection = nil }
+        if let id = editing, !table.contains(id) { editing = nil }
     }
 
     func cards(in zone: String) -> [Project] { cards.filter { $0.zone == zone } }
@@ -61,9 +74,6 @@ struct ProjectsView: View {
     @ObservedObject private var store = Store.shared
     @FocusState private var focused: Bool
 
-    /// Key presses in the editor's popover reach this window too, so its own keys rest while one is open.
-    private var typing: Bool { model.editing != nil || model.adding }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             header
@@ -86,17 +96,17 @@ struct ProjectsView: View {
         .frame(minWidth: 1220, minHeight: 640)
         .background(Color(Theme.body))
         .ignoresSafeArea()
-        .background { Button("") { store.undo() }.keyboardShortcut("z").disabled(typing).opacity(0).accessibilityHidden(true) }
+        .background { Button("") { store.undo() }.keyboardShortcut("z").disabled(model.typing).opacity(0).accessibilityHidden(true) }
         .focusable()
         .focused($focused)
         .focusEffectDisabled()
         .onAppear { model.load(); focused = true }
-        .onChange(of: typing) { focused = !typing }
+        .onChange(of: model.typing) { focused = !model.typing }
         .onReceive(NotificationCenter.default.publisher(for: .coreChanged)) { _ in model.load() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.load() }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in model.load() }
         .onKeyPress(phases: .down) { press in
-            guard !typing, press.modifiers.subtracting(.numericPad).isEmpty, let id = model.selection else { return .ignored }
+            guard press.modifiers.subtracting(.numericPad).isEmpty, let id = model.target else { return .ignored }
             switch press.key {
             case .return: model.editing = id
             case .escape: model.selection = nil
@@ -122,7 +132,8 @@ struct ProjectsView: View {
     }
 }
 
-/// Now, Today or This week. A free spot is a card-shaped dip.
+/// Now, Today or This week. A free spot is a card-shaped dip. Overnight, This week can take in more than its
+/// five, and those wrap onto a second row.
 private struct Zone: View {
     @ObservedObject var model: ProjectsModel
     let zone: String
@@ -131,15 +142,16 @@ private struct Zone: View {
     @State private var over = false
 
     var body: some View {
-        let here = model.cards(in: zone), big = zone == "now"
+        let here = model.cards(in: zone), big = zone == "now", width = CardFace.width(big), spots = CGFloat(limit)
         VStack(alignment: .leading, spacing: 10) {
             Text(title).meta()
-            HStack(spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(width), spacing: 12), count: limit), alignment: .leading, spacing: 12) {
                 ForEach(here) { CardView(model: model, card: $0) }
                 ForEach(0..<max(0, limit - here.count), id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 8).fill(Color(Theme.slot)).frame(width: CardFace.width(big), height: CardFace.height(big))
+                    RoundedRectangle(cornerRadius: 8).fill(Color(Theme.slot)).frame(width: width, height: CardFace.height(big))
                 }
             }
+            .frame(width: spots * width + (spots - 1) * 12)
         }
         .padding(EdgeInsets(top: 12, leading: 16, bottom: 16, trailing: 16))
         .frame(maxWidth: big ? nil : .infinity, alignment: .leading)
