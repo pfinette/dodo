@@ -69,6 +69,14 @@ private let planning: Section = ("Planning", [
     ("Esc", "Clear search, or close"),
 ])
 
+private let projects: Section = ("Projects", [
+    ("1 2 3 0", "Now, today, this week, off"),
+    ("↩", "Edit the card"),
+    ("⌘N", "New card"),
+    ("⌘Z", "Undo"),
+    ("Esc", "Close the editor, or the window"),
+])
+
 /// A section caption on the sheet.
 struct Cap: View {
     let text: String
@@ -102,7 +110,7 @@ struct KeysSheet: View {
     private var columns: some View {
         HStack(alignment: .top, spacing: 32) {
             column { group(anywhere); group(list); tagGroup }
-            column { group(card); group(quickEntry); group(palette) }
+            column { group(card); group(quickEntry); group(palette); group(projects) }
             column { group(planning) }
         }
     }

@@ -72,6 +72,7 @@ final class ProjectsModel: ObservableObject {
 struct ProjectsView: View {
     @StateObject private var model = ProjectsModel()
     @ObservedObject private var store = Store.shared
+    @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -96,7 +97,13 @@ struct ProjectsView: View {
         .frame(minWidth: 1220, minHeight: 640)
         .background(Color(Theme.body))
         .ignoresSafeArea()
-        .background { Button("") { store.undo() }.keyboardShortcut("z").disabled(model.typing).opacity(0).accessibilityHidden(true) }
+        .background {
+            Group {
+                Button("") { store.undo() }.keyboardShortcut("z")
+                Button("") { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            .disabled(model.typing).opacity(0).accessibilityHidden(true)
+        }
         .focusable()
         .focused($focused)
         .focusEffectDisabled()
@@ -109,7 +116,6 @@ struct ProjectsView: View {
             guard press.modifiers.subtracting(.numericPad).isEmpty, let id = model.target else { return .ignored }
             switch press.key {
             case .return: model.editing = id
-            case .escape: model.selection = nil
             default:
                 guard let zone = ["1": "now", "2": "today", "3": "week", "0": "off"][press.characters] else { return .ignored }
                 model.send("move", id, ["zone": zone])

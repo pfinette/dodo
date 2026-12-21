@@ -254,7 +254,7 @@ The project table has its own window, where about ten projects lie as cards. Pas
 - 3.185 A card says when it was last in play, and seven dots show the days of this week it was in play. A card fades after 14 days out of play. After 30 it asks to be kept or killed.
 - 3.186 ↩ or a double-click opens a card's editor, which saves when a field loses the caret and when it closes. A new card without a name is never made.
 - 3.187 Finishing or killing a card puts it in the box with an optional last line. The box folds into one line under the table, and Put back returns a card.
-- 3.188 Every move is one step for ⌘Z. `dodo raw project.*` covers the window for scripts and Claude.
+- 3.188 Esc closes the card editor when one is open, else the window. Every move is one step for ⌘Z. `dodo raw project.*` covers the window for scripts and Claude.
 
 ---
 
