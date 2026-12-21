@@ -61,6 +61,9 @@ struct ProjectsView: View {
     @ObservedObject private var store = Store.shared
     @FocusState private var focused: Bool
 
+    /// Key presses in the editor's popover reach this window too, so its own keys rest while one is open.
+    private var typing: Bool { model.editing != nil || model.adding }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             header
@@ -83,18 +86,17 @@ struct ProjectsView: View {
         .frame(minWidth: 1220, minHeight: 640)
         .background(Color(Theme.body))
         .ignoresSafeArea()
-        .background { Button("") { store.undo() }.keyboardShortcut("z").opacity(0).accessibilityHidden(true) }
+        .background { Button("") { store.undo() }.keyboardShortcut("z").disabled(typing).opacity(0).accessibilityHidden(true) }
         .focusable()
         .focused($focused)
         .focusEffectDisabled()
         .onAppear { model.load(); focused = true }
-        .onChange(of: model.editing) { focused = model.editing == nil }
-        .onChange(of: model.adding) { focused = !model.adding }
+        .onChange(of: typing) { focused = !typing }
         .onReceive(NotificationCenter.default.publisher(for: .coreChanged)) { _ in model.load() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.load() }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in model.load() }
         .onKeyPress(phases: .down) { press in
-            guard press.modifiers.subtracting(.numericPad).isEmpty, let id = model.selection else { return .ignored }
+            guard !typing, press.modifiers.subtracting(.numericPad).isEmpty, let id = model.selection else { return .ignored }
             switch press.key {
             case .return: model.editing = id
             case .escape: model.selection = nil

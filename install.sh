@@ -34,7 +34,8 @@ done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/Dodo.icns"
 rm -rf "$ICONSET"
 
-VERSION=$(grep -m1 '^version' cli/Cargo.toml | cut -d'"' -f2)
+# Cargo wants a same-day release as 2026.12.21+1. People see 2026.12.21.1.
+VERSION=$(grep -m1 '^version' cli/Cargo.toml | cut -d'"' -f2 | tr + .)
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

@@ -148,7 +148,7 @@ fn run(argv: Vec<String>) -> Result<(), String> {
         return Ok(());
     }
     if cli.has("--version") {
-        println!("dodo {}", env!("CARGO_PKG_VERSION"));
+        println!("dodo {}", env!("CARGO_PKG_VERSION").replace('+', "."));
         return Ok(());
     }
     let actor = cli
