@@ -4,7 +4,7 @@ Pascal's personal todo app, built to replace Things for one user. The app is Dod
 
 ## Status
 
-V1 build in progress. The core (`cli/`) and the app (`mac/`) both run, and `install.sh` installs them. Spec, stack (D20) and look (D52) are decided.
+In daily use. `install.sh` builds and installs the core (`cli/`) and the app (`mac/`).
 
 ## Files
 
@@ -14,7 +14,7 @@ V1 build in progress. The core (`cli/`) and the app (`mac/`) both run, and `inst
 | `docs/decisions.md` | Decision log and open questions |
 | `docs/plan.md` | Stack, architecture and design proposal |
 | `docs/protocol.md` | The core's JSON commands, shared by the CLI and the app |
-| `docs/phone-capture.md` | ntfy topic, iCloud Drive backup folder and iOS Shortcut setup |
+| `docs/phone-capture.md` | ntfy topic and iOS Shortcut setup |
 | `cli/` | Rust crate `dodo`: library, CLI and `dodo serve`. All logic lives here |
 | `mac/` | Swift package for Dodo.app. Draws only, talks to `dodo serve` |
 | `mac/run-dev.sh` | Seeds `scratch.noindex/dev.db` with invented data and runs the app on it |

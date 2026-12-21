@@ -354,17 +354,22 @@ fn moving_one_fixed_instance_keeps_the_schedule() {
 }
 
 #[test]
-fn opening_a_version_1_database_anchors_its_series() {
-    let mut t = T::new();
-    let id = t.ok("todo.add", json!({ "text": "Bins every 2 weeks", "date": "2026-11-24" }))["id"].as_str().unwrap().to_string();
+fn a_database_older_than_version_4_is_refused() {
+    let t = T::new();
     let path = t.conn.path().unwrap().to_string();
-    t.conn.execute("UPDATE series SET rule = 'FREQ=WEEKLY;INTERVAL=2;BYDAY=TU'", []).unwrap();
-    t.conn.execute("UPDATE meta SET value = '1' WHERE key = 'schema_version'", []).unwrap();
-    t.conn = dodo::db::open(std::path::Path::new(&path)).unwrap();
-    let rule: String = t.conn.query_row("SELECT rule FROM series", [], |r| r.get(0)).unwrap();
-    assert_eq!(rule, "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU;DTSTART=2026-11-24");
-    t.ok("todo.date", json!({ "ids": [id], "date": "2026-12-01" }));
-    assert_eq!(t.ok("todo.complete", json!({ "ids": [id] }))["next"][0]["date"], "2026-12-08");
+    t.conn.execute("UPDATE meta SET value = '3' WHERE key = 'schema_version'", []).unwrap();
+    assert!(dodo::db::open(std::path::Path::new(&path)).unwrap_err().0.contains("before 2026-12-05"));
+}
+
+#[test]
+fn a_new_database_is_closed_to_other_accounts() {
+    use std::os::unix::fs::PermissionsExt;
+    let mut t = T::new();
+    t.add("Buy milk");
+    let dir = std::path::Path::new(t.conn.path().unwrap()).parent().unwrap().to_path_buf();
+    for d in [dir.join("backups"), dir] {
+        assert_eq!(d.metadata().unwrap().permissions().mode() & 0o777, 0o700, "{d:?}");
+    }
 }
 
 #[test]

@@ -101,3 +101,10 @@ fn oversized_or_multiline_captures_are_not_parsed() {
     assert_eq!(shared["notes"], "Article title #read\nhttps://example.com/a fri");
     assert_eq!(t.count("tag"), 0);
 }
+
+#[test]
+fn control_characters_never_reach_a_todo() {
+    let mut t = T::new();
+    let out = t.import(json!([{ "id": "a", "text": "one\u{1b}]0;x\u{7}\r\n\ttwo\u{9b}2J" }]));
+    assert_eq!(out["todos"][0]["notes"], "one]0;x\n\ttwo2J");
+}

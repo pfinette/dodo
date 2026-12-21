@@ -10,8 +10,8 @@ enum ViewKind: Hashable {
     /// The views with a ⌘-number. GYSHIDO has ⌘J.
     static let builtins: [ViewKind] = [.inbox, .today, .anytime, .waiting, .scheduled, .notes, .untagged, .logbook, .trash]
 
-    /// The ⌘-key for the view at `index` in `builtins`: 1 to 9, then 0.
-    static func key(_ index: Int) -> String { index < 9 ? "\(index + 1)" : "0" }
+    /// The ⌘-key for the view at `index` in `builtins`.
+    static func key(_ index: Int) -> String { "\(index + 1)" }
 
     /// The `view` command's name for this view.
     var name: String {
@@ -60,27 +60,19 @@ enum Row: Hashable {
 }
 
 enum Dates {
-    static let iso: DateFormatter = {
+    private static func format(_ pattern: String, posix: Bool = true) -> DateFormatter {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
+        if posix { f.locale = Locale(identifier: "en_US_POSIX") }
         f.timeZone = .autoupdatingCurrent
-        f.dateFormat = "yyyy-MM-dd"
+        f.dateFormat = pattern
         return f
-    }()
-    /// "Wed 25 Nov".
-    static let human: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = .autoupdatingCurrent
-        f.dateFormat = "EEE d MMM"
-        return f
-    }()
-    static let clock: DateFormatter = {
-        let f = DateFormatter()
-        f.timeZone = .autoupdatingCurrent
-        f.dateFormat = "HH:mm"
-        return f
-    }()
+    }
+
+    static let iso = format("yyyy-MM-dd")
+    static let clock = format("HH:mm", posix: false)
+    private static let human = format("EEE d MMM")
+    private static let humanYear = format("EEE d MMM yyyy")
+    private static let long = format("EEEE d MMMM")
 
     private static let pinned = ProcessInfo.processInfo.environment["DODO_TODAY"]
     static var today: String { pinned ?? iso.string(from: Date()) }
@@ -94,15 +86,6 @@ enum Dates {
         let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
         return (c.hour ?? 0) * 60 + (c.minute ?? 0)
     }
-
-    /// "Wed 25 Nov 2027" for a date in another year.
-    static let humanYear: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = .autoupdatingCurrent
-        f.dateFormat = "EEE d MMM yyyy"
-        return f
-    }()
 
     /// "Wed 25 Nov" for an ISO date, with the year when it isn't this year. The input if it doesn't parse.
     static func day(_ s: String) -> String { iso.date(from: s).map(label) ?? s }
@@ -152,13 +135,7 @@ enum Dates {
     static func column(_ s: String) -> String { iso.date(from: s).map { String(human.string(from: $0).dropLast(4)) } ?? s }
 
     /// "Tuesday 24 November", for the line above the day.
-    static func full(_ s: String) -> String {
-        guard let d = iso.date(from: s) else { return s }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "EEEE d MMMM"
-        return f.string(from: d)
-    }
+    static func full(_ s: String) -> String { iso.date(from: s).map(long.string) ?? s }
 }
 
 @MainActor
@@ -192,14 +169,11 @@ final class Store: ObservableObject {
     @Published private(set) var showArchived = false
     /// `detailID` of a note that doesn't exist yet. It is created on its first commit.
     static let draftID = "new"
-    @Published private(set) var lastPull: Date?
 
-    /// True while the ntfy stream is connected, so captures arrive as they're sent.
-    @Published private(set) var phoneLive = false
+    /// Whether the ntfy stream is connected. Nil without one, and until the first try ends.
+    @Published private(set) var phoneLive: Bool?
     private var phoneStream: PhoneStream?
 
-    /// Whole minutes since the last phone pull, or nil before the first.
-    var minutesSincePull: Int? { lastPull.map { Int(Date().timeIntervalSince($0) / 60) } }
     @Published private(set) var status: String?
 
     private var todos: [Todo] = []
@@ -225,19 +199,18 @@ final class Store: ObservableObject {
             MainActor.assumeIsolated { self?.reload() }
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.reload(); self?.pull(); self?.refreshAgenda(); self?.greet() }
+            MainActor.assumeIsolated { self?.reload(); self?.refreshAgenda(); self?.greet() }
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             // Timers stand still while the Mac sleeps, so the day may have changed without the midnight reload.
-            MainActor.assumeIsolated { self?.reload(); self?.pull(); self?.refreshAgenda(); self?.phoneStream?.restart(); self?.scheduleMidnight() }
+            MainActor.assumeIsolated { self?.reload(); self?.refreshAgenda(); self?.phoneStream?.restart(); self?.scheduleMidnight() }
         }
 
         scheduleMidnight()
         Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pull(); self?.refreshAgenda() }
+            MainActor.assumeIsolated { self?.refreshAgenda() }
         }
         reload()
-        pull()
         refreshAgenda()
         startPhoneStream()
     }
@@ -348,8 +321,6 @@ final class Store: ObservableObject {
         reload()
     }
 
-    private var pulling = false
-
     /// Connects to the ntfy topic in `PhoneStream.configFile`, if there is one.
     private func startPhoneStream() {
 
@@ -357,74 +328,8 @@ final class Store: ObservableObject {
         guard ProcessInfo.processInfo.environment["DODO_DB"] == nil else { return }
         phoneStream = PhoneStream(
             importer: { [weak self] args in await self?.runImport(args) ?? false },
-            onLive: { [weak self] live in
-                self?.phoneLive = live
-                if live { self?.lastPull = Date() }
-            })
+            onLive: { [weak self] in self?.phoneLive = $0 })
         phoneStream?.restart()
-    }
-
-    /// The iCloud Drive folder the phone's Shortcut saves captures to when it's offline, one text file each.
-    nonisolated static let captureFolder = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/Dodo")
-
-    /// Imports the text files in the capture folder, then deletes them. Switching back to the app
-    /// pulls at most once a minute. Imports reach the views through serve's change event.
-    private func pull() {
-
-        // A dev run's scratch database must never drain the real folder.
-        guard ProcessInfo.processInfo.environment["DODO_DB"] == nil else { return }
-        guard !pulling, lastPull.map({ Date().timeIntervalSince($0) >= 60 }) ?? true else { return }
-        pulling = true
-        Task.detached {
-            let (files, args) = Store.readCaptures(in: Store.captureFolder)
-            await MainActor.run { self.importFiles(files, args) }
-        }
-    }
-
-    /// The capture files in `folder` and their `capture.import` args. Reading a file iCloud hasn't
-    /// downloaded yet waits for it, so this runs off the main actor. A missing folder reads as empty.
-    nonisolated static func readCaptures(in folder: URL) -> ([URL], String) {
-        let keys: Set<URLResourceKey> = [.isRegularFileKey, .creationDateKey]
-        let urls = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles)) ?? []
-        var files: [URL] = []
-        var items: [[String: Any]] = []
-        for url in urls {
-            guard let v = try? url.resourceValues(forKeys: keys), v.isRegularFile == true,
-                  let text = try? String(contentsOf: url, encoding: .utf8) else { continue }
-            let ms = Int64((v.creationDate ?? Date()).timeIntervalSince1970 * 1000)
-
-            // A `dodo-` file is the Shortcut's backup and shares its id with the ntfy message.
-            // Other names may repeat once their file is gone, so their id adds the creation time.
-            let stem = stem(url.lastPathComponent)
-            let id = stem.hasPrefix("dodo-") ? stem : "\(url.lastPathComponent)@\(ms)"
-            items.append(["id": id, "text": text.trimmingCharacters(in: .whitespacesAndNewlines), "created_at": ms])
-            files.append(url)
-        }
-        let args = String(decoding: (try? JSONSerialization.data(withJSONObject: ["items": items])) ?? Data(), as: UTF8.self)
-        return (files, args)
-    }
-
-    /// `name` without a `.txt` extension.
-    nonisolated static func stem(_ name: String) -> String {
-        name.lowercased().hasSuffix(".txt") ? String(name.dropLast(4)) : name
-    }
-
-    private func importFiles(_ files: [URL], _ args: String) {
-        guard !files.isEmpty else {
-            pulling = false
-            lastPull = Date()
-            return
-        }
-        Task {
-            let ok = await runImport(args)
-            pulling = false
-            guard ok else { return }
-            lastPull = Date()
-
-            // Every sent id is in capture_seen now, so a failed delete costs only a resend that imports nothing.
-            for file in files { try? FileManager.default.removeItem(at: file) }
-        }
     }
 
     /// Runs `dodo raw capture.import` as its own process, so a slow page-title fetch never stalls `serve`.

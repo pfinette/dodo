@@ -3,7 +3,8 @@
 use crate::dates::Date;
 use rusqlite::{Connection, OptionalExtension};
 use std::fmt;
-use std::path::PathBuf;
+use std::os::unix::fs::DirBuilderExt;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const SCHEMA_VERSION: i64 = 5;
@@ -56,9 +57,14 @@ pub fn default_path() -> PathBuf {
     PathBuf::from(home).join(".config/dodo/dodo.db")
 }
 
-pub fn open(path: &std::path::Path) -> Res<Connection> {
+/// Creates `dir` and its missing parents, closed to other accounts on the Mac.
+fn private_dir(dir: &Path) -> std::io::Result<()> {
+    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)
+}
+
+pub fn open(path: &Path) -> Res<Connection> {
     if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
+        private_dir(dir)?;
     }
     let conn = Connection::open(path)?;
     conn.busy_timeout(std::time::Duration::from_secs(5))?;
@@ -164,14 +170,8 @@ fn migrate(conn: &Connection) -> Res<()> {
         [SCHEMA_VERSION.to_string()],
     )?;
     let version: i64 = meta_get(conn, "schema_version")?.and_then(|v| v.parse().ok()).unwrap_or(0);
-    if version < 2 {
-        anchor_series(conn)?;
-    }
-    if version < 3 {
-        add_waiting_at(conn)?;
-    }
     if version < 4 {
-        add_last_due(conn)?;
+        return err("this database is from before 2026-12-05. Open it once with Dodo 2026.12.21.4, then with this version");
     }
     if version < 5 {
         list_projects(conn)?;
@@ -196,56 +196,6 @@ fn list_projects(conn: &Connection) -> Res<()> {
         )?;
     }
     tx.execute("UPDATE meta SET value = '5' WHERE key = 'schema_version'", [])?;
-    tx.commit()?;
-    Ok(())
-}
-
-/// Version 4 adds `series.last_due`, the date the latest instance was scheduled for. Existing rows
-/// stay NULL. The column check keeps a second process from adding it twice.
-fn add_last_due(conn: &Connection) -> Res<()> {
-    let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)?;
-    let has: bool = tx.query_row("SELECT EXISTS (SELECT 1 FROM pragma_table_info('series') WHERE name = 'last_due')", [], |r| r.get(0))?;
-    if !has {
-        tx.execute("ALTER TABLE series ADD COLUMN last_due TEXT", [])?;
-    }
-    tx.execute("UPDATE meta SET value = '4' WHERE key = 'schema_version'", [])?;
-    tx.commit()?;
-    Ok(())
-}
-
-/// Version 3 adds `todo.waiting_at`. The column check keeps a second process that opened the
-/// database at the same time from adding it twice.
-fn add_waiting_at(conn: &Connection) -> Res<()> {
-    let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)?;
-    let has: bool = tx.query_row("SELECT EXISTS (SELECT 1 FROM pragma_table_info('todo') WHERE name = 'waiting_at')", [], |r| r.get(0))?;
-    if !has {
-        tx.execute("ALTER TABLE todo ADD COLUMN waiting_at INTEGER", [])?;
-    }
-    tx.execute("UPDATE meta SET value = '3' WHERE key = 'schema_version'", [])?;
-    tx.commit()?;
-    Ok(())
-}
-
-/// Version 2 anchors fixed series with an interval above 1 on a `DTSTART`, taken from the open
-/// instance, else the latest one.
-fn anchor_series(conn: &Connection) -> Res<()> {
-    let tx = conn.unchecked_transaction()?;
-    let rows: Vec<(String, String, Option<String>)> = tx
-        .prepare(
-            "SELECT s.id, s.rule, (SELECT date FROM todo t WHERE t.series_id = s.id AND date IS NOT NULL
-                                   ORDER BY t.state = 'open' DESC, t.date DESC LIMIT 1)
-             FROM series s WHERE s.mode = 'fixed' AND s.rule NOT LIKE '%DTSTART=%'",
-        )?
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
-        .collect::<Result<_, _>>()?;
-    for (id, rule, date) in rows {
-        let Some(date) = date.as_deref().and_then(Date::parse_iso) else { continue };
-        let pinned = crate::repeat::pin_day(&rule, date, crate::repeat::Mode::Fixed);
-        if pinned != rule {
-            tx.execute("UPDATE series SET rule = ?1 WHERE id = ?2", [&pinned, &id])?;
-        }
-    }
-    tx.execute("UPDATE meta SET value = '2' WHERE key = 'schema_version'", [])?;
     tx.commit()?;
     Ok(())
 }
@@ -328,7 +278,7 @@ pub fn daily_upkeep(conn: &mut Connection, today: Date) {
 fn snapshot(conn: &Connection, day: &str) -> Res<()> {
     let Some(path) = conn.path().map(PathBuf::from) else { return Ok(()) };
     let dir = path.with_file_name("backups");
-    std::fs::create_dir_all(&dir)?;
+    private_dir(&dir)?;
     let target = dir.join(format!("dodo-{day}.db"));
     if !target.exists() {
         // A temp name and a rename keep a second process from reading a half-written copy.

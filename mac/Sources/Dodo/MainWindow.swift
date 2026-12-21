@@ -60,12 +60,14 @@ private struct TopRight: NSViewRepresentable {
             // SwiftUI keeps the closed window and shows it again on reopen, so snap when it comes back.
             let nc = NotificationCenter.default
             nc.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { [weak self] _ in
-                self?.closed = true
+                MainActor.assumeIsolated { self?.closed = true }
             }
             nc.addObserver(forName: NSWindow.didBecomeKeyNotification, object: w, queue: .main) { [weak self] _ in
-                guard let self, closed else { return }
-                closed = false
-                snap()
+                MainActor.assumeIsolated {
+                    guard let self, self.closed else { return }
+                    self.closed = false
+                    self.snap()
+                }
             }
         }
 
@@ -166,11 +168,8 @@ private struct Footer: View {
             Text(p.outcome).meta().lineLimit(1)
         } else if let hint = store.rankHint {
             Text(hint).meta().lineLimit(1)
-        } else if !store.phoneLive, store.lastPull != nil {
-            TimelineView(.periodic(from: .now, by: 20)) { _ in
-                let m = store.minutesSincePull ?? 0
-                Text(m < 1 ? "Phone checked now" : "Phone checked \(m) min ago").meta().lineLimit(1)
-            }
+        } else if store.phoneLive == false {
+            Text("Phone capture is offline").meta().lineLimit(1)
         }
     }
 }

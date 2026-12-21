@@ -64,7 +64,7 @@ Quick entry (⌃Space, from any app) reads dates and tags as you type:
 
 ## Phone capture
 
-The iPhone only captures. A Shortcut posts each capture to a topic on your own [ntfy](https://ntfy.sh) server, and the Mac app streams the topic and drops each capture into the Inbox within a second or two. A Mac that was asleep or closed picks up what it missed when it wakes. Offline, the Shortcut leaves the capture as a text file in the iCloud Drive folder `Dodo`, which the app imports when iCloud syncs it. The same inline syntax works on the phone. [docs/phone-capture.md](docs/phone-capture.md) has the setup.
+The iPhone only captures. A Shortcut posts each capture to a topic on your own [ntfy](https://ntfy.sh) server, and the Mac app streams the topic and drops each capture into the Inbox within a second or two. A Mac that was asleep or closed picks up what it missed when it wakes. The same inline syntax works on the phone. [docs/phone-capture.md](docs/phone-capture.md) has the setup.
 
 ## Calendar
 
@@ -92,7 +92,7 @@ dodo undo                             # undo the last change
 
 ## Privacy
 
-Your todos live in one SQLite file at `~/.config/dodo/dodo.db`. The first change each day saves a copy to `~/.config/dodo/backups/`, and the last 14 are kept. There is no account and no analytics. Dodo goes online only to fetch the title of a link you paste, to read your Google Calendar if you sign in, and to read phone captures from your ntfy topic and the `Dodo` folder in iCloud Drive.
+Your todos live in one SQLite file at `~/.config/dodo/dodo.db`. The first change each day saves a copy to `~/.config/dodo/backups/`, and the last 14 are kept. There is no account and no analytics. Dodo goes online only to fetch the title of a link you paste, to read your Google Calendar if you sign in, and to read phone captures from your ntfy topic. A link that leads to an address on your local network is never fetched.
 
 ## Build from source
 
@@ -118,7 +118,7 @@ cd dodo
 | `SPEC.md` | What Dodo does, feature by feature |
 | `docs/protocol.md` | The JSON commands the CLI and the app share |
 | `docs/decisions.md` | Decision log |
-| `docs/phone-capture.md` | ntfy topic, iCloud Drive backup folder and iOS Shortcut setup |
+| `docs/phone-capture.md` | ntfy topic and iOS Shortcut setup |
 | `mac/assets/icon.svg` | App icon source. `icon.png` is its 1024 px render, made with the hardware-ui `render_icon.swift` |
 | `install.sh` | Builds, signs and installs the app and CLI |
 | `about.toml`, `about.hbs` | `cargo about` config that generates `THIRD_PARTY_LICENSES` |
@@ -129,7 +129,7 @@ Dodo is under the [MIT License](LICENSE). It is provided AS IS, without warranty
 
 ### Third-party code
 
-A build includes SQLite, which is in the public domain, and Rust crates under the MIT and Unicode licenses. [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES) lists each with its full license text. `install.sh` copies it into the app at `Dodo.app/Contents/Resources/`. To regenerate it after changing dependencies:
+A build uses the SQLite that comes with macOS and includes Rust crates under the MIT and Unicode licenses. [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES) lists each with its full license text. `install.sh` copies it into the app at `Dodo.app/Contents/Resources/`. To regenerate it after changing dependencies:
 
 ```sh
 cargo install cargo-about --locked --features cli

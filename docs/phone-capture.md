@@ -1,6 +1,6 @@
 # Phone capture setup
 
-One-time setup for SPEC 3.2 (D50). The phone posts each capture to an ntfy topic, and Dodo streams the topic and imports each message within a second or two. The Shortcut first saves the capture as a file in the iCloud Drive folder `Dodo` and deletes it once ntfy accepts the message. A capture made offline stays in that folder, which Dodo reads every 5 minutes and when it becomes active.
+One-time setup for SPEC 3.2 (D50). The phone posts each capture to an ntfy topic, and Dodo streams the topic and imports each message within a second or two.
 
 ## 1. The ntfy server
 
@@ -25,9 +25,7 @@ Write the Mac's token to `~/.config/dodo/ntfy.json` with mode 600:
 {"url": "https://ntfy.rdcl.app", "topic": "dodo", "token": "tk_…"}
 ```
 
-Dodo connects at launch. The footer reads "Phone live" while the stream is up.
-
-For the iCloud backup, the Mac must be signed into the same iCloud account with iCloud Drive on, and the folder `Dodo` must sit at the top of iCloud Drive. macOS may ask once whether Dodo can access files in iCloud Drive. Allow it.
+Dodo connects at launch. The footer reads "Phone capture is offline" when the stream is down.
 
 ## 3. The iOS Shortcut
 
@@ -41,25 +39,21 @@ Create a Shortcut named "Dodo" with these actions:
 
 1. **Receive.** In the Shortcut's details, turn on Show in Share Sheet. The top block then reads "Receive Text and URLs from Share Sheet". Set "If there's no input" to Ask For Text.
 2. **Text.** Put the Shortcut Input variable in its field. This turns a shared link into plain text.
-3. **Set Name.** "Set name of Text to …". In the name field type `dodo-`, insert the Current Date variable, then type `.txt`. Tap Current Date, set Date Format to Custom and enter `yyyyMMdd-HHmmss-SSS`.
-4. **Save File.** Save Renamed Item to iCloud Drive › Dodo. Expand the action and turn off Ask Where to Save and Overwrite If File Exists.
-5. **Get Contents of URL.** URL `https://ntfy.rdcl.app/`. Expand it and set:
+3. **Get Contents of URL.** URL `https://ntfy.rdcl.app/`. Expand it and set:
    - Method: POST
    - Headers: `Authorization` = `Bearer ` followed by the pasted token
    - Request Body: JSON, with three Text fields:
      - `topic` = `dodo`
      - `message` = the Text variable from step 2
-     - `title` = Renamed Item, then tap it and pick Name
-6. **Get Dictionary Value.** Get Value for `id` in Contents of URL.
-7. **If.** If Dictionary Value has any value, then **Delete Files** with Saved File. Expand Delete Files and turn off Confirm Before Deleting. End If.
+     - `title` = `dodo-` followed by the Current Date variable, with Date Format set to Custom and `yyyyMMdd-HHmmss-SSS`
 
-Offline, step 5 stops the Shortcut with an error. The file from step 4 stays in iCloud Drive and reaches the Mac when iCloud syncs it. A send that ntfy rejects returns no `id`, so the file stays too. The file name is the message title, so Dodo gives both the same id and imports the capture once.
+Offline, step 3 stops the Shortcut with an error and the capture is lost. Pascal's Shortcut hands the text to a script in [Scriptable](https://scriptable.app) that keeps an outbox. It saves each capture under its title before sending, deletes it once ntfy's reply holds an `id`, and sends the rest on its next run. Dodo imports a title only once, so sending twice is safe.
 
 Entry points (3.23):
 
 - **Action Button.** Settings → Action Button → Shortcut → Dodo.
 - **Widget.** Add a Shortcuts widget to the home or lock screen.
-- **Share sheet.** A shared link arrives as a `#read` todo with the page's title.
+- **Share sheet.** A shared link arrives in the Inbox with the page's title.
 - **Siri.** "Hey Siri, Dodo".
 
-Inline syntax works as on the Mac: `#buy milk`, `call Becky fri`. A multi-line capture arrives unparsed (3.25). ntfy takes up to 4,096 bytes per message. A longer capture fails the send and travels through iCloud instead.
+Inline syntax works as on the Mac: `#buy milk`, `call Becky fri`. A multi-line capture arrives unparsed (3.25). ntfy takes up to 4,096 bytes per message. A longer capture fails the send.

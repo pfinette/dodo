@@ -1,6 +1,6 @@
 # Dodo — Spec v0.3
 
-Settled spec. The stack and look are decided (§7), and the V1 build is under way. Decisions and their dates are in `docs/decisions.md`.
+Settled spec of the app in daily use. Decisions and their dates are in `docs/decisions.md`.
 
 ---
 
@@ -60,13 +60,13 @@ The GYSHIDO page (3.18) came later. It keeps the big projects in sight, and they
   - an iOS Shortcut posts each capture to the topic `dodo` on Pascal's ntfy server, which keeps messages 30 days
   - the Mac app holds a stream open to the topic. It imports each message into the Inbox as it arrives, and on connect it replays every message since the last import
   - the stream reconnects on launch, after wake and after an error
-- 3.28 Capture works offline. The Shortcut first saves the capture as a text file in the iCloud Drive folder `Dodo`, and deletes the file once ntfy accepts the message. An offline or failed send leaves the file, which the Mac app imports every few minutes and on focus. The file and the message share one id, so a capture never imports twice.
+- 3.28 Capture works offline. The phone keeps each capture in an outbox until ntfy accepts it and sends the rest on its next run. A capture carries its own id, so one sent twice imports once.
 
 ### 3.3 Todo anatomy
 
 - 3.31 One-line title, optional multi-line notes.
 - 3.32 Notes render light markdown.
-- 3.33 URLs, email addresses and phone numbers in titles and notes are clickable (browser, mailto, tel/FaceTime).
+- 3.33 URLs, email addresses and phone numbers in titles and notes are clickable (browser, mailto, tel/FaceTime). A link of any other kind, such as `file:` or `smb:`, stays plain text, since shared text can hold one.
 - 3.34 Each todo shows its age once it is older than a few days: days up to two weeks ("9 days"), then weeks ("7 weeks"), months from two months ("4 months") and years from a year ("1 year"). Dated and repeating todos show no age, since they are scheduled and a missed one already shows as late.
 
 ### 3.4 Date
@@ -89,7 +89,7 @@ The GYSHIDO page (3.18) came later. It keeps the big projects in sight, and they
 
 - 3.61 Tags replace areas. A todo can carry several.
 - 3.62 Tag names show on the list row in small grey type right after the title, and give way when the row is narrow (D52). A tag's own view leaves its name out. Tags get edited in the todo's detail view, by keyboard shortcut, and in quick entry.
-- 3.621 Each tag can have a one-key shortcut, a letter or a digit other than J and K (3.126). With a todo selected, pressing that key applies or removes the tag. ⌘/ lists the letters.
+- 3.621 Each tag can have a one-key shortcut, a letter other than J and K (3.126). With a todo selected, pressing that key applies or removes the tag. ⌘/ lists the letters.
 - 3.63 Pinned tags appear as sidebar views.
 - 3.64 Any view can filter by one or more tags.
 - 3.65 Focus mode sets a tag filter across every view ("only Work" until switched off).

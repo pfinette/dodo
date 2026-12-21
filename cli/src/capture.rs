@@ -24,7 +24,9 @@ pub fn import(conn: &mut Connection, items: &[Value], dry_run: bool) -> Res<Valu
         if seen || fresh.iter().any(|(n, _)| n == id) {
             continue;
         }
-        let body = item["text"].as_str().unwrap_or("");
+        // Shared text can hold escape sequences, which `dodo show` would send to the terminal.
+        let body: String = item["text"].as_str().unwrap_or("").chars().filter(|c| !c.is_control() || matches!(c, '\n' | '\t')).collect();
+        let body = body.as_str();
         let spec = if is_quick_entry(body) {
             // A body the parser empties (only "#foo") keeps its raw text as the title.
             prepare_text(body, "", today, true).or_else(|_| prepare_text(body, "", today, false)).ok()

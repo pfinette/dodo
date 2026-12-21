@@ -44,7 +44,7 @@ impl Filter {
 }
 
 /// Undated todos first, newest first, since they still need a decision. Then dated ones by date.
-const UNDATED_FIRST: &str = "t.date IS NOT NULL, t.date, t.created_at DESC";
+const UNDATED_FIRST: &str = "t.date IS NOT NULL, t.date, t.created_at DESC, t.rowid DESC";
 
 /// The WHERE clause, its arguments and the ORDER BY for a view name.
 fn query(name: &str, today: Date) -> Res<(Vec<String>, Vec<Sql>, &'static str)> {
@@ -60,14 +60,14 @@ fn query(name: &str, today: Date) -> Res<(Vec<String>, Vec<Sql>, &'static str)> 
                 "NOT EXISTS (SELECT 1 FROM plan_item p WHERE p.todo_id = t.id AND p.date = ?)".into(),
             ],
             vec![today_s.clone(), today_s],
-            "t.date, t.created_at",
+            "t.date, t.created_at, t.rowid",
         ),
-        "overdue" => (vec![open, "t.date < ?".into()], vec![today_s], "t.date, t.created_at"),
-        "inbox" => (vec![open, "t.date IS NULL".into(), NO_TAGS.into()], vec![], "t.created_at"),
-        "scheduled" => (vec![open, "t.date IS NOT NULL".into()], vec![], "t.date, t.created_at"),
+        "overdue" => (vec![open, "t.date < ?".into()], vec![today_s], "t.date, t.created_at, t.rowid"),
+        "inbox" => (vec![open, "t.date IS NULL".into(), NO_TAGS.into()], vec![], "t.created_at, t.rowid"),
+        "scheduled" => (vec![open, "t.date IS NOT NULL".into()], vec![], "t.date, t.created_at, t.rowid"),
         "untagged" => (vec![open, NO_TAGS.into()], vec![], UNDATED_FIRST),
-        "waiting" => (vec!["t.state = 'waiting'".into()], vec![], "t.date, t.created_at"),
-        "anytime" => (vec![open, "t.date IS NULL".into(), format!("NOT {NO_TAGS}")], vec![], "t.created_at DESC"),
+        "waiting" => (vec!["t.state = 'waiting'".into()], vec![], "t.date, t.created_at, t.rowid"),
+        "anytime" => (vec![open, "t.date IS NULL".into(), format!("NOT {NO_TAGS}")], vec![], "t.created_at DESC, t.rowid DESC"),
         "logbook" => (vec!["t.state = 'done'".into()], vec![], "t.completed_at DESC"),
         "trash" => (vec!["t.state = 'deleted'".into()], vec![], "t.deleted_at DESC"),
         _ => {

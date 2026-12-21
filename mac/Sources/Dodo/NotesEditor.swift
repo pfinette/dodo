@@ -118,6 +118,9 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
         types: NSTextCheckingResult.CheckingType.link.rawValue | NSTextCheckingResult.CheckingType.phoneNumber.rawValue)
     static let dotted = NSUnderlineStyle.single.union(.patternDot).rawValue
 
+    /// Shared text may link to a file, a network drive or another app's command, so only these open.
+    static func opens(_ url: URL) -> Bool { ["http", "https", "mailto", "tel"].contains(url.scheme?.lowercased()) }
+
     /// URLs, emails and phone numbers in `text`, with the URL each opens (SPEC 3.33).
     static func links(in text: String) -> [(range: NSRange, url: URL)] {
         let full = NSRange(location: 0, length: (text as NSString).length)
@@ -125,7 +128,7 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
             let url = m.resultType == .phoneNumber
                 ? m.phoneNumber.flatMap { URL(string: "tel:" + $0.filter { $0.isNumber || $0 == "+" }) }
                 : m.url
-            return url.map { (m.range, $0) }
+            return url.flatMap { opens($0) ? (m.range, $0) : nil }
         }
     }
     private static let heading = re("^(#{1,2}) ", .anchorsMatchLines)
@@ -134,7 +137,7 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
     private static let code = re("`([^`\\n]+)`")
     private static let bold = re("\\*\\*([^*\\n]+?)\\*\\*")
     private static let italic = re("(?<![*\\w])\\*([^*\\s][^*\\n]*?)\\*(?![*\\w])")
-    private static let link = re("\\[([^\\]\\n]+)\\]\\(([^)\\s]+)\\)")
+    private static let link = re("\\[([^\\[\\]\\n]+)\\]\\(([^)\\s]+)\\)")
 
     private static func re(_ pattern: String, _ options: NSRegularExpression.Options = []) -> NSRegularExpression {
         try! NSRegularExpression(pattern: pattern, options: options)
@@ -199,7 +202,7 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
             let label = m.range(at: 1)
             dim(m.range)
             s.addAttribute(.foregroundColor, value: Theme.ink, range: label)
-            if let url = URL(string: (text as NSString).substring(with: m.range(at: 2))) {
+            if let url = URL(string: (text as NSString).substring(with: m.range(at: 2))), Self.opens(url) {
                 s.addAttributes([.underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: Theme.soft, .linkURL: url], range: label)
             }
             claimed.append(m.range)

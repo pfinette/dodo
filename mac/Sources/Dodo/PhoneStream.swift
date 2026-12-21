@@ -27,6 +27,9 @@ final class PhoneStream {
     private var lastID: String?
     private var importing = false
 
+    /// Seconds before the next connection. Doubles while connecting fails.
+    private var delay: UInt64 = 5
+
     /// Nil when the config file is missing or unreadable.
     init?(importer: @escaping (String) async -> Bool, onLive: @escaping (Bool) -> Void) {
         guard let data = try? Data(contentsOf: Self.configFile),
@@ -43,15 +46,14 @@ final class PhoneStream {
     }
 
     private func run() async {
-        var delay: UInt64 = 5
+        delay = 5
         while !Task.isCancelled {
             do {
                 try await listen()
-                delay = 5
             } catch {
-                onLive(false)
                 if Task.isCancelled { return }
             }
+            onLive(false)
             try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
             delay = min(delay * 2, 300)
         }
@@ -70,6 +72,7 @@ final class PhoneStream {
         let (bytes, response) = try await URLSession.shared.bytes(for: req)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         onLive(true)
+        delay = 5
         for try await line in bytes.lines {
             guard let msg = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
                   msg["event"] as? String == "message", let item = Self.item(msg) else { continue }
@@ -77,11 +80,10 @@ final class PhoneStream {
             lastID = msg["id"] as? String
             Task { await self.drain() }
         }
-        onLive(false)
     }
 
-    /// Imports what has queued up, one batch at a time. A failed import reconnects, and the
-    /// unmoved cursor replays the batch.
+    /// Imports what has queued up, one batch at a time. A failed import reconnects after
+    /// 30 seconds, and the unmoved cursor replays the batch.
     private func drain() async {
 
         // Messages replayed on connect arrive together. A short wait sends them as one batch.
@@ -92,21 +94,23 @@ final class PhoneStream {
         pending = []
         let args = String(decoding: (try? JSONSerialization.data(withJSONObject: ["items": batch])) ?? Data(), as: UTF8.self)
         let ok = await importer(args)
-        importing = false
         if ok {
+            importing = false
             UserDefaults.standard.set(cursor, forKey: Self.cursorKey)
             if !pending.isEmpty { await drain() }
         } else {
+            try? await Task.sleep(nanoseconds: 30_000_000_000)
+            importing = false
             pending = []
             restart()
         }
     }
 
-    /// A `capture.import` item from an ntfy message. The Shortcut sends the file name of its iCloud
-    /// backup as the title, so the message and the backup share one id and import once.
+    /// A `capture.import` item from an ntfy message. The phone titles each capture
+    /// `dodo-<time>` and may send it twice, so that title is the id and it imports once.
     nonisolated static func item(_ msg: [String: Any]) -> [String: Any]? {
         guard let id = msg["id"] as? String, let text = msg["message"] as? String else { return nil }
-        let title = (msg["title"] as? String).map(Store.stem) ?? ""
+        let title = msg["title"] as? String ?? ""
         let time = (msg["time"] as? NSNumber)?.int64Value ?? Int64(Date().timeIntervalSince1970)
         return [
             "id": title.hasPrefix("dodo-") ? title : "ntfy-\(id)",

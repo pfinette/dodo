@@ -75,6 +75,7 @@
 | D69 | 2026-12-21 | Ranking moves into Today: 1 to 6 on a todo gives it that number, and the planning window, its evening prompt and its key go. Finished todos give up their number, and ranks clear overnight. Supersedes D31, D47, D48 and D49, and closes Q23 | Pascal never used the planning window. He dated todos for today and wanted to press a number |
 | D70 | 2026-12-21 | Projects become the GYSHIDO page in the sidebar, a list of orders in Pascal's own order. The first is set large behind a red 一、. Zones, colors, fading and the box go. It shows first each day. Supersedes D68 | The card table asked for upkeep. Pascal wanted a reminder of the big things that speaks to him at a glance, in text. Drawn objects, covers and posters lost to type in mockups. Lines of one weight blurred together from six on, so only the first is large |
 | D71 | 2026-12-21 | A tag's letter must be a letter | Digits rank todos in every list |
+| D72 | 2026-12-21 | Phone captures come from ntfy only, and the app stops reading the iCloud Drive folder. Amends D50 | The phone has kept its own outbox since 2026-12-12, so nothing writes to the folder |
 
 ## Open
 
