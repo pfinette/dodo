@@ -75,6 +75,9 @@ struct DodoApp: App {
                             .keyboardShortcut(KeyEquivalent(Character(ViewKind.key(i))), modifiers: .command)
                     }
                     Button("Week") { Store.shared.onWeek() }.keyboardShortcut("0")
+                    ForEach(ViewKind.hidden, id: \.self) { kind in
+                        Button(kind.title) { AppDelegate.openMain(); Store.shared.current = kind }
+                    }
                     Button("GYSHIDO") { AppDelegate.openMain(); Store.shared.current = .projects }.keyboardShortcut("j")
                 }
             }

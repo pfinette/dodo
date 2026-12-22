@@ -14,14 +14,13 @@ enum Layout {
 
     static func height(_ row: Row) -> CGFloat {
         switch row {
-        case .head, .noteHead: return 42
+        case .head: return 42
         case .header: return 44
         case .gap: return 28
         case .todo: return 34
-        case .note: return 56
         case .message: return 56
         case .strip: return DayField.height
-        case .detail, .noteDetail: return detailHeight
+        case .detail: return detailHeight
         }
     }
 }
@@ -42,7 +41,7 @@ final class RowCell: NSView {
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
         if checkRect.contains(p) { onToggle?() }
-        else if let link = linkRects.first(where: { $0.rect.contains(p) }) { NSWorkspace.shared.open(link.url) }
+        else if let link = linkRects.first(where: { $0.rect.contains(p) }) { Links.open(link.url) }
         else { super.mouseDown(with: event) }
     }
 
@@ -59,14 +58,12 @@ final class RowCell: NSView {
         defer { if hadLinks || !linkRects.isEmpty { window?.invalidateCursorRects(for: self) } }
         switch row {
         case .head(let title, let right): drawHead(title, right)
-        case .noteHead(let archived): drawHead(archived ? "Archived notes" : "Notes", archived ? "Show notes" : "Show archived", clicks: true)
         case .header(let title): put(attr(title, Theme.sans(12), Theme.soft), x: textX, baseline: baseline(Theme.sans(12), midY: 30))
         case .todo(let t, let slot, let next, let done, let time): drawTodo(t, slot, next, done, time)
-        case .note(let n): drawNote(n)
         case .message(let a, let b):
             put(attr(a, Theme.sans(15), Theme.soft), x: Layout.left, baseline: baseline(Theme.sans(15), midY: 17))
             if let b { put(attr(b, Theme.sans(13), Theme.soft), x: Layout.left, baseline: baseline(Theme.sans(13), midY: 39)) }
-        case .detail, .noteDetail, .strip, .gap: break
+        case .detail, .strip, .gap: break
         }
     }
 
@@ -106,12 +103,11 @@ final class RowCell: NSView {
 
     private func width(_ a: NSAttributedString) -> CGFloat { ceil(a.size().width) }
 
-    private func drawHead(_ title: String, _ right: String?, clicks: Bool = false) {
+    private func drawHead(_ title: String, _ right: String?) {
         let base = baseline(Theme.sans(15), midY: 14)
         put(attr(title, Theme.sans(15, .semibold), Theme.ink), x: Layout.left, baseline: base)
         guard let right else { return }
-        let w = put(attr(right, Theme.sans(15), Theme.soft), x: rightX, baseline: base, right: true)
-        if clicks { checkRect = NSRect(x: rightX - w, y: 0, width: w, height: 28) }
+        put(attr(right, Theme.sans(15), Theme.soft), x: rightX, baseline: base, right: true)
     }
 
     /// Tag names after a title, when there is room left for them.
@@ -188,24 +184,6 @@ final class RowCell: NSView {
         let w = put(title, x: textX, baseline: base, maxX: maxX)
         drawTags(t.tags, x: textX + w + (current ? 14 : 8), baseline: base, maxX: maxX)
         setAccessibilityLabel(t.title)
-    }
-
-    private func drawNote(_ n: Note) {
-        // The open card shows this note, so its own row collapses to a sliver.
-        guard bounds.height > 2 else { return }
-        let lines = n.body.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        let title = n.title.isEmpty ? (lines.first ?? "") : n.title
-        let excerpt = (n.title.isEmpty ? lines.dropFirst() : lines[...]).first ?? ""
-        let base = baseline(Theme.sans(15), midY: excerpt.isEmpty ? bounds.midY : bounds.midY - 10)
-
-        var maxX = rightX
-        if n.pinned { maxX -= put(attr("Pinned", Theme.sans(12), Theme.soft), x: rightX, baseline: base, right: true) + 12 }
-        let w = put(attr(title.isEmpty ? "Empty note" : title, Theme.sans(15), title.isEmpty ? Theme.soft : Theme.ink), x: Layout.left, baseline: base, maxX: maxX)
-        drawTags(n.tags, x: Layout.left + w + 8, baseline: base, maxX: maxX)
-        if !excerpt.isEmpty {
-            put(attr(excerpt, Theme.sans(13), Theme.soft), x: Layout.left, baseline: baseline(Theme.sans(13), midY: bounds.midY + 10), maxX: rightX)
-        }
-        setAccessibilityLabel(title)
     }
 }
 

@@ -68,7 +68,7 @@ class TextView: NSTextView {
 
     override func mouseDown(with event: NSEvent) {
         if opensLinks, let url = url(at: event) {
-            NSWorkspace.shared.open(url)
+            Links.open(url)
             return
         }
         super.mouseDown(with: event)

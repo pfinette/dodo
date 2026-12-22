@@ -34,14 +34,13 @@ final class PaletteModel: ObservableObject {
     var onRun: () -> Void = {}
 
     private var todos: [Todo] = []
-    private var notes: [Note] = []
     private var searchTask: Task<Void, Never>?
 
     var items: [PaletteItem] { entries.compactMap { if case .item(let i) = $0 { return i } else { return nil } } }
 
     func reset(commandsFirst: Bool) {
         self.commandsFirst = commandsFirst
-        todos = []; notes = []
+        todos = []
         searchTask?.cancel()
         if query.isEmpty { refresh() } else { query = "" }
     }
@@ -69,14 +68,12 @@ final class PaletteModel: ObservableObject {
 
         // Hits for the previous query would be stale, and Return could run one.
         todos = []
-        notes = []
         if q.isEmpty { rebuild(); return }
         searchTask = Task {
             try? await Task.sleep(nanoseconds: 120_000_000)
             guard !Task.isCancelled else { return }
             guard let r = try? await Bus.shared.call("search", ["q": q], as: SearchResult.self), !Task.isCancelled else { return }
             todos = r.todos
-            notes = r.notes
             rebuild(keepSelection: true)
         }
         // Commands and tags answer at once while the core is still searching.
@@ -94,10 +91,6 @@ final class PaletteModel: ObservableObject {
         let todoHits = todos.prefix(10).map { t in
             PaletteItem(id: "todo:\(t.id)", title: t.title, meta: Self.meta(t)) { Self.reveal(t) }
         }
-        let noteHits = notes.prefix(5).map { n in
-            let first = n.body.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
-            return PaletteItem(id: "note:\(n.id)", title: n.title.isEmpty ? first : n.title, meta: "") { Self.reveal(note: n) }
-        }
         var out: [PaletteEntry] = []
         func section(_ name: String, _ list: [PaletteItem]) {
             guard !list.isEmpty else { return }
@@ -107,7 +100,6 @@ final class PaletteModel: ObservableObject {
         let shownCmds = q.isEmpty ? (commandsFirst ? cmds : []) : Array(cmds.prefix(8))
         if commandsFirst { section("Commands", shownCmds) }
         section("Todos", Array(todoHits))
-        section("Notes", Array(noteHits))
         section("Tags", Array(tagHits))
         if !commandsFirst { section("Commands", shownCmds) }
         entries = out
@@ -117,17 +109,15 @@ final class PaletteModel: ObservableObject {
     private static func meta(_ t: Todo) -> String {
         if t.isDone { return "Logbook" }
         if t.state == "waiting" { return "Waiting" + (t.date.map { ", back \(Dates.short($0))" } ?? "") }
-        return t.date.map(Dates.day) ?? (t.tags.isEmpty ? "Inbox" : t.tags.joined(separator: ", "))
+        return t.date.map(Dates.day) ?? (t.tags.isEmpty ? "Today" : t.tags.joined(separator: ", "))
     }
 
     // MARK: Jumping
 
     private static func view(for t: Todo) -> ViewKind {
         if t.isDone { return .logbook }
-        if t.state == "waiting" { return .waiting }
         if let d = t.date { return d <= Dates.today ? .today : .scheduled }
-        if t.tags.isEmpty { return .inbox }
-        return .anytime
+        return t.tags.isEmpty ? .today : .anytime
     }
 
     /// Shows `t` in its view. `open` unfolds it too.
@@ -135,11 +125,6 @@ final class PaletteModel: ObservableObject {
         let s = Store.shared
         if let f = s.focus, !t.tags.contains(f) { s.setFocus(nil) }
         go(view(for: t), select: t.id, open: open)
-    }
-
-    private static func reveal(note n: Note) {
-        Store.shared.setShowArchived(n.archived)
-        go(.notes, select: n.id)
     }
 
     /// Switches view, then selects the row once it loads.
@@ -176,14 +161,13 @@ final class PaletteModel: ObservableObject {
             add("Reschedule: Next Month", sel) { s.setDate("next month") }
             let waiting = s.selectedTodos.allSatisfy { $0.state == "waiting" }
             add(waiting ? "Open Again" : "Mark Waiting", key("⌘⇧K")) { s.toggleWaiting() }
-            add("Move to Notes", sel) { s.toNote() }
             add("Delete", key("⌫")) { s.delete() }
         }
         add("New Todo") { s.onNewTodo() }
-        add("New Note", "⌘N") { s.current = .notes; s.newItem() }
         add("Show Week", "⌘0") { s.onWeek() }
         for (i, k) in ViewKind.builtins.enumerated() { add("Go to \(k.title)", "⌘\(ViewKind.key(i))") { s.current = k } }
         add("Go to GYSHIDO", "⌘J") { s.current = .projects }
+        for k in ViewKind.hidden { add("Go to \(k.title)") { s.current = k } }
         for t in s.pinnedTags { add("Go to \(t.name)") { s.current = .tag(t.name) } }
         if s.focus != nil { add("Focus off") { s.setFocus(nil) } }
         for t in s.tags where t.name != s.focus { add("Focus on \(t.name)") { s.setFocus(t.name) } }
@@ -314,7 +298,7 @@ struct PaletteView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PlainField(hint: model.commandsFirst ? "Type a command or search" : "Search todos, notes and tags", text: $model.query)
+            PlainField(hint: model.commandsFirst ? "Type a command or search" : "Search todos and tags", text: $model.query)
                 .font(.sans(22))
                 .foregroundStyle(Color(Theme.ink))
                 .focused($focused)

@@ -275,7 +275,7 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
         parts += p?.tags ?? []
         if let r = p?.repeat { parts.append(r.text) }
         if p?.url != nil { parts.append("Link") }
-        setReadout(parts.isEmpty ? "Inbox" : parts.joined(separator: "    "))
+        setReadout(parts.isEmpty ? "Today, no date" : parts.joined(separator: "    "))
     }
 
     private func setReadout(_ text: String, strong: Bool = false) {

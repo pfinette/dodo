@@ -22,7 +22,7 @@ Dodo is build-only. There is no download, so you build it on your own Mac as [Bu
 
 ## Use
 
-Todos land in the Inbox unless you give them a date or a tag. A dated todo shows in Today on its date and stays there until you finish or move it. Past its date it shows how many days it is late.
+A new todo shows at the end of Today until you date it, tag it or finish it. A dated todo shows in Today on its date and stays there until you finish or move it. Past its date it shows how many days it is late.
 
 Quick entry (⌃Space, from any app) reads dates and tags as you type:
 
@@ -37,9 +37,9 @@ Quick entry (⌃Space, from any app) reads dates and tags as you type:
 | Key | Action |
 |---|---|
 | ⌃Space | Quick entry, from any app |
-| ⌘N | New todo, or a note in Notes |
+| ⌘N | New todo, or a project in GYSHIDO |
 | ⌘F, ⌘P | Search, command palette |
-| ⌘1 … ⌘9 | Inbox, Today, Anytime, Waiting, Scheduled, Notes, Untagged, Logbook, Trash |
+| ⌘1 … ⌘3 | Today, Anytime, Scheduled |
 | ↩, Esc | Open the todo's card, close it |
 | ⌘K | Complete |
 | ⌘⇧K | Mark waiting, or open again |
@@ -54,17 +54,17 @@ Quick entry (⌃Space, from any app) reads dates and tags as you type:
 - **Today.** 1 to 6 puts the selected todo on top under that number. A taken number pushes its todo down, and the same number again takes it off. Dragging works too. The first open one is bold on a yellow highlighter swipe, and finished ones are struck through. Ranks clear overnight.
 - **Week.** Week or ⌘0 opens the week in its own window, with meetings and todos by day. Drag a todo to another day to change its date, or to the shelf below to clear it. ⌘[ and ⌘] move between weeks, and a past day shows what you finished.
 - **GYSHIDO.** GYSHIDO or ⌘J shows your big projects as orders to yourself, such as "Finish the book". The name comes from [gyshido.com](https://gyshido.com), short for Get Your Shit Done. Drag them into your order, and the top one is always the big one. The page comes up first each day as a reminder, and any key goes on to Today. A project holds no todos.
-- **Waiting.** A waiting todo is one where someone else owes the next move. Its date is the check-back date. It sits in the Waiting view and comes back to Today on that date.
-- **Tags.** Tags group todos in place of projects and areas. Pinned tags get their own view, and focus limits every view to one tag.
-- **Notes.** Ideas that aren't todos yet. A note turns into a todo, and back, in one step.
+- **Waiting.** A waiting todo is one where someone else owes the next move. Its date is the check-back date. It sits in Scheduled and comes back to Today on that date. `dodo waiting` lists them alone.
+- **Tags.** Tags group todos in place of projects and areas, and a todo is fine without one. Pinned tags get their own view, and focus limits every view to one tag.
+- **Links.** URLs, addresses and phone numbers in a todo open with a click. A link to a Gmail thread opens in [Emailer](https://github.com/pfinette/emailer) when it is installed.
 - **Repeats.** Every N days, weeks, months or years, on set weekdays, or one interval after you finish. Only the next instance shows, and missed ones don't pile up.
-- **Logbook and Trash.** Done todos stay in the Logbook for 90 days, deleted ones in the Trash for 30.
+- **Logbook and Trash.** Done todos stay in the Logbook for 90 days, deleted ones in the Trash for 30. Both open from the palette and the View menu.
 - The main window opens in the top right corner of the main screen each time.
 - Closing the window leaves Dodo running, so ⌃Space and phone capture keep working. Click the Dock icon to bring the window back.
 
 ## Phone capture
 
-The iPhone only captures. A Shortcut posts each capture to a topic on your own [ntfy](https://ntfy.sh) server, and the Mac app streams the topic and drops each capture into the Inbox within a second or two. A Mac that was asleep or closed picks up what it missed when it wakes. The same inline syntax works on the phone. [docs/phone-capture.md](docs/phone-capture.md) has the setup.
+The iPhone only captures. A Shortcut posts each capture to a topic on your own [ntfy](https://ntfy.sh) server, and the Mac app streams the topic and drops each capture into Today within a second or two. A Mac that was asleep or closed picks up what it missed when it wakes. The same inline syntax works on the phone, and a line that starts with "Waiting:" is marked waiting. [docs/phone-capture.md](docs/phone-capture.md) has the setup.
 
 ## Calendar
 
@@ -82,7 +82,7 @@ The sign-in lives in the Keychain item `dodo-calendar`. Delete that item to sign
 ```sh
 dodo                                  # today
 dodo add "renew passport feb 1 #personal"
-dodo inbox --json
+dodo scheduled --json
 dodo done 4pp9q3
 dodo rank 25fn5s 71f411 1             # first and second for today
 dodo undo                             # undo the last change

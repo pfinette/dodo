@@ -27,7 +27,6 @@ The GYSHIDO page (3.18) came later. It keeps the big projects in sight, and they
 | Concept | Fields |
 |---|---|
 | Todo | id, title, notes, date?, tags[], repeat?, state (open / waiting / done / deleted), waiting since?, created, modified, completed, source |
-| Note (sticky) | id, title?, body, tags[], pinned, archived, created, modified |
 | Tag | name, color?, pinned-as-view |
 | Repeat rule | belongs to a series; generates one open todo at a time |
 | Rank (Ivy Lee) | date, todo id, 1 to 6 |
@@ -41,7 +40,7 @@ The GYSHIDO page (3.18) came later. It keeps the big projects in sight, and they
 ### 3.1 Capture on the Mac
 
 - 3.11 Global hotkey opens quick entry from anywhere on the Mac.
-- 3.12 New todos land in the Inbox unless the entry sets a date or tag.
+- 3.12 New todos land in the Inbox unless the entry sets a date or tag. The Inbox is the last part of Today (D73).
 - 3.13 The title parses inline dates and tags ("tomorrow", "fri", "dec 3", "in 3w", `#work`). The entry shows what it understood before saving. Parsed tags and dates are stripped from the title. A `~` marks the todo waiting (3.15).
 - 3.14 A pasted or dropped URL fetches the page title as the todo title and puts the URL in notes.
 - 3.15 A todo closed with an empty title and empty notes is discarded. If only the title is empty, the first line of notes fills it in. A failed save puts the text back in the entry with the error. A failed save from a closed card reopens the card with the typed text.
@@ -67,6 +66,7 @@ The GYSHIDO page (3.18) came later. It keeps the big projects in sight, and they
 - 3.31 One-line title, optional multi-line notes.
 - 3.32 Notes render light markdown.
 - 3.33 URLs, email addresses and phone numbers in titles and notes are clickable (browser, mailto, tel/FaceTime). A link of any other kind, such as `file:` or `smb:`, stays plain text, since shared text can hold one.
+- 3.331 A link to a Gmail thread by its id, such as `https://mail.google.com/mail/#all/<id>`, opens in Emailer when it is installed (D75).
 - 3.34 Each todo shows its age once it is older than a few days: days up to two weeks ("9 days"), then weeks ("7 weeks"), months from two months ("4 months") and years from a year ("1 year"). Dated and repeating todos show no age, since they are scheduled and a missed one already shows as late.
 
 ### 3.4 Date
@@ -99,20 +99,18 @@ The GYSHIDO page (3.18) came later. It keeps the big projects in sight, and they
 
 | View | Shows |
 |---|---|
-| Today | Ranked todos on top (3.8), then everything else dated today or earlier, then a WAITING section of waiting todos due today or earlier |
-| Inbox | Unprocessed captures |
+| Today | Ranked todos on top (3.8), then everything else dated today or earlier, then waiting todos due today or earlier, then the Inbox, meaning open todos without a date or a tag |
 | Anytime | Open tagged todos without a date |
-| Waiting | Every waiting todo, by check-back date (3.15) |
-| Scheduled | Every todo with a date, grouped by day / week / month |
-| Notes | Stickies |
-| Untagged | Every open todo without a tag, dated ones first by date, so nothing escapes filing |
+| Scheduled | Every todo with a date, waiting ones included, grouped by day / week / month |
 | Logbook | Done todos by day, searchable |
 | Trash | Deleted todos, newest first |
 | Tag views | One per pinned tag |
 
-Tag views and Untagged list undated todos first, newest first, since those still need a decision. A Scheduled section follows with dated todos by date, then a Repeating section, each todo showing its date. Tag views end with a Waiting section.
+Today, Anytime and Scheduled are ⌘1 to ⌘3. Logbook and Trash open from the palette and the View menu. Tags are optional, and nothing asks for them (D73).
 
-There is no Someday. Parked ideas go to Notes. Parked todos stay in Anytime.
+Tag views list undated todos first, newest first, since those still need a decision. A Scheduled section follows with dated todos by date, then a Repeating section, each todo showing its date. Tag views end with a Waiting section.
+
+There is no Someday. Parked ideas go to nv. Parked todos stay in Anytime.
 
 ### 3.8 Ranking today
 
@@ -131,14 +129,9 @@ The Ivy Lee method, inside Today: rank up to six todos and work them in order. T
 - 3.811 With nothing ranked, the top of Today asks "What matters today?".
 - 3.812 `dodo rank ID... N` ranks from the CLI, and `dodo rank ID... off` takes the numbers off.
 
-### 3.9 Notes (stickies)
+### 3.9 Notes
 
-- 3.91 A separate section for ideas and scraps that aren't todos. It replaces Someday.
-- 3.92 Optional title, free body, tags shared with todos.
-- 3.93 Pin, archive, search.
-- 3.94 Convert note → todo and todo → note in one action.
-- 3.95 Initial content comes from the Ideas area and the idea-like Someday items.
-- 3.96 In the Notes view, ⌘N creates a note, saved on its first non-empty commit. Return opens a note in place with title, body, tags, and Pin, Archive, Make a Todo and Delete. "Show archived" in the header shows archived notes.
+Out. Ideas and scraps live in nv (D74).
 
 ### 3.10 Completion and Logbook
 
@@ -150,7 +143,7 @@ The Ivy Lee method, inside Today: rank up to six todos and work them in order. T
 
 ### 3.11 AI and CLI access
 
-- 3.111 The CLI covers everything the GUI does: add, list by view, show, edit, complete, reopen, delete, reschedule, tag, wait, repeat, notes, ranks, search, Logbook queries, export.
+- 3.111 The CLI covers everything the GUI does: add, list by view, show, edit, complete, reopen, delete, reschedule, tag, wait, repeat, ranks, search, Logbook queries, export.
 - 3.112 Every command supports `--json` and uses stable ids.
 - 3.113 CLI and GUI run at the same time safely. The GUI updates live when the CLI writes.
 - 3.114 Every change records its actor. Views can filter "added by AI". The CLI writes as `claude` when `CLAUDECODE=1` is set, as `cli` otherwise, and `--actor` overrides.
@@ -160,7 +153,7 @@ The Ivy Lee method, inside Today: rank up to six todos and work them in order. T
 
 ### 3.12 Search and keyboard
 
-- 3.121 Instant search across todos, notes, tags and the Logbook. Picking an archived note shows the archive and opens it.
+- 3.121 Instant search across todos, their notes, tags and the Logbook.
 - 3.122 Command palette for every action.
 - 3.123 Multi-select with bulk actions (tag, reschedule, complete, delete).
 - 3.124 ⌘/ opens a window that lists every keyboard shortcut, including each tag's letter. The Help menu and the palette open it too, and Esc closes it.
@@ -177,7 +170,6 @@ The Ivy Lee method, inside Today: rank up to six todos and work them in order. T
 
 - 3.141 The window opens at 800×668 (D52). Each time it opens, it snaps to the top right of the main screen, 12 pt in from the edges, and keeps the size it was last given (D60).
   - Views run down a slightly darker sidebar, the current one in bold. Pinned tags follow. The sidebar shows no counts (D55).
-  - Inbox and Untagged are the piles to empty. Each has a dot in the left margin, in the tone of its name, while it holds something (D56, D61). Untagged sits last, under the pinned tags, and shows only while it holds something or is open. ⌘7, the View menu and the palette always reach it.
   - Each view opens with its name and count. Today opens with the date alone. Its day scale and open time sit on a field one step darker, and todos without a rank sit on a tray of the same tone below the ranked ones (D58).
   - The footer holds the New, Search and Week buttons on the right.
   - The footer's left side shows one line, only when there is something to say: the core not answering, an error, focus, the last phone check while the phone link is down, what done looks like for the project under the pointer, or what 1 to 6 do to the selected todo. Clicking the focus line changes or ends focus.
@@ -194,10 +186,11 @@ A waiting todo is one where Pascal has done his part and someone else owes the n
 - 3.153 Marking a todo waiting:
   - ⌘⇧K on a selected todo marks it waiting. On a waiting todo, ⌘⇧K makes it open again and keeps its date. The palette offers the same action, and an opened todo has a Waiting button, which reads Open Again while the todo waits, and the same ⌘⇧K.
   - In quick entry, phone capture and `dodo add`, a lone `~` or a `~` glued to a date ("~fri") marks the capture waiting. A date anywhere in the title becomes the check-back date. A `~` glued to anything else ("~5 min") stays in the title.
+  - A one-line phone capture that starts with "Waiting:" is marked waiting too, since `~` is hard to reach on a phone keyboard (D76).
   - `dodo wait <id>… [date]` marks todos waiting, and `dodo wait --off <id>…` makes them open again.
   - The flip keeps the same todo. There is no copy, and the Logbook records the todo once, when it resolves.
 - 3.154 A waiting row draws its ring dashed and shows when it comes back ("back Fri 27 Nov"). Once that date has passed it shows how late it is.
-- 3.155 Waiting todos show in the Waiting view, at the end of Today once their date arrives, at the end of tag views, and in search. They never show in Inbox, Scheduled, Anytime or Untagged, and they can't be ranked. Focus mode filters them like any todo.
+- 3.155 Waiting todos show in Scheduled, in Today once their date arrives, at the end of tag views, and in search. `dodo waiting` lists them alone. They never show in Anytime, and they can't be ranked. Focus mode filters them like any todo.
 - 3.156 A due waiting todo needs one of three decisions:
 
   | Decision | Key | Result |
@@ -254,7 +247,8 @@ A page in the sidebar that keeps the big projects in sight (D70), named after th
 | Projects that hold todos, and headings | Out. 0 in use. A project (3.18) has no link to todos |
 | Areas | Out. Become tags |
 | Deadlines | Out. One date does both jobs |
-| Someday | Out. Notes and Anytime absorb it |
+| Someday | Out. nv and Anytime absorb it |
+| Notes | Out. They live in nv (D74) |
 | Checklists | Out. Not used |
 | Reminders / notifications | Out. Overdue items show prominently instead |
 | Canceled state | Out. Never used |
@@ -275,11 +269,11 @@ None.
 
 | V1 | Later |
 |---|---|
-| Mac capture, Inbox, quick entry | Weekly review view |
+| Mac capture, quick entry | Weekly review view |
 | iPhone capture (Shortcut) | Email → todo |
 | Todo anatomy, date, repeats, waiting | MCP wrapper |
 | Tags, focus mode | Menu bar item showing the ranked todos |
-| All views, Notes, Logbook | Ranked-vs-done stats |
+| All views, Logbook | Ranked-vs-done stats |
 | Ranking today | |
 | CLI with full parity | |
 

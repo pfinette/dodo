@@ -4,11 +4,14 @@ import SwiftUI
 // What the main window shows, and every action on it. Reads and writes go through Bus.
 
 enum ViewKind: Hashable {
-    case inbox, today, scheduled, anytime, waiting, untagged, notes, logbook, trash, projects
+    case today, anytime, scheduled, logbook, trash, projects
     case tag(String)
 
-    /// The views with a ⌘-number. GYSHIDO has ⌘J.
-    static let builtins: [ViewKind] = [.inbox, .today, .anytime, .waiting, .scheduled, .notes, .untagged, .logbook, .trash]
+    /// The views at the top of the sidebar, each with a ⌘-number. GYSHIDO has ⌘J.
+    static let builtins: [ViewKind] = [.today, .anytime, .scheduled]
+
+    /// Views the palette and the View menu reach.
+    static let hidden: [ViewKind] = [.logbook, .trash]
 
     /// The ⌘-key for the view at `index` in `builtins`.
     static func key(_ index: Int) -> String { "\(index + 1)" }
@@ -17,13 +20,9 @@ enum ViewKind: Hashable {
     var name: String {
         switch self {
         case .tag(let t): return "tag:\(t)"
-        case .inbox: return "inbox"
         case .today: return "today"
         case .scheduled: return "scheduled"
         case .anytime: return "anytime"
-        case .waiting: return "waiting"
-        case .untagged: return "untagged"
-        case .notes: return "notes"
         case .logbook: return "logbook"
         case .trash: return "trash"
         case .projects: return "projects"
@@ -42,9 +41,6 @@ enum Row: Hashable {
     case header(String)
     case gap
     case todo(Todo, slot: Int?, next: Bool, done: Bool, time: String?)
-    case note(Note)
-    case noteHead(archived: Bool)
-    case noteDetail(Note)
     case message(String, String?)
     case strip(Agenda)
     case detail(Todo)
@@ -53,7 +49,6 @@ enum Row: Hashable {
     var selectableID: String? {
         switch self {
         case .todo(let t, _, _, _, _): return t.id
-        case .note(let n): return n.id
         default: return nil
         }
     }
@@ -159,15 +154,13 @@ final class Store: ObservableObject {
         }
     }
     @Published private(set) var rows: [Row] = []
-    @Published private(set) var counts: Counts?
     @Published private(set) var tags: [Tag] = []
     @Published private(set) var focus: String?
     @Published var selection: [String] = []
-    /// The todo or note whose detail is open. The detail view is hosted by `DetailHost`.
+    /// The todo or project whose card is open. The detail view is hosted by `DetailHost`.
     @Published var detailID: String?
     @Published var showKeys = false
-    @Published private(set) var showArchived = false
-    /// `detailID` of a note that doesn't exist yet. It is created on its first commit.
+    /// `detailID` of a project that doesn't exist yet. It is created on its first commit.
     static let draftID = "new"
 
     /// Whether the ntfy stream is connected. Nil without one, and until the first try ends.
@@ -178,15 +171,14 @@ final class Store: ObservableObject {
 
     private var todos: [Todo] = []
     private var plan: [PlanItem] = []
-    private var notes: [Note] = []
     @Published private(set) var projects: [Project] = []
     /// The project under the pointer, for the line under the page.
     @Published var pointed: Project?
     private var agenda: Agenda?
     private var lingering: [String: (todo: Todo, index: Int)] = [:]
 
-    /// Card text whose save failed after its card closed, by todo or note id. The card takes it back
-    /// when it opens again. `body` is a todo's notes or a note's body.
+    /// Card text whose save failed after its card closed, by todo id. The card takes it back
+    /// when it opens again. `body` is the todo's notes.
     private var unsaved: [String: (title: String?, body: String?)] = [:]
     private var loading = false
     private var dirty = false
@@ -225,15 +217,6 @@ final class Store: ObservableObject {
         tags.filter { $0.pinned }.sorted { $0.sort < $1.sort }
     }
 
-    /// True when `kind` is one of the two piles to empty and holds something.
-    func needsSorting(_ kind: ViewKind) -> Bool {
-        switch kind {
-        case .inbox: return (counts?.inbox ?? 0) > 0
-        case .untagged: return (counts?.untagged ?? 0) > 0
-        default: return false
-        }
-    }
-
     /// What the number keys do to the selected todo, for the line under Today.
     var rankHint: String? {
         guard current == .today, detailID == nil, selection.count == 1, let t = selectedTodos.first, t.state == "open", lingering[t.id] == nil else { return nil }
@@ -267,14 +250,11 @@ final class Store: ObservableObject {
         var args: [String: Any] = [:]
         if let f = focus { args["tags"] = [f] }
         do {
-            let c = try await bus.call("counts", args, as: Counts.self)
             let t = try await bus.call("tag.list", [:], as: [Tag].self)
-            var newTodos: [Todo] = [], newPlan: [PlanItem] = [], newNotes: [Note] = []
+            var newTodos: [Todo] = [], newPlan: [PlanItem] = []
             var newProjects = projects
             if kind == .projects {
                 newProjects = try await bus.call("project.list", as: [Project].self)
-            } else if kind == .notes {
-                newNotes = try await bus.call("note.list", ["archived": showArchived], as: [Note].self)
             } else {
                 var a = args
                 a["name"] = kind.name
@@ -283,11 +263,9 @@ final class Store: ObservableObject {
                 newPlan = v.plan ?? []
             }
             guard kind == current else { return }
-            counts = c
             tags = t
             todos = newTodos
             plan = newPlan
-            notes = newNotes
             projects = newProjects
             rebuild()
         } catch {
@@ -417,21 +395,11 @@ final class Store: ObservableObject {
                     : .message(plan.isEmpty && list.isEmpty ? "Nothing for today" : "All done", nil))
             }
             if !list.isEmpty { out.append(.gap) }
-            for t in list where t.state != "waiting" { add(t) }
+            // Undated captures come last, under what is due and who owes an answer.
+            for t in list where t.date != nil && t.state != "waiting" { add(t) }
             for t in list where t.state == "waiting" { add(t) }
+            for t in list where t.date == nil { add(t) }
         case .projects: break
-        case .notes:
-            out.append(.noteHead(archived: showArchived))
-            if detailID == Self.draftID {
-                out.append(.noteDetail(Note(id: Self.draftID, title: "", body: "", tags: [], pinned: false, archived: false, createdAt: 0, modifiedAt: 0)))
-            }
-            for n in notes {
-                out.append(.note(n))
-                if detailID == n.id { out.append(.noteDetail(n)) }
-            }
-            if notes.isEmpty && detailID != Self.draftID {
-                out.append(.message(showArchived ? "No archived notes" : "No notes", showArchived ? nil : "Ideas and scraps that aren't todos go here."))
-            }
         case .scheduled:
             out.append(head)
             var last: String?
@@ -449,7 +417,7 @@ final class Store: ObservableObject {
                 if day != last { out.append(.header(day.isEmpty ? "Earlier" : Dates.heading(day))); last = day }
                 add(t, time: when.map(Dates.clock.string))
             }
-        case .untagged, .tag:
+        case .tag:
             // Undecided todos first, then scheduled ones by date, then repeats, then waiting ones. The
             // core sends them undated first, then by date, so filtering keeps each group in order.
             out.append(head)
@@ -468,11 +436,11 @@ final class Store: ObservableObject {
             for t in list { add(t) }
         }
 
-        if ![.today, .notes, .projects].contains(current) && list.isEmpty {
-            out.append(.message("Nothing here", current == .inbox ? "New captures land here." : nil))
+        if ![.today, .projects].contains(current) && list.isEmpty {
+            out.append(.message("Nothing here", nil))
         }
 
-        // A card whose todo, note or project is gone closes, so it can't pop open when it returns.
+        // A card whose todo or project is gone closes, so it can't pop open when it returns.
         if let d = detailID, d != Self.draftID, !out.contains(where: { $0.selectableID == d }), !projects.contains(where: { $0.id == d }) { detailID = nil }
         rows = out
     }
@@ -487,12 +455,6 @@ final class Store: ObservableObject {
                 flash(error.localizedDescription)
             }
         }
-    }
-
-    func toNote() {
-        let ids = selectedTodos.map(\.id)
-        guard !ids.isEmpty else { return }
-        send("todo.to_note", ["ids": ids])
     }
 
     /// ⌘K. Completes open todos, or reopens a selection that is all done or deleted.
@@ -535,10 +497,6 @@ final class Store: ObservableObject {
     }
 
     func delete() {
-        if current == .notes {
-            if !selection.isEmpty { send("note.delete", ["ids": selection]) }
-            return
-        }
         let ids = selectedTodos.filter { $0.state != "deleted" }.map(\.id)
         guard !ids.isEmpty else { return }
         send("todo.delete", ["ids": ids])
@@ -560,21 +518,10 @@ final class Store: ObservableObject {
         return true
     }
 
-    /// ⌘N. In Notes and GYSHIDO it opens a blank card, elsewhere quick entry.
+    /// ⌘N. In GYSHIDO it opens a blank card, elsewhere quick entry.
     func newItem() {
-        guard current == .notes || current == .projects else { onNewTodo(); return }
-        showArchived = false
+        guard current == .projects else { onNewTodo(); return }
         detailID = Self.draftID
-        selection = []
-        reload()
-    }
-
-    /// A jump to a note shows the list it sits in, archived or not.
-    func setShowArchived(_ on: Bool) { showArchived = on }
-
-    func toggleArchived() {
-        showArchived.toggle()
-        detailID = nil
         selection = []
         reload()
     }
@@ -604,9 +551,8 @@ final class Store: ObservableObject {
     func keepUnsaved(_ id: String, title: String? = nil, body: String? = nil) {
         let kept = unsaved[id]
         unsaved[id] = (title ?? kept?.title, body ?? kept?.body)
-        let shown = id == Self.draftID ? current == .notes : rowIDs.contains(id)
-        guard detailID == nil, shown else { return }
-        selection = id == Self.draftID ? [] : [id]
+        guard detailID == nil, rowIDs.contains(id) else { return }
+        selection = [id]
         detailID = id
         rebuild()
     }

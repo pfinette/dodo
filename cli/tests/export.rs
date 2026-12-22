@@ -23,7 +23,6 @@ fn fill(c: &mut rusqlite::Connection) -> Vec<String> {
     for text in ["pay rent today #personal", "plan trip dec 20", "read later #read", "loose thought", "every week water plants #home"] {
         ids.push(run(c, "todo.add", json!({ "text": text }))["id"].as_str().unwrap().to_string());
     }
-    run(c, "note.add", json!({ "title": "Idea", "body": "line one\nline two", "tags": ["work"] }));
     run(c, "todo.complete", json!({ "ids": [ids[0]] }));
     run(c, "todo.rank", json!({ "ids": [ids[2]], "rank": 1 }));
     ids
@@ -37,7 +36,6 @@ fn json_holds_everything() {
     let doc: Value = serde_json::from_str(out["text"].as_str().unwrap()).unwrap();
     assert_eq!(doc["todos"].as_array().unwrap().len(), 5);
     assert!(doc["todos"].as_array().unwrap().iter().any(|t| t["state"] == "done"));
-    assert_eq!(doc["notes"][0]["title"], "Idea");
     assert!(doc["tags"].as_array().unwrap().iter().any(|t| t["name"] == "personal"));
     assert_eq!(doc["series"].as_array().unwrap().len(), 1);
     assert_eq!(doc["plans"]["2026-11-24"], json!([ids[2]]));
@@ -52,7 +50,7 @@ fn markdown_groups_and_logbook() {
 
     // The Logbook groups by the real completion time, which DODO_TODAY doesn't pin.
     let done_day = format!("### {}", dodo::db::local_date(&c, dodo::db::now_ms()).unwrap());
-    for part in ["## Scheduled", "- [ ] plan trip (2026-12-20)", "#read", "## Inbox", "- [ ] loose thought", "## Notes", "### Idea #work", "line two", "## Logbook", &done_day, "- [x] pay rent"] {
+    for part in ["## Scheduled", "- [ ] plan trip (2026-12-20)", "#read", "## Inbox", "- [ ] loose thought", "## Logbook", &done_day, "- [x] pay rent"] {
         assert!(md.contains(part), "missing {part:?} in\n{md}");
     }
 }

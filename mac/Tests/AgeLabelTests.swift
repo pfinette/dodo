@@ -10,8 +10,7 @@ final class AgeLabelTests: XCTestCase {
     /// The one fact a row shows: late beats everything, and a done todo shows only its time.
     func testFact() {
         func fact(_ state: String = "open", date: String? = nil, age: Int = 0, late: Int = 0, done: Bool = false) -> String? {
-            Todo(id: "a", title: "", notes: "", date: date, state: state, tags: [], series: nil, source: "pascal", createdAt: 0,
-                 completedAt: nil, ageDays: age, overdueDays: late).fact(done: done, time: nil)?.text
+            Todo(id: "a", title: "", notes: "", date: date, state: state, tags: [], series: nil, source: "pascal", completedAt: nil, ageDays: age, overdueDays: late).fact(done: done, time: nil)?.text
         }
         XCTAssertEqual(fact(age: 40, late: 1), "1 day late")
         XCTAssertEqual(fact(late: 12), "12 days late")

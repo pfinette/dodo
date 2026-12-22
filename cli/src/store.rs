@@ -1,4 +1,4 @@
-// Reading todos, notes and tags into their protocol shapes, and the row-level writes commands share.
+// Reading todos and tags into their protocol shapes, and the row-level writes commands share.
 
 use crate::dates::Date;
 use crate::db::{err, new_id, Res};
@@ -34,18 +34,6 @@ pub struct Todo {
     pub deleted_at: Option<i64>,
     pub age_days: i64,
     pub overdue_days: i64,
-}
-
-#[derive(Serialize, Clone, Debug)]
-pub struct Note {
-    pub id: String,
-    pub title: String,
-    pub body: String,
-    pub tags: Vec<String>,
-    pub pinned: bool,
-    pub archived: bool,
-    pub created_at: i64,
-    pub modified_at: i64,
 }
 
 const SEP: char = '\u{1f}';
@@ -116,38 +104,6 @@ pub fn todo(conn: &Connection, today: Date, id: &str) -> Res<Todo> {
     match todos(conn, today, "t.id = ?1", "t.id", &[Sql::Text(id.into())])?.pop() {
         Some(t) => Ok(t),
         None => err(format!("no todo {id}")),
-    }
-}
-
-pub fn notes(conn: &Connection, where_sql: &str, args: &[Sql]) -> Res<Vec<Note>> {
-    let sql = format!(
-        "SELECT n.id, n.title, n.body, n.pinned, n.archived, n.created_at, n.modified_at,
-           (SELECT group_concat(name, char(31)) FROM
-              (SELECT g.name FROM note_tag nt JOIN tag g ON g.id = nt.tag_id WHERE nt.note_id = n.id ORDER BY g.sort, g.name))
-         FROM note n WHERE n.deleted_at IS NULL AND ({where_sql})
-         ORDER BY n.pinned DESC, n.modified_at DESC"
-    );
-    let mut stmt = conn.prepare(&sql)?;
-    let rows = stmt.query_map(params_from_iter(args.iter()), |r| {
-        let tags: Option<String> = r.get(7)?;
-        Ok(Note {
-            id: r.get(0)?,
-            title: r.get(1)?,
-            body: r.get(2)?,
-            pinned: r.get::<_, i64>(3)? != 0,
-            archived: r.get::<_, i64>(4)? != 0,
-            created_at: r.get(5)?,
-            modified_at: r.get(6)?,
-            tags: tags.map(|s| s.split(SEP).map(String::from).collect()).unwrap_or_default(),
-        })
-    })?;
-    Ok(rows.collect::<Result<_, _>>()?)
-}
-
-pub fn note(conn: &Connection, id: &str) -> Res<Note> {
-    match notes(conn, "n.id = ?1", &[Sql::Text(id.into())])?.pop() {
-        Some(n) => Ok(n),
-        None => err(format!("no note {id}")),
     }
 }
 
@@ -403,6 +359,7 @@ pub fn delete_todo_rows(tx: &mut Tx, id: &str) -> Res<()> {
     tx.delete("todo", &key(id))
 }
 
+/// Notes live in nv, so only trashed ones are left here, and the daily purge removes them.
 pub fn delete_note_rows(tx: &mut Tx, id: &str) -> Res<()> {
     clear_tags(tx, "note_tag", "note_id", id)?;
     tx.delete("note", &key(id))

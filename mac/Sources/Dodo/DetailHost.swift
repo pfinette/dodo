@@ -178,7 +178,6 @@ struct DetailHost: View {
     private var actions: some View {
         HStack(spacing: 8) {
             KeyButton(title: waiting ? "Open Again" : "Waiting", help: "⌘⇧K", enabled: waiting || todo.state == "open", card: true) { toggleWaiting() }
-            KeyButton(title: "Move to Notes", card: true) { moveToNote() }
             Spacer(minLength: 8)
             Text(provenance).meta().lineLimit(1).truncationMode(.tail)
         }
@@ -326,11 +325,6 @@ struct DetailHost: View {
         guard waiting || todo.state == "open" else { return }
         commitAll()
         send("todo.wait", ["ids": [todo.id], "on": !waiting])
-    }
-
-    private func moveToNote() {
-        commitAll()
-        send("todo.to_note", ["id": todo.id], done: { _ = store.closeDetail() })
     }
 
     private func completeAndClose() {

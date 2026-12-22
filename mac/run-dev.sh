@@ -72,8 +72,6 @@ call("todo.complete", ids=[c2])
 call("todo.rank", ids=[c3, c4, c6], rank=1)
 call("todo.wait", ids=[add("Quote from the roofer", None, ["personal"])], date="2026-11-22")
 call("todo.wait", ids=[add("Dana's sign-off on the harbor contract", None, ["work"])])
-call("note.add", title="Boat names", body="Brainstorm\n- Lemon Squeezy\n- Second Wind", tags=[])
-call("note.add", title="", body="Ask the landlord about the porch light", tags=[])
 
 def event(day, start, end, title, **more):
     at = lambda h: {"dateTime": datetime.datetime(2026, 11, day, int(h), int(h % 1 * 60)).astimezone().isoformat()}

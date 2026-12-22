@@ -86,12 +86,10 @@ private struct Sidebar: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(ViewKind.builtins.enumerated()), id: \.offset) { i, kind in
-                    if kind == .notes { NavItem(store: store, kind: .projects, help: "⌘J").padding(.top, 20) }
-                    if kind != .untagged { item(kind, i) }
+                    NavItem(store: store, kind: kind, help: "⌘\(ViewKind.key(i))")
                 }
-                if !store.pinnedTags.isEmpty || showsUntagged { Color.clear.frame(height: 20) }
+                NavItem(store: store, kind: .projects, help: "⌘J").padding(.vertical, 20)
                 ForEach(store.pinnedTags) { tag in NavItem(store: store, kind: .tag(tag.name), help: "") }
-                if showsUntagged, let i = ViewKind.builtins.firstIndex(of: .untagged) { item(.untagged, i) }
             }
             .padding(.bottom, 24)
         }
@@ -99,15 +97,9 @@ private struct Sidebar: View {
         .padding(.top, 56)
     }
 
-    /// Untagged comes last, so it can come and go without moving another row. It stays while it is open.
-    private var showsUntagged: Bool { store.needsSorting(.untagged) || store.current == .untagged }
-
-    private func item(_ kind: ViewKind, _ index: Int) -> NavItem {
-        NavItem(store: store, kind: kind, help: "⌘\(ViewKind.key(index))")
-    }
 }
 
-/// One view. The current one is bold and in ink. A pile with something to sort has a dot in the margin.
+/// One view. The current one is bold and in ink.
 private struct NavItem: View {
     @ObservedObject var store: Store
     let kind: ViewKind
@@ -115,24 +107,15 @@ private struct NavItem: View {
 
     var body: some View {
         let selected = store.current == kind
-        let needsSorting = store.needsSorting(kind)
-        let tone = Color(selected ? Theme.ink : Theme.soft)
         Text(kind.title).font(.sans(15, selected ? .semibold : .regular))
-            .foregroundStyle(tone).lineLimit(1)
+            .foregroundStyle(Color(selected ? Theme.ink : Theme.soft)).lineLimit(1)
             .padding(.leading, 24)
             .padding(.trailing, 12)
             .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28, alignment: .leading)
-            .overlay(alignment: .leading) {
-                if needsSorting {
-                    // Akkurat's capitals center half a point above the row's middle.
-                    Circle().fill(tone).frame(width: 6, height: 6).padding(.leading, 11).offset(y: Theme.akkurat ? -0.5 : 0)
-                }
-            }
             .contentShape(Rectangle())
             .onTapGesture { store.current = kind }
             .help(help)
             .accessibilityElement(children: .combine)
-            .accessibilityValue(needsSorting ? "Needs sorting" : "")
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 }

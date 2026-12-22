@@ -8,7 +8,7 @@ use crate::store::{self, row};
 use rusqlite::Connection;
 use serde_json::{json, Value};
 
-/// Imports phone captures as Inbox todos. `items` holds
+/// Imports phone captures as todos. `items` holds
 /// `{id, text, created_at}`. Every id lands in `capture_seen`, so the app may delete them all
 /// after success, and a resend after a failed delete is skipped.
 pub fn import(conn: &mut Connection, items: &[Value], dry_run: bool) -> Res<Value> {
@@ -29,7 +29,7 @@ pub fn import(conn: &mut Connection, items: &[Value], dry_run: bool) -> Res<Valu
         let body = body.as_str();
         let spec = if is_quick_entry(body) {
             // A body the parser empties (only "#foo") keeps its raw text as the title.
-            prepare_text(body, "", today, true).or_else(|_| prepare_text(body, "", today, false)).ok()
+            prepare_text(&waiting(body), "", today, true).or_else(|_| prepare_text(body, "", today, false)).ok()
         } else {
             unparsed(body, today)
         };
@@ -73,6 +73,14 @@ const NOTES_MAX: usize = 10_000;
 fn is_quick_entry(body: &str) -> bool {
     let body = body.trim();
     !body.contains('\n') && body.chars().count() <= PARSE_MAX
+}
+
+/// "Waiting: Dana's reply" means what a `~` does, since a phone keyboard hides that key.
+fn waiting(body: &str) -> String {
+    match body.split_once(':') {
+        Some((w, rest)) if w.trim().eq_ignore_ascii_case("waiting") && !rest.trim().is_empty() => format!("~ {rest}"),
+        _ => body.to_string(),
+    }
 }
 
 /// An oversized capture lands with no tags, date or repeat.

@@ -6,13 +6,13 @@ private typealias Section = (title: String, keys: [(String, String)])
 
 private let anywhere: Section = ("Anywhere", [
     ("⌃Space", "Quick entry, from any app"),
-    ("⌘N", "New todo, note or project"),
+    ("⌘N", "New todo, or a project in GYSHIDO"),
     ("⌘F", "Search"),
     ("⌘P", "Command palette"),
     ("⌘0", "The week"),
     ("⌘J", "GYSHIDO"),
     ("⌘[ ⌘]", "Earlier or later week"),
-    ("⌘1–⌘\(ViewKind.key(ViewKind.builtins.count - 1))", "Go to Inbox … Trash"),
+    ("⌘1–⌘\(ViewKind.key(ViewKind.builtins.count - 1))", "Today, Anytime, Scheduled"),
     ("⌘/", "These shortcuts"),
 ])
 

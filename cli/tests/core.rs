@@ -62,14 +62,13 @@ fn add_parses_and_views_sort_todos() {
     assert_eq!(t.titles("inbox"), ["stray capture"]);
     assert_eq!(t.titles("anytime"), ["Rewire the shed", "Milk"]);
     assert_eq!(t.titles("tag:buy"), ["Milk"]);
-    assert_eq!(t.titles("today"), ["Fix the gate"]);
+    // Today takes the Inbox in, after everything with a date.
+    assert_eq!(t.titles("today"), ["Fix the gate", "stray capture"]);
     assert_eq!(t.titles("scheduled"), ["Fix the gate", "Call Becky"]);
-    assert_eq!(t.titles("untagged"), ["stray capture", "Fix the gate"]);
     let gate = &t.ok("view", json!({ "name": "today" }))["todos"][0];
     assert_eq!(gate["overdue_days"], 4);
     let c = t.ok("counts", json!({}));
-    assert_eq!((c["inbox"].as_i64(), c["overdue"].as_i64(), c["today"].as_i64()), (Some(1), Some(1), Some(1)));
-    assert_eq!(c["untagged"], 2);
+    assert_eq!((c["inbox"].as_i64(), c["overdue"].as_i64(), c["today"].as_i64()), (Some(1), Some(1), Some(2)));
     let focus = t.ok("view", json!({ "name": "scheduled", "tags": ["call"] }));
     assert_eq!(focus["todos"].as_array().unwrap().len(), 1);
 }
@@ -244,28 +243,13 @@ fn tags_toggle_across_a_selection() {
 }
 
 #[test]
-fn notes_and_todos_convert_both_ways() {
-    let mut t = T::new();
-    let id = t.ok("todo.add", json!({ "text": "Idea: solar roof #personal", "notes": "ask about panels" }))["id"].as_str().unwrap().to_string();
-    let note = t.ok("todo.to_note", json!({ "id": id }))["notes"][0].clone();
-    assert_eq!(note["title"], "Idea: solar roof");
-    assert_eq!(note["tags"], json!(["personal"]));
-    assert_eq!(t.ok("todo.show", json!({ "id": id }))["state"], "deleted");
-    let back = t.ok("note.to_todo", json!({ "id": note["id"] }));
-    assert_eq!(back["notes"], "ask about panels");
-    assert_eq!(t.ok("note.list", json!({})), json!([]));
-}
-
-#[test]
-fn search_finds_todos_notes_and_tags() {
+fn search_finds_todos_and_tags() {
     let mut t = T::new();
     t.add("Lease call #becky");
-    t.ok("note.add", json!({ "body": "Becky's number" }));
     let id = t.add("Done thing about becky");
     t.ok("todo.complete", json!({ "ids": [id] }));
     let out = t.ok("search", json!({ "q": "becky" }));
     assert_eq!(out["todos"].as_array().unwrap().len(), 2);
-    assert_eq!(out["notes"].as_array().unwrap().len(), 1);
 }
 
 #[test]
@@ -286,32 +270,6 @@ fn reopening_a_repeat_keeps_one_open_instance() {
     t.ok("todo.reopen", json!({ "ids": [id] }));
     assert_eq!(t.ok("todo.show", json!({ "id": next }))["state"], "deleted");
     assert_eq!(t.titles("scheduled"), ["Water the ferns"]);
-}
-
-#[test]
-fn several_notes_move_and_delete_in_one_undoable_batch() {
-    let mut t = T::new();
-    let a = t.add("Idea one");
-    let b = t.add("Idea two");
-    let notes = t.ok("todo.to_note", json!({ "ids": [a, b] }))["notes"].clone();
-    assert_eq!(notes.as_array().map(Vec::len), Some(2));
-    let ids: Vec<Value> = notes.as_array().unwrap().iter().map(|n| n["id"].clone()).collect();
-    t.ok("note.delete", json!({ "ids": ids }));
-    assert_eq!(t.ok("note.list", json!({})), json!([]));
-    t.ok("undo", json!({}));
-    assert_eq!(t.ok("note.list", json!({})).as_array().map(Vec::len), Some(2));
-    t.ok("undo", json!({}));
-    let mut back = t.titles("inbox");
-    back.sort();
-    assert_eq!(back, ["Idea one", "Idea two"]);
-}
-
-#[test]
-fn moving_a_repeat_to_notes_keeps_the_series() {
-    let mut t = T::new();
-    let id = t.add("Briefing every fri");
-    t.ok("todo.to_note", json!({ "id": id }));
-    assert_eq!(t.titles("scheduled"), ["Briefing"]);
 }
 
 #[test]
@@ -378,8 +336,6 @@ fn bad_args_change_nothing() {
     let id = t.add("Idea z every week");
     assert!(t.err("todo.repeat", json!({ "id": id, "repeat": 5 })).contains("rule text or null"));
     assert_eq!(t.ok("todo.show", json!({ "id": id }))["series"]["active"], true);
-    assert_eq!(t.ok("todo.to_note", json!({ "ids": [id] }))["notes"].as_array().unwrap().len(), 1);
-    assert_eq!(t.ok("todo.to_note", json!({ "ids": [id] }))["notes"], json!([]));
     assert!(t.err("tag.add", json!({ "name": "a\u{1f}b" })).contains("bad tag name"));
 }
 
@@ -425,14 +381,6 @@ fn undo_keeps_a_tag_that_another_actor_still_uses() {
     t.ctx.actor = "pascal".into();
     t.ok("undo", json!({}));
     assert_eq!(t.ok("todo.show", json!({ "id": bar }))["tags"], json!(["newtag"]));
-}
-
-#[test]
-fn an_emptied_note_does_not_become_a_blank_todo() {
-    let mut t = T::new();
-    let id = t.ok("note.add", json!({ "body": "x" }))["id"].clone();
-    t.ok("note.edit", json!({ "id": id, "body": "" }));
-    assert!(t.err("note.to_todo", json!({ "id": id })).contains("empty note"));
 }
 
 #[test]
@@ -504,12 +452,10 @@ fn age_counts_calendar_days_to_the_pinned_today() {
 fn edits_that_change_nothing_leave_no_batch() {
     let mut t = T::new();
     let id = t.add("Buy milk #home");
-    let note = t.ok("note.add", json!({ "body": "x", "tags": ["home"] }))["id"].clone();
     let batches = |t: &T| t.conn.query_row("SELECT count(*) FROM batch", [], |r| r.get::<_, i64>(0)).unwrap();
     let before = batches(&t);
     t.ok("todo.edit", json!({ "id": id, "title": "Buy milk" }));
     t.ok("todo.tag", json!({ "ids": [id], "remove": ["work"], "add": ["home"] }));
-    t.ok("note.edit", json!({ "id": note, "body": "x", "tags": ["home"] }));
     assert_eq!(batches(&t), before);
 
     // A real tag change still counts as an edit.
@@ -528,18 +474,16 @@ fn a_tag_view_ignores_case() {
 }
 
 #[test]
-fn merging_a_tag_moves_its_todos_and_notes() {
+fn merging_a_tag_moves_its_todos() {
     let mut t = T::new();
     let mail = t.add("Reply to Priya #email");
     let both = t.add("Ping Max #email #call");
     t.add("Call the dentist #call");
-    t.ok("note.add", json!({ "body": "Numbers", "tags": ["email"] }));
     t.ok("tag.edit", json!({ "name": "call", "letter": "c", "pinned": true }));
     let tag = t.ok("tag.merge", json!({ "name": "email", "into": "call" }));
     assert_eq!((tag["name"].as_str(), tag["letter"].as_str(), tag["count"].as_i64()), (Some("call"), Some("c"), Some(3)));
     assert_eq!(t.ok("todo.show", json!({ "id": mail }))["tags"], json!(["call"]));
     assert_eq!(t.ok("todo.show", json!({ "id": both }))["tags"], json!(["call"]));
-    assert_eq!(t.ok("note.list", json!({}))[0]["tags"], json!(["call"]));
     assert!(t.err("tag.merge", json!({ "name": "email", "into": "call" })).contains("no tag email"));
     assert!(t.err("tag.merge", json!({ "name": "call", "into": "call" })).contains("itself"));
 }
@@ -555,8 +499,7 @@ fn waiting_todos_leave_lists_and_come_back_when_due() {
     assert_eq!(t.add_state("Ask Dad ~"), "waiting");
 
     assert!(t.titles("anytime").is_empty());
-    assert!(t.titles("scheduled").is_empty());
-    assert!(t.titles("untagged").is_empty());
+    assert_eq!(t.titles("scheduled"), t.titles("waiting"));
     assert_eq!(t.titles("today"), ["Quote from roofer"]);
     assert_eq!(t.titles("waiting"), ["Quote from roofer", "Proposal to Becky", "Ask Dad"]);
     assert_eq!(t.titles("tag:work"), ["Quote from roofer", "Proposal to Becky"]);
@@ -597,9 +540,9 @@ fn waiting_todos_keep_their_date_and_stay_unranked() {
 fn search_ignores_case_beyond_ascii() {
     let mut t = T::new();
     t.add("Über uns page");
-    t.ok("note.add", json!({ "body": "Überraschung 50% off" }));
+    t.add("Überraschung 50% off");
     let found = t.ok("search", json!({ "q": "über" }));
-    assert_eq!(found["todos"].as_array().unwrap().len(), 1);
-    assert_eq!(t.ok("note.list", json!({ "q": "ÜBERR" })).as_array().unwrap().len(), 1);
-    assert_eq!(t.ok("search", json!({ "q": "%" }))["notes"].as_array().unwrap().len(), 1);
+    assert_eq!(found["todos"].as_array().unwrap().len(), 2);
+    assert_eq!(t.ok("search", json!({ "q": "ÜBERR" }))["todos"].as_array().unwrap().len(), 1);
+    assert_eq!(t.ok("search", json!({ "q": "%" }))["todos"].as_array().unwrap().len(), 1);
 }

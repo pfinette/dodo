@@ -44,7 +44,7 @@ final class WeekModel: ObservableObject {
         func view(_ name: String, _ args: [String: Any] = [:]) async throws -> ViewResult {
             try await bus.call("view", args.merging(filter) { a, _ in a }.merging(["name": name]) { a, _ in a }, as: ViewResult.self)
         }
-        let dated = try await view("scheduled").todos + view("waiting").todos
+        let dated = try await view("scheduled").todos
         let undated = try await view("anytime").todos + view("inbox").todos
         // shortcut: earlier weeks show what the last 500 finished todos hold, page the logbook if that runs short.
         let done = try await view("logbook", ["limit": 500]).todos

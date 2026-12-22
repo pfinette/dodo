@@ -65,7 +65,7 @@ final class KeyTable: NSTableView {
 
     override var acceptsFirstResponder: Bool { true }
 
-    // NSTableView only lets a click focus a text field in a selectable row. The detail and note
+    // NSTableView only lets a click focus a text field in a selectable row. The detail
     // cards sit in rows that can't be selected, so without this their fields never take a click.
     override func validateProposedFirstResponder(_ responder: NSResponder, for event: NSEvent?) -> Bool { true }
 
@@ -193,14 +193,12 @@ struct ListView: NSViewRepresentable {
         private var applying = false
         private var detailModel: DetailModel?
         private var detailView: NSHostingView<DetailHost>?
-        private var noteModel: NoteModel?
-        private var noteView: NSHostingView<NoteDetailHost>?
         private var detailHeight = Layout.detailHeight
 
         init(_ store: Store) { self.store = store }
 
         private func detailIndex(_ list: [Row]) -> Int? {
-            list.firstIndex { if case .detail = $0 { return true } else if case .noteDetail = $0 { return true } else { return false } }
+            list.firstIndex { if case .detail = $0 { return true } else { return false } }
         }
 
         private var shownDetail: String?
@@ -260,7 +258,7 @@ struct ListView: NSViewRepresentable {
             }
         }
 
-        /// When the same todos and notes stay in place, only the rows that changed reload, so finishing a
+        /// When the same todos stay in place, only the rows that changed reload, so finishing a
         /// step grows the next one. An open card is updated through its model, so its focus and text survive.
         private func patchInPlace(_ new: [Row]) {
             guard let table, new.count == rows.count else { return }
@@ -269,7 +267,6 @@ struct ListView: NSViewRepresentable {
             if let di {
                 switch (rows[di], new[di]) {
                 case (.detail(let old), .detail(let t)) where old.id == t.id: detailModel?.todo = t
-                case (.noteDetail(let old), .noteDetail(let n)) where old.id == n.id: noteModel?.note = n
                 default: return
                 }
             }
@@ -288,7 +285,7 @@ struct ListView: NSViewRepresentable {
         /// The open card's focused field and its selection. A full reload re-hosts the card, which
         /// drops its focus, so typing would stop mid-word when another process adds a todo.
         private func cardFocus() -> (NSView, NSRange)? {
-            guard let host: NSView = detailView ?? noteView, let editor = table?.window?.firstResponder as? NSTextView else { return nil }
+            guard let host: NSView = detailView, let editor = table?.window?.firstResponder as? NSTextView else { return nil }
 
             // A field editor stands in for its text field.
             let view: NSView? = editor.isFieldEditor ? editor.delegate as? NSView : editor
@@ -315,9 +312,8 @@ struct ListView: NSViewRepresentable {
 
         func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
             switch rows[row] {
-            case .detail, .noteDetail: return detailHeight
+            case .detail: return detailHeight
             case .todo(let t, _, _, _, _) where t.id == store.detailID: return 1
-            case .note(let n) where n.id == store.detailID: return 1
             case let r: return Layout.height(r)
             }
         }
@@ -341,12 +337,10 @@ struct ListView: NSViewRepresentable {
         func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
             let r = rows[row]
             if case .detail(let todo) = r { return detailHost(for: todo) }
-            if case .noteDetail(let note) = r { return noteHost(for: note) }
             if case .strip(let a) = r { return NSHostingView(rootView: DayField(agenda: a)) }
             let cell = RowCell()
             cell.row = r
             cell.hiddenTag = hiddenTag
-            if case .noteHead = r { cell.onToggle = { [weak self] in self?.store.toggleArchived() } }
             if case .todo = r { cell.onToggle = { [weak self, weak tableView] in
                 guard let self, let tableView else { return }
                 // Clicking a box acts on that row alone.
@@ -361,11 +355,8 @@ struct ListView: NSViewRepresentable {
         /// view is in the window, even in a row the table no longer shows.
         private func dropCards() {
             detailView?.removeFromSuperview()
-            noteView?.removeFromSuperview()
             detailView = nil
             detailModel = nil
-            noteView = nil
-            noteModel = nil
         }
 
         /// One hosting view per open card. A full reload hands the same view back.
@@ -381,21 +372,6 @@ struct ListView: NSViewRepresentable {
             v.sizingOptions = []
             detailModel = m
             detailView = v
-            return v
-        }
-
-        private func noteHost(for note: Note) -> NSView {
-            if let m = noteModel, m.note.id == note.id, let v = noteView {
-                m.note = note
-                return v
-            }
-            dropCards()
-            detailHeight = Layout.detailHeight
-            let m = NoteModel(note)
-            let v = NSHostingView(rootView: NoteDetailHost(model: m, onHeight: { [weak self] h in self?.setDetailHeight(h) }))
-            v.sizingOptions = []
-            noteModel = m
-            noteView = v
             return v
         }
 

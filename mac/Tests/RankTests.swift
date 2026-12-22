@@ -27,6 +27,14 @@ final class RankTests: XCTestCase {
         setenv("DODO_NO_FETCH", "1", 1)
         let store = Store.shared
         try await wait("core") { Bus.shared.online }
+
+        // The sidebar leaves out Logbook and Trash, so the palette has to reach them.
+        let palette = PaletteModel()
+        palette.reset(commandsFirst: true)
+        for name in ["Today", "Anytime", "Scheduled", "GYSHIDO", "Logbook", "Trash"] {
+            XCTAssertEqual(palette.items.filter { $0.title == "Go to \(name)" }.count, 1, name)
+        }
+
         for t in ["A", "B", "C", "D"] { try await Bus.shared.write("todo.add", ["text": t, "date": "today"]) }
 
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 600), styleMask: [], backing: .buffered, defer: false)

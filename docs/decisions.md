@@ -76,6 +76,11 @@
 | D70 | 2026-12-21 | Projects become the GYSHIDO page in the sidebar, a list of orders in Pascal's own order. The first is set large behind a red 一、. Zones, colors, fading and the box go. It shows first each day. Supersedes D68 | The card table asked for upkeep. Pascal wanted a reminder of the big things that speaks to him at a glance, in text. Drawn objects, covers and posters lost to type in mockups. Lines of one weight blurred together from six on, so only the first is large |
 | D71 | 2026-12-21 | A tag's letter must be a letter | Digits rank todos in every list |
 | D72 | 2026-12-21 | Phone captures come from ntfy only, and the app stops reading the iCloud Drive folder. Amends D50 | The phone has kept its own outbox since 2026-12-12, so nothing writes to the folder |
+| D73 | 2026-12-22 | The sidebar holds Today, Anytime and Scheduled, GYSHIDO and the pinned tags. Today takes the Inbox in, Scheduled takes Waiting in, and Untagged goes. Logbook and Trash move to the palette and the View menu. Both dots go, and tags become optional. Supersedes D46, D55, D56 and D61 | 189 of the 269 one-off todos finished in four weeks never had a date or a tag. The Inbox was the real Today list, and Untagged asked for filing nobody needs |
+| D74 | 2026-12-22 | Notes leave Dodo for nv, with their commands. The tables stay until the trashed notes expire | Dodo held 7 notes and nv more than 50. Two places for notes is one too many |
+| D75 | 2026-12-22 | Gmail thread links open in Emailer | Watching a mail from Emailer led back to Gmail's web page |
+| D76 | 2026-12-22 | "Waiting:" at the start of a phone capture marks it waiting | Pascal typed it by himself in place of `~` |
+| D77 | 2026-12-22 | No new features until REWIRE Shot 1 is written. Bug fixes go on | The app does its job, and the book comes first |
 
 ## Open
 

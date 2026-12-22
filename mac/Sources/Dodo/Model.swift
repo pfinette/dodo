@@ -16,7 +16,6 @@ struct Todo: Codable, Hashable, Identifiable {
     let tags: [String]
     let series: Series?
     let source: String
-    let createdAt: Int64
     let completedAt: Int64?
     let ageDays: Int
     let overdueDays: Int
@@ -86,28 +85,11 @@ struct Tag: Codable, Hashable, Identifiable {
     var id: String { name }
 }
 
-struct Note: Codable, Hashable, Identifiable {
-    let id: String
-    let title: String
-    let body: String
-    let tags: [String]
-    let pinned: Bool
-    let archived: Bool
-    let createdAt: Int64
-    let modifiedAt: Int64
-}
-
 /// A line of the GYSHIDO list. `outcome` is what done looks like.
 struct Project: Codable, Hashable, Identifiable {
     let id: String
     let name: String
     let outcome: String
-}
-
-/// The two piles to empty. The core counts more, for the CLI.
-struct Counts: Codable {
-    let inbox: Int
-    let untagged: Int
 }
 
 struct Span: Codable, Hashable {
@@ -131,5 +113,4 @@ struct ParseResult: Codable {
 
 struct SearchResult: Codable {
     let todos: [Todo]
-    let notes: [Note]
 }

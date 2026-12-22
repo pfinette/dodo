@@ -10,7 +10,6 @@ use std::fmt::Write;
 
 pub fn run(conn: &Connection, today: Date, format: &str) -> Res<Value> {
     let todos = store::todos(conn, today, "1 = 1", "t.created_at, t.id", &[])?;
-    let notes = store::notes(conn, "1 = 1", &[])?;
     let text = match format {
         "json" => {
             let series = series(conn)?;
@@ -18,7 +17,6 @@ pub fn run(conn: &Connection, today: Date, format: &str) -> Res<Value> {
             let doc = json!({
                 "exported": today.to_string(),
                 "todos": todos,
-                "notes": notes,
                 "tags": store::tags(conn)?,
                 "series": series,
                 "plans": plans,
@@ -26,7 +24,7 @@ pub fn run(conn: &Connection, today: Date, format: &str) -> Res<Value> {
             });
             serde_json::to_string_pretty(&doc)? + "\n"
         }
-        "md" => markdown(conn, today, &todos, &notes)?,
+        "md" => markdown(conn, today, &todos)?,
         other => return err(format!("unknown export format '{other}' (json or md)")),
     };
     Ok(json!({ "text": text }))
@@ -71,7 +69,7 @@ fn line(t: &Todo, check: &str) -> String {
     s
 }
 
-fn markdown(conn: &Connection, today: Date, todos: &[Todo], notes: &[store::Note]) -> Res<String> {
+fn markdown(conn: &Connection, today: Date, todos: &[Todo]) -> Res<String> {
     let today_s = today.to_string();
     let mut open: Vec<&Todo> = todos.iter().filter(|t| t.is_active()).collect();
     open.sort_by(|a, b| (&a.date, a.created_at).cmp(&(&b.date, b.created_at)));
@@ -90,14 +88,6 @@ fn markdown(conn: &Connection, today: Date, todos: &[Todo], notes: &[store::Note
         }
         let _ = write!(out, "\n## {name}\n\n");
         items.iter().for_each(|t| out.push_str(&line(t, " ")));
-    }
-    if !notes.is_empty() {
-        out.push_str("\n## Notes\n");
-        for n in notes {
-            let tags: String = n.tags.iter().map(|t| format!(" #{t}")).collect();
-            let title = if n.title.is_empty() { "(untitled)" } else { &n.title };
-            let _ = write!(out, "\n### {title}{tags}\n\n{}\n", n.body.trim_end());
-        }
     }
     let projects = crate::project::list(conn)?;
     if !projects.is_empty() {

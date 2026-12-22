@@ -108,3 +108,23 @@ fn control_characters_never_reach_a_todo() {
     let out = t.import(json!([{ "id": "a", "text": "one\u{1b}]0;x\u{7}\r\n\ttwo\u{9b}2J" }]));
     assert_eq!(out["todos"][0]["notes"], "one]0;x\n\ttwo2J");
 }
+
+#[test]
+fn a_waiting_prefix_marks_a_capture_waiting() {
+    let mut t = T::new();
+    let out = t.import(json!([
+        { "id": "a", "text": "Waiting: Dana's reply" },
+        { "id": "b", "text": "waiting : roofer's quote fri #personal" },
+        { "id": "c", "text": "Waiting room chairs" },
+        { "id": "d", "text": "Waiting:" },
+        { "id": "e", "text": "Waiting: Bob's redline ~fri" },
+    ]));
+    let got: Vec<_> = out["todos"].as_array().unwrap().iter().map(|t| (t["title"].as_str().unwrap(), t["state"].as_str().unwrap(), t["date"].as_str())).collect();
+    assert_eq!(got, [
+        ("Dana's reply", "waiting", Some("2026-12-01")),
+        ("roofer's quote", "waiting", Some("2026-11-27")),
+        ("Waiting room chairs", "open", None),
+        ("Waiting:", "open", None),
+        ("Bob's redline", "waiting", Some("2026-11-27")),
+    ]);
+}

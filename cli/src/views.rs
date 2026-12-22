@@ -52,20 +52,19 @@ fn query(name: &str, today: Date) -> Res<(Vec<String>, Vec<Sql>, &'static str)> 
     let open = "t.state = 'open'".to_string();
     let active = "t.state IN ('open', 'waiting')".to_string();
     Ok(match name {
-        // Waiting todos join Today once their check-back date arrives (3.155).
+        // Waiting todos join Today once their check-back date arrives (3.155). The Inbox comes last (3.7).
         "today" => (
             vec![
                 active,
-                "t.date <= ?".into(),
+                format!("(t.date <= ? OR t.state = 'open' AND t.date IS NULL AND {NO_TAGS})"),
                 "NOT EXISTS (SELECT 1 FROM plan_item p WHERE p.todo_id = t.id AND p.date = ?)".into(),
             ],
             vec![today_s.clone(), today_s],
-            "t.date, t.created_at, t.rowid",
+            "t.date IS NULL, t.date, t.created_at, t.rowid",
         ),
         "overdue" => (vec![open, "t.date < ?".into()], vec![today_s], "t.date, t.created_at, t.rowid"),
         "inbox" => (vec![open, "t.date IS NULL".into(), NO_TAGS.into()], vec![], "t.created_at, t.rowid"),
-        "scheduled" => (vec![open, "t.date IS NOT NULL".into()], vec![], "t.date, t.created_at, t.rowid"),
-        "untagged" => (vec![open, NO_TAGS.into()], vec![], UNDATED_FIRST),
+        "scheduled" => (vec![active, "t.date IS NOT NULL".into()], vec![], "t.date, t.created_at, t.rowid"),
         "waiting" => (vec!["t.state = 'waiting'".into()], vec![], "t.date, t.created_at, t.rowid"),
         "anytime" => (vec![open, "t.date IS NULL".into(), format!("NOT {NO_TAGS}")], vec![], "t.created_at DESC, t.rowid DESC"),
         "logbook" => (vec!["t.state = 'done'".into()], vec![], "t.completed_at DESC"),
@@ -118,17 +117,12 @@ fn count(conn: &Connection, today: Date, name: &str, f: &Filter) -> Res<i64> {
 
 pub fn counts(conn: &Connection, today: Date, f: &Filter) -> Res<Value> {
     let mut out = json!({});
-    for name in ["inbox", "scheduled", "anytime", "waiting", "untagged"] {
+    for name in ["inbox", "scheduled", "anytime", "waiting"] {
         out[name] = json!(count(conn, today, name, f)?);
     }
     let ranked = plan_items(conn, today, f)?.iter().filter(|i| i.todo.state == "open").count() as i64;
     out["today"] = json!(count(conn, today, "today", f)? + ranked);
     out["overdue"] = json!(count(conn, today, "overdue", f)?);
-    out["notes"] = json!(conn.query_row::<i64, _, _>(
-        "SELECT count(*) FROM note WHERE deleted_at IS NULL AND archived = 0",
-        [],
-        |r| r.get(0)
-    )?);
     let mut tags = json!({});
     for t in store::tags(conn)?.as_array().into_iter().flatten() {
         tags[t["name"].as_str().unwrap_or("")] = t["count"].clone();
@@ -137,7 +131,7 @@ pub fn counts(conn: &Connection, today: Date, f: &Filter) -> Res<Value> {
     Ok(out)
 }
 
-/// Todos in any state but deleted, and notes, whose text or tags match.
+/// Todos in any state but deleted whose text or tags match.
 pub fn search(conn: &Connection, today: Date, q: &str) -> Res<Value> {
     let pat = Sql::Text(q.into());
     let tag = Sql::Text(q.trim_start_matches('#').to_lowercase());
@@ -146,12 +140,7 @@ pub fn search(conn: &Connection, today: Date, q: &str) -> Res<Value> {
         today,
         &format!("t.state != 'deleted' AND (contains_ci(t.title, ?1) OR contains_ci(t.notes, ?1) OR {})", HAS_TAG.replace('?', "?2")),
         "t.state = 'done', t.modified_at DESC LIMIT 100",
-        &[pat.clone(), tag.clone()],
-    )?;
-    let notes = store::notes(
-        conn,
-        "contains_ci(n.title, ?1) OR contains_ci(n.body, ?1) OR EXISTS (SELECT 1 FROM note_tag nt JOIN tag g ON g.id = nt.tag_id WHERE nt.note_id = n.id AND g.name = ?2)",
         &[pat, tag],
     )?;
-    Ok(json!({ "todos": todos, "notes": notes }))
+    Ok(json!({ "todos": todos }))
 }

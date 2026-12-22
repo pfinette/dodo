@@ -67,12 +67,6 @@ The CLI errors on a flag the command doesn't read (`dodo wait ID --date fri`) in
 
 `count` is the number of open todos carrying the tag.
 
-### Note
-
-```json
-{"id": "r7d2ka", "title": "", "body": "…", "tags": [], "pinned": false, "archived": false, "created_at": 0, "modified_at": 0}
-```
-
 ### Project
 
 ```json
@@ -116,7 +110,6 @@ The CLI errors on a flag the command doesn't read (`dodo wait ID --date fri`) in
 | `todo.wait` | `ids`, `on?` (default true), `date?` | `{"todos":[Todo]}`. On marks open todos waiting until `date`, default a week out. On a waiting todo it only moves the date, when one is given. Off makes waiting todos open and keeps their date. Other todos are skipped |
 | `todo.tag` | `ids`, `add?`, `remove?`, `toggle?` (tag names), `scope?` | `{"todos":[Todo]}`. Unknown names create the tag. Toggle removes the tag when every todo has it, else adds it to all |
 | `todo.repeat` | `id`, `repeat` (rule text such as `every 2 weeks`, or `null` to end the series). Any other value is an error | Todo |
-| `todo.to_note` | `ids` | `{"notes":[Note]}`. Done and deleted todos are skipped |
 
 `todo.add` with `parse` on runs the quick-entry parser over `text`. Parsed tokens are removed from the title. An explicit `date` or `repeat` arg wins over a parsed one, and explicit `tags` are added to parsed ones. A parsed `~` marks the new todo waiting, until the parsed or given date, else a week out. A title that is only a URL takes the page title as its title and the URL as its notes. An empty title takes the first line of the notes. An empty title with empty notes is an error and saves nothing.
 
@@ -127,19 +120,18 @@ The CLI errors on a flag the command doesn't read (`dodo wait ID --date fri`) in
 | cmd | args | ok |
 |---|---|---|
 | `view` | `name`, `tags?` (focus filter, any of), `source?`, `q?`, `limit?` | `{"name":…, "todos":[Todo], "plan":[PlanItem]?}` |
-| `counts` | `tags?` | `{"inbox":2, "today":7, "overdue":3, "scheduled":31, "anytime":14, "waiting":4, "untagged":6, "notes":12, "tags":{"work":5}}` |
-| `search` | `q` | `{"todos":[Todo], "notes":[Note]}`. Open and done todos, open first, at most 100. Deleted todos are left out. Matching ignores case for all of Unicode |
+| `counts` | `tags?` | `{"inbox":2, "today":7, "overdue":3, "scheduled":31, "anytime":14, "waiting":4, "tags":{"work":5}}` |
+| `search` | `q` | `{"todos":[Todo]}`. Open and done todos, open first, at most 100. Deleted todos are left out. Matching ignores case for all of Unicode |
 
 View names:
 
 | name | todos |
 |---|---|
-| `today` | open or waiting, dated today or earlier and not ranked, oldest date first. `plan` holds the ranked ones |
+| `today` | open or waiting, dated today or earlier and not ranked, oldest date first, then the `inbox` todos. `plan` holds the ranked ones |
 | `inbox` | open, no date, no tags |
-| `scheduled` | open with any date, by date |
+| `scheduled` | open or waiting with any date, by date |
 | `anytime` | open, no date, at least one tag |
 | `waiting` | waiting, by check-back date |
-| `untagged` | open, no tags. Undated newest first, then dated by date |
 | `tag:<name>` | open or waiting with that tag. Undated newest first, then dated by date |
 | `logbook` | done, newest first, `limit` default 200. Purged after 90 days |
 | `trash` | deleted, newest first. Purged after 30 days |
@@ -165,18 +157,8 @@ PlanItem is `{"rank":1, "todo":Todo}`. Finished todos come first, with `rank` 0,
 | `tag.list` | | `[Tag]` |
 | `tag.add` | `name`, `letter?`, `pinned?` | Tag |
 | `tag.edit` | `name`, `rename?`, `letter?` (`null` clears, one letter, never `j` or `k`), `pinned?`, `sort?` | Tag |
-| `tag.merge` | `name`, `into` | Tag `into`. Every todo, note and series with `name` gets `into`, then `name` is deleted |
+| `tag.merge` | `name`, `into` | Tag `into`. Every todo and series with `name` gets `into`, then `name` is deleted |
 | `tag.delete` | `name` | `{}` |
-
-### Notes
-
-| cmd | args | ok |
-|---|---|---|
-| `note.list` | `archived?` (default false), `q?` | `[Note]`, pinned first, then newest |
-| `note.add` | `title?`, `body`, `tags?` | Note |
-| `note.edit` | `id`, `title?`, `body?`, `tags?`, `pinned?`, `archived?` | Note |
-| `note.delete` | `ids` | `{}` |
-| `note.to_todo` | `id` | Todo |
 
 ### Projects
 
@@ -202,5 +184,5 @@ Undo refuses when a row in the batch has changed since. `force` overrides. A tag
 | cmd | args | ok |
 |---|---|---|
 | `parse` | `text` | Parse result. Reads nothing, writes nothing |
-| `capture.import` | `items`: `[{id, text, created_at?}]` | `{"imported":2, "todos":[Todo]}`. Writes as `phone`. Every id lands in `capture_seen`, and an id already there is skipped, so the caller deletes all it sent after success. A capture longer than one line or 1,000 characters is imported unparsed (SPEC 3.25) |
+| `capture.import` | `items`: `[{id, text, created_at?}]` | `{"imported":2, "todos":[Todo]}`. Writes as `phone`. Every id lands in `capture_seen`, and an id already there is skipped, so the caller deletes all it sent after success. A capture longer than one line or 1,000 characters is imported unparsed (SPEC 3.25). A one-line one that starts with "Waiting:" is marked waiting |
 | `export` | `format` (`json` or `md`) | `{"text":…}` |

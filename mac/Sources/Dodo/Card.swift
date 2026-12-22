@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Pieces the todo card and the note card share.
+// Pieces the todo card and the project card share.
 
 struct CardHeight: PreferenceKey {
     static let defaultValue: CGFloat = 0
@@ -33,7 +33,7 @@ struct CardField<C: View>: View {
     }
 }
 
-/// The fill behind an opened todo or note. It reaches as far as a selected row and swallows clicks, so a
+/// The fill behind an opened todo. It reaches as far as a selected row and swallows clicks, so a
 /// click on blank card doesn't reach the list, whose letter keys toggle tags.
 struct CardFill: ViewModifier {
     let onHeight: (CGFloat) -> Void

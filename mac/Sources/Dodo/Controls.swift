@@ -33,7 +33,7 @@ struct PositionSwitch: View {
     }
 }
 
-/// A button. `card` gives it the face that shows on an opened todo or note.
+/// A button. `card` gives it the face that shows on an opened todo.
 struct KeyButton: View {
     let title: String
     var help = ""

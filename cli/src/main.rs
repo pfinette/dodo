@@ -11,7 +11,7 @@ use dodo::db;
 const HELP: &str = "dodo — Pascal's todos
 
   dodo [VIEW]                       list a view: today (default), inbox, scheduled, anytime,
-                                   waiting, untagged, logbook, trash, tag:NAME
+                                   waiting, logbook, trash, tag:NAME
       --tag T --by ACTOR --q TEXT --limit N
   dodo add TEXT [--notes N] [--date D] [--tag T]... [--repeat R] [--raw]
   dodo show ID
@@ -22,7 +22,6 @@ const HELP: &str = "dodo — Pascal's todos
   dodo wait --off ID...             open again
   dodo tag ID... +NAME -NAME ~NAME [--all]    add, remove, toggle
   dodo repeat ID RULE|none          RULE: \"every 2 weeks\", \"every mon after done\"
-  dodo to-note ID...
   dodo search TEXT
   dodo counts
   dodo rank ID... N|off             rank for today, 1 to 6. More ids take the next numbers
@@ -30,12 +29,7 @@ const HELP: &str = "dodo — Pascal's todos
   dodo agenda --login               sign in to Google
   dodo tags                         list tags
   dodo tags add|edit|rm NAME [--letter L|none] [--pin|--unpin] [--rename N] [--sort N]
-  dodo tags merge NAME INTO         move NAME's todos and notes to INTO, then delete NAME
-  dodo note [list] [--archived] [--q TEXT]
-  dodo note add BODY [--title T] [--tag T]...
-  dodo note edit ID [--title T] [--body B] [--pin|--unpin] [--archive|--unarchive]
-  dodo note rm ID...
-  dodo note todo ID
+  dodo tags merge NAME INTO         move NAME's todos to INTO, then delete NAME
   dodo log [--limit N] [--by ACTOR]
   dodo undo [BATCH] [--force]
   dodo export [--md]
@@ -46,8 +40,8 @@ const HELP: &str = "dodo — Pascal's todos
 Global: --json  --dry-run  --actor A   ($DODO_DB, $DODO_ACTOR, $DODO_TODAY)";
 
 const BOOL_FLAGS: &[&str] = &[
-    "--json", "--dry-run", "--all", "--raw", "--archived", "--pin", "--unpin", "--force", "--md",
-    "--archive", "--unarchive", "--help", "--off", "--version", "--login",
+    "--json", "--dry-run", "--all", "--raw", "--pin", "--unpin", "--force", "--md",
+    "--help", "--off", "--version", "--login",
 ];
 
 struct Cli {
@@ -271,7 +265,6 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
             args["repeat"] = if rule == "none" || rule.is_empty() { Value::Null } else { json!(rule) };
             "todo.repeat"
         }
-        "to-note" => { args["ids"] = ids(1)?; "todo.to_note" }
         "search" => { args["q"] = json!(cli.rest(1)); "search" }
         "counts" => { args["tags"] = json!(cli.tags()); "counts" }
         "agenda" => { cli.copy(&mut args, &[("--date", "date")]); "agenda" }
@@ -313,35 +306,6 @@ fn request(cli: &Cli) -> Result<(String, Value), String> {
                 Some(other) => return Err(format!("unknown tags command '{other}'")),
             }
         }
-        "note" => match cli.pos.get(1).map(String::as_str) {
-            None | Some("list") => {
-                args["archived"] = json!(cli.has("--archived"));
-                cli.copy(&mut args, &[("--q", "q")]);
-                "note.list"
-            }
-            Some("add") => {
-                args["body"] = json!(cli.rest(2));
-                args["tags"] = json!(cli.tags());
-                cli.copy(&mut args, &[("--title", "title")]);
-                "note.add"
-            }
-            Some("edit") => {
-                args["id"] = json!(cli.arg(2, "note id")?);
-                cli.copy(&mut args, &[("--title", "title"), ("--body", "body")]);
-                if cli.has("--pin") { args["pinned"] = json!(true) }
-                if cli.has("--unpin") { args["pinned"] = json!(false) }
-                if cli.has("--archive") { args["archived"] = json!(true) }
-                if cli.has("--unarchive") { args["archived"] = json!(false) }
-                if !cli.tags().is_empty() { args["tags"] = json!(cli.tags()) }
-                "note.edit"
-            }
-            Some("rm") => {
-                args["ids"] = json!(cli.pos.get(2..).unwrap_or(&[]));
-                "note.delete"
-            }
-            Some("todo") => { args["id"] = json!(cli.arg(2, "note id")?); "note.to_todo" }
-            Some(other) => return Err(format!("unknown note command '{other}'")),
-        },
         "raw" => {
             let cmd = cli.arg(1, "command")?.to_string();
             let a = match cli.pos.get(2) {
@@ -420,7 +384,7 @@ fn print_human(cmd: &str, out: &Value, dry_run: bool) {
             }
             print_todos(&out["todos"]);
         }
-        "todo.show" | "todo.add" | "todo.edit" | "todo.repeat" | "note.to_todo" => {
+        "todo.show" | "todo.add" | "todo.edit" | "todo.repeat" => {
             println!("{}", todo_line(out));
             if let Some(n) = out["notes"].as_str().filter(|n| !n.is_empty()) {
                 println!("\n{n}");
@@ -442,29 +406,10 @@ fn print_human(cmd: &str, out: &Value, dry_run: bool) {
             }
             println!("open {}, longest stretch {}", clock(&out["open"]), clock(&out["longest"]));
         }
-        "search" => {
-            print_todos(&out["todos"]);
-            for n in out["notes"].as_array().into_iter().flatten() {
-                println!("{}  note  {}", n["id"].as_str().unwrap_or(""), note_label(n));
-            }
-        }
-        "note.list" => {
-            for n in out.as_array().into_iter().flatten() {
-                let pin = if n["pinned"] == true { "📌 " } else { "" };
-                println!("{}  {pin}{}", n["id"].as_str().unwrap_or(""), note_label(n));
-            }
-        }
-        "todo.to_note" => {
-            for n in out["notes"].as_array().into_iter().flatten() {
-                println!("{}  {}", n["id"].as_str().unwrap_or(""), note_label(n));
-            }
-        }
-        "note.add" | "note.edit" => {
-            println!("{}  {}", out["id"].as_str().unwrap_or(""), note_label(out));
-        }
+        "search" => print_todos(&out["todos"]),
         "tag.list" => out.as_array().into_iter().flatten().for_each(|t| println!("{}", tag_line(t))),
         "tag.add" | "tag.edit" | "tag.merge" => println!("{}", tag_line(out)),
-        "tag.delete" | "note.delete" => {}
+        "tag.delete" => {}
         "log" => {
             for b in out.as_array().into_iter().flatten() {
                 println!(
@@ -488,15 +433,6 @@ fn tag_line(t: &Value) -> String {
     let letter = t["letter"].as_str().map(|l| format!("[{l}]")).unwrap_or("   ".into());
     let pin = if t["pinned"] == true { "  pinned" } else { "" };
     format!("{letter} {:<12} {:>3}{pin}", t["name"].as_str().unwrap_or(""), t["count"])
-}
-
-fn note_label(n: &Value) -> String {
-    let title = n["title"].as_str().unwrap_or("");
-    if title.is_empty() {
-        n["body"].as_str().unwrap_or("").lines().next().unwrap_or("").to_string()
-    } else {
-        title.to_string()
-    }
 }
 
 #[cfg(test)]

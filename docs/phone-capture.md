@@ -53,7 +53,8 @@ Entry points (3.23):
 
 - **Action Button.** Settings → Action Button → Shortcut → Dodo.
 - **Widget.** Add a Shortcuts widget to the home or lock screen.
-- **Share sheet.** A shared link arrives in the Inbox with the page's title.
+- **Share sheet.** A shared link arrives in Today with the page's title.
+- **Waiting.** A line that starts with "Waiting:" becomes a waiting todo, due back in a week or on the date it names.
 - **Siri.** "Hey Siri, Dodo".
 
 Inline syntax works as on the Mac: `#buy milk`, `call Becky fri`. A multi-line capture arrives unparsed (3.25). ntfy takes up to 4,096 bytes per message. A longer capture fails the send.

@@ -27,15 +27,6 @@ pub fn dispatch(conn: &mut Connection, ctx: &Ctx, cmd: &str, args: &Value) -> Re
         "search" => return views::search(conn, today, a.str("q")?),
         "agenda" => return agenda::show(conn, a.date("date", today)?.flatten().unwrap_or(today), a.int("days"), today),
         "tag.list" => return store::tags(conn),
-        "note.list" => {
-            let mut sql = String::from("n.archived = ?1");
-            let mut params = vec![rusqlite::types::Value::Integer(a.bool("archived") as i64)];
-            if let Some(q) = a.opt_str("q").filter(|q| !q.is_empty()) {
-                sql.push_str(" AND (contains_ci(n.title, ?2) OR contains_ci(n.body, ?2))");
-                params.push(rusqlite::types::Value::Text(q.into()));
-            }
-            return Ok(json!(store::notes(conn, &sql, &params)?));
-        }
         "project.list" => return Ok(json!(project::list(conn)?)),
         "log" => return log::list(conn, a.int("limit").unwrap_or(50), a.opt_str("actor")),
         "parse" => return Ok(parsed_json(&parse::parse(a.str("text")?, today))),
@@ -267,24 +258,6 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
             let what = t.series.as_ref().filter(|s| s.active).map(|s| s.text.clone()).unwrap_or("no repeat".into());
             (format!("repeat {} {what}", t.title), json!(t))
         }
-        "todo.to_note" => {
-            let (mut todos, mut notes) = (vec![], vec![]);
-            for id in a.ids()? {
-                let t = store::todo(tx, today, &id)?;
-                if !t.is_active() {
-                    continue;
-                }
-                let note = insert_note(tx, &t.title, &t.notes, &t.tags)?;
-                let now = tx.now;
-                store::update_todo(tx, &id, row(vec![("state", json!("deleted")), ("deleted_at", json!(now))]))?;
-                if let Some(s) = t.series.as_ref().filter(|s| s.active) {
-                    store::spawn_next(tx, &s.id, t.date.as_deref().and_then(Date::parse_iso))?;
-                }
-                notes.push(store::note(tx, &note)?);
-                todos.push(t);
-            }
-            (summary("to note", &todos), json!({ "notes": notes }))
-        }
         "tag.add" => {
             let name = store::tag_name(a.str("name")?)?;
             if store::tag_id(tx, &name)?.is_some() {
@@ -317,7 +290,7 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
                 return err("a tag can't merge into itself");
             }
 
-            // Every todo, note and series with `name` gets `into`, then `name` goes.
+            // Every todo and series with `name` gets `into`, then `name` goes.
             for (link, col, o) in store::tag_links(tx, &id)? {
                 tx.delete(link, &[(col, json!(o)), ("tag_id", json!(id))])?;
                 if tx.get(link, &[(col, json!(o)), ("tag_id", json!(into_id))])?.is_none() {
@@ -335,84 +308,6 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
             }
             tx.delete("tag", &key(&id))?;
             (format!("tag delete {name}"), json!({}))
-        }
-        "note.add" => {
-            let body = a.opt_str("body").unwrap_or("");
-            let title = a.opt_str("title").unwrap_or("");
-            if body.trim().is_empty() && title.trim().is_empty() {
-                return err("a note needs a title or a body");
-            }
-            let id = insert_note(tx, title, body, &a.strs("tags")?)?;
-            let n = store::note(tx, &id)?;
-            (format!("note add {}", note_label(&n)), json!(n))
-        }
-        "note.edit" => {
-            let id = a.str("id")?;
-            store::note(tx, id)?;
-            let mut set = Map::new();
-            for f in ["title", "body"] {
-                if let Some(v) = a.opt_str(f) {
-                    set.insert(f.into(), json!(v));
-                }
-            }
-            for f in ["pinned", "archived"] {
-                if a.0.get(f).is_some() {
-                    set.insert(f.into(), json!(a.bool(f) as i64));
-                }
-            }
-            let had = store::owner_tags(tx, "note_tag", "note_id", id)?;
-            if a.0.get("tags").is_some() {
-                let want: Vec<String> = a.strs("tags")?.iter().map(|t| store::tag_name(t)).collect::<Res<_>>()?;
-                for t in &had {
-                    if !want.contains(t) {
-                        store::set_tag(tx, "note_tag", "note_id", id, t, false)?;
-                    }
-                }
-                for t in &want {
-                    store::set_tag(tx, "note_tag", "note_id", id, t, true)?;
-                }
-            }
-
-            // An edit that changes nothing writes nothing, so it leaves no batch for undo to land on.
-            let cur = tx.get("note", &key(id))?.unwrap_or_default();
-            if !set.iter().all(|(k, v)| cur.get(k) == Some(v)) || store::owner_tags(tx, "note_tag", "note_id", id)? != had {
-                set.insert("modified_at".into(), json!(tx.now));
-                tx.update("note", &key(id), set)?;
-            }
-            let n = store::note(tx, id)?;
-            (format!("note edit {}", note_label(&n)), json!(n))
-        }
-        "note.delete" => {
-            let ids = a.ids()?;
-            let mut last = String::new();
-            for id in &ids {
-                last = note_label(&store::note(tx, id)?);
-                let now = tx.now;
-                tx.update("note", &key(id), row(vec![("deleted_at", json!(now))]))?;
-            }
-            let what = if ids.len() == 1 { last } else { format!("{} notes", ids.len()) };
-            (format!("note delete {what}"), json!({}))
-        }
-        "note.to_todo" => {
-            let id = a.str("id")?;
-            let n = store::note(tx, id)?;
-            let (title, notes) = if n.title.trim().is_empty() {
-                let mut lines = n.body.trim().splitn(2, '\n');
-                (lines.next().unwrap_or("").trim().to_string(), lines.next().unwrap_or("").trim().to_string())
-            } else {
-                (n.title.clone(), n.body.clone())
-            };
-            if title.is_empty() {
-                return err("empty note: nothing to turn into a todo");
-            }
-            let todo = store::insert_todo(
-                tx,
-                NewTodo { title, notes, date: None, tags: n.tags.clone(), series_id: None, created_at: Some(n.created_at) },
-            )?;
-            let now = tx.now;
-            tx.update("note", &key(id), row(vec![("deleted_at", json!(now))]))?;
-            let t = store::todo(tx, today, &todo)?;
-            (format!("to todo {}", t.title), json!(t))
         }
         c if c.starts_with("project.") => project::write(tx, c, a.0)?,
         "undo" => {
@@ -435,32 +330,6 @@ fn summary(verb: &str, todos: &[store::Todo]) -> String {
         [t] => format!("{verb} {}", t.title),
         _ => format!("{verb} {} todos", todos.len()),
     }
-}
-
-fn note_label(n: &store::Note) -> String {
-    if n.title.is_empty() { n.body.lines().next().unwrap_or("").to_string() } else { n.title.clone() }
-}
-
-fn insert_note(tx: &mut Tx, title: &str, body: &str, tags: &[String]) -> Res<String> {
-    let id = db::new_id(tx, "note")?;
-    let now = tx.now;
-    tx.insert(
-        "note",
-        row(vec![
-            ("id", json!(id)),
-            ("title", json!(title.trim())),
-            ("body", json!(body)),
-            ("pinned", json!(0)),
-            ("archived", json!(0)),
-            ("created_at", json!(now)),
-            ("modified_at", json!(now)),
-            ("deleted_at", Value::Null),
-        ]),
-    )?;
-    for t in tags {
-        store::set_tag(tx, "note_tag", "note_id", &id, t, true)?;
-    }
-    Ok(id)
 }
 
 fn tag_fields(tx: &mut Tx, id: &str, a: &Args) -> Res<()> {

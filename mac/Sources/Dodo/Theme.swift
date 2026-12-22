@@ -15,14 +15,14 @@ enum Theme {
     static let mark = dyn(0xB4B4AE, 0x7E7D77)
     /// A switch's track.
     static let quiet = dyn(0xDADAD5, 0x484844)
-    /// The selection and an opened todo or note.
+    /// The selection and an opened todo.
     static let sel = dyn(0xE7E7E3, 0x393936)
     /// The selection on a `side` field, where `sel` would barely show in light mode.
     static let sideSel = dyn(0xDDDDD8, 0x393936)
     static let key = dyn(0xFFFFFF, 0x3E3E3B)
     /// A switch's selected position, lighter than its track in both themes.
     static let thumb = dyn(0xFFFFFF, 0x60605B)
-    /// A button's face inside an opened todo or note.
+    /// A button's face inside an opened todo.
     static let cardKey = dyn(0xF3F3F1, 0x3E3E3B)
     static let edge = dyn(0xDDDDD9, 0x4A4A46)
     /// The pointer on the day scale, a radio dial's red needle. It reads on the grey and across an ink bar.
