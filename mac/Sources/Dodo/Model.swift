@@ -85,13 +85,6 @@ struct Tag: Codable, Hashable, Identifiable {
     var id: String { name }
 }
 
-/// A line of the GYSHIDO list. `outcome` is what done looks like.
-struct Project: Codable, Hashable, Identifiable {
-    let id: String
-    let name: String
-    let outcome: String
-}
-
 struct Span: Codable, Hashable {
     let start: Int
     let end: Int

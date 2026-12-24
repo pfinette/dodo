@@ -88,18 +88,6 @@ json.dump({"items": [
     event(27, 10, 10.5, "Dana 1:1", **call_link), event(27, 12, 13, "Lunch", colorId="8"),
     event(27, 16, 16.5, "Week wrap-up", **call_link), event(28, 9, 11, "Farmers market"),
 ]}, open(os.environ["DODO_AGENDA"], "w"))
-for name, outcome in [
-    ("Finish the harbor book", "Every chapter with the editor by March"),
-    ("Launch the podcast", "Six episodes live by summer"),
-    ("Rebuild the server", "Every service on the new disks"),
-    ("Nail the keynote", "Forty minutes, no slides"),
-    ("Ship the website", "Three pages, nothing else"),
-    ("Fix the newsletter", "Two issues banked before the holidays"),
-    ("Clear out the boat shed", "Room for a workbench"),
-    ("Learn to sail", "Across the bay and back, alone"),
-    ("Sell the old car", ""),
-]:
-    call("project.add", name=name, outcome=outcome)
 p.stdin.close()
 p.wait()
 PY

@@ -81,6 +81,7 @@
 | D75 | 2026-12-22 | Gmail thread links open in Emailer | Watching a mail from Emailer led back to Gmail's web page |
 | D76 | 2026-12-22 | "Waiting:" at the start of a phone capture marks it waiting | Pascal typed it by himself in place of `~` |
 | D77 | 2026-12-22 | No new features until REWIRE Shot 1 is written. Bug fixes go on | The app does its job, and the book comes first |
+| D78 | 2026-12-23 | The GYSHIDO page and its projects leave Dodo, with their commands, shortcut and data. Supersedes D70 and amends D73 | Pascal wasn't using the page and keeps his projects in another system |
 
 ## Open
 

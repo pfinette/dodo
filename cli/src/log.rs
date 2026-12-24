@@ -12,7 +12,7 @@ pub type Row = Map<String, Value>;
 /// Key columns of every logged table.
 fn key_cols(table: &str) -> Res<&'static [&'static str]> {
     Ok(match table {
-        "todo" | "tag" | "note" | "series" | "project" => &["id"],
+        "todo" | "tag" | "note" | "series" => &["id"],
         "todo_tag" => &["todo_id", "tag_id"],
         "note_tag" => &["note_id", "tag_id"],
         "series_tag" => &["series_id", "tag_id"],

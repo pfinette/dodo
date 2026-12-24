@@ -46,11 +46,6 @@ enum Theme {
             ?? .monospacedDigitSystemFont(ofSize: size, weight: weight)
     }
 
-    /// gyshido.com's typeface, for the GYSHIDO page. It is a paid font too, so this is nil without it.
-    static func brutal(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont? {
-        NSFont(name: weight == .regular ? "BrutalType" : weight == .medium ? "BrutalType-Medium" : "BrutalType-ExtraBold", size: size)
-    }
-
     /// Letter spacing for Akkurat's headlines. The system font tightens itself, and a kern of 0 would stop that.
     static func kern(_ size: CGFloat) -> CGFloat? { akkurat && size > 16 ? -size * 0.018 : nil }
 
@@ -81,10 +76,6 @@ struct Sans {
 
     static func sans(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> Sans {
         Sans(font: Font(Theme.sans(size, weight)), drop: Theme.akkurat ? size * 0.2 : 0, kern: Theme.kern(size))
-    }
-
-    static func brutal(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> Sans {
-        Theme.brutal(size, weight).map { Sans(font: Font($0), drop: 0, kern: nil) } ?? .sans(size, weight)
     }
 }
 

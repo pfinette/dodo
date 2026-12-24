@@ -67,14 +67,6 @@ The CLI errors on a flag the command doesn't read (`dodo wait ID --date fri`) in
 
 `count` is the number of open todos carrying the tag.
 
-### Project
-
-```json
-{"id": "p4k9sd", "name": "Harbor book", "outcome": "Manuscript to Dana by March 1"}
-```
-
-`outcome` is what done looks like, or empty.
-
 ### Parse result
 
 ```json
@@ -159,16 +151,6 @@ PlanItem is `{"rank":1, "todo":Todo}`. Finished todos come first, with `rank` 0,
 | `tag.edit` | `name`, `rename?`, `letter?` (`null` clears, one letter, never `j` or `k`), `pinned?`, `sort?` | Tag |
 | `tag.merge` | `name`, `into` | Tag `into`. Every todo and series with `name` gets `into`, then `name` is deleted |
 | `tag.delete` | `name` | `{}` |
-
-### Projects
-
-| cmd | args | ok |
-|---|---|---|
-| `project.list` | none | `[Project]`, first on top |
-| `project.add` | `name`, `outcome?` | Project, at the end |
-| `project.edit` | `id`, `name?`, `outcome?` | Project |
-| `project.move` | `id`, `to` (its new place, from 0) | `[Project]` |
-| `project.delete` | `id` | `{}` |
 
 ### Change log
 

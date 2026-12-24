@@ -10,7 +10,6 @@ pub mod fetch;
 pub mod log;
 pub mod parse;
 pub mod plan;
-pub mod project;
 pub mod repeat;
 pub mod serve;
 pub mod store;

@@ -60,7 +60,7 @@ struct DodoApp: App {
             .defaultSize(width: 800, height: 668)
             .commands {
                 CommandGroup(replacing: .newItem) {
-                    Button("New") { Store.shared.newItem() }.keyboardShortcut("n")
+                    Button("New") { Store.shared.onNewTodo() }.keyboardShortcut("n")
                 }
                 CommandGroup(after: .textEditing) {
                     Button("Search") { Store.shared.onSearch() }.keyboardShortcut("f")
@@ -78,7 +78,6 @@ struct DodoApp: App {
                     ForEach(ViewKind.hidden, id: \.self) { kind in
                         Button(kind.title) { AppDelegate.openMain(); Store.shared.current = kind }
                     }
-                    Button("GYSHIDO") { AppDelegate.openMain(); Store.shared.current = .projects }.keyboardShortcut("j")
                 }
             }
 

@@ -6,8 +6,6 @@
 
 Dodo is a small, keyboard-first todo app for macOS, built around the Ivy Lee method. You press 1 to 6 on the todos that matter today and work them in order. Everything the app does, a command-line tool called `dodo` does too, so an AI assistant can read and write your todos.
 
-![The GYSHIDO list: the first project large, the rest below](assets/gyshido.png)
-
 ![The week: meetings and todos by day, undated todos on a shelf below](assets/week.png)
 
 ## Why
@@ -37,7 +35,7 @@ Quick entry (⌃Space, from any app) reads dates and tags as you type:
 | Key | Action |
 |---|---|
 | ⌃Space | Quick entry, from any app |
-| ⌘N | New todo, or a project in GYSHIDO |
+| ⌘N | New todo |
 | ⌘F, ⌘P | Search, command palette |
 | ⌘1 … ⌘3 | Today, Anytime, Scheduled |
 | ↩, Esc | Open the todo's card, close it |
@@ -48,12 +46,10 @@ Quick entry (⌃Space, from any app) reads dates and tags as you type:
 | 1 … 6, 0 | Rank the selected todo in Today, or take its number off |
 | A tag's letter | Add or remove that tag on the selected todo |
 | ⌘0 | The week |
-| ⌘J | GYSHIDO |
 | ⌘/ | Every shortcut |
 
 - **Today.** 1 to 6 puts the selected todo on top under that number. A taken number pushes its todo down, and the same number again takes it off. Dragging works too. The first open one is bold on a yellow highlighter swipe, and finished ones are struck through. Ranks clear overnight.
 - **Week.** Week or ⌘0 opens the week in its own window, with meetings and todos by day. Drag a todo to another day to change its date, or to the shelf below to clear it. ⌘[ and ⌘] move between weeks, and a past day shows what you finished.
-- **GYSHIDO.** GYSHIDO or ⌘J shows your big projects as orders to yourself, such as "Finish the book". The name comes from [gyshido.com](https://gyshido.com), short for Get Your Shit Done. Drag them into your order, and the top one is always the big one. The page comes up first each day as a reminder, and any key goes on to Today. A project holds no todos.
 - **Waiting.** A waiting todo is one where someone else owes the next move. Its date is the check-back date. It sits in Scheduled and comes back to Today on that date. `dodo waiting` lists them alone.
 - **Tags.** Tags group todos in place of projects and areas, and a todo is fine without one. Pinned tags get their own view, and focus limits every view to one tag.
 - **Links.** URLs, addresses and phone numbers in a todo open with a click. A link to a Gmail thread opens in [Emailer](https://github.com/pfinette/emailer) when it is installed.

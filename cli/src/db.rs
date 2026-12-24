@@ -7,7 +7,7 @@ use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const SCHEMA_VERSION: i64 = 5;
+const SCHEMA_VERSION: i64 = 6;
 const SNAPSHOTS_KEPT: usize = 14;
 const TRASH_DAYS: i64 = 30;
 const LOGBOOK_DAYS: i64 = 90;
@@ -134,12 +134,6 @@ fn migrate(conn: &Connection) -> Res<()> {
          -- `plan` is unused. Undo restores its rows from change-log images made before 2026-12-21.
          CREATE TABLE IF NOT EXISTS plan (date TEXT PRIMARY KEY, session TEXT NOT NULL, created_at INTEGER NOT NULL);
          CREATE TABLE IF NOT EXISTS plan_item (date TEXT NOT NULL, todo_id TEXT NOT NULL, rank INTEGER NOT NULL, PRIMARY KEY (date, todo_id));
-         CREATE TABLE IF NOT EXISTS project (
-           id      TEXT PRIMARY KEY,
-           name    TEXT NOT NULL,
-           outcome TEXT NOT NULL DEFAULT '',
-           sort    INTEGER NOT NULL
-         );
          CREATE TABLE IF NOT EXISTS batch (
            id      INTEGER PRIMARY KEY,
            at      INTEGER NOT NULL,
@@ -173,30 +167,17 @@ fn migrate(conn: &Connection) -> Res<()> {
     if version < 4 {
         return err("this database is from before 2026-12-05. Open it once with Dodo 2026.12.21.4, then with this version");
     }
-    if version < 5 {
-        list_projects(conn)?;
-    }
-    Ok(())
-}
-
-/// Version 5 turns the project table's cards into one ordered list. Undo can't restore an image of
-/// the old cards, so their batches leave the change log.
-fn list_projects(conn: &Connection) -> Res<()> {
-    let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)?;
-    let old: bool = tx.query_row("SELECT EXISTS (SELECT 1 FROM pragma_table_info('project') WHERE name = 'zone')", [], |r| r.get(0))?;
-    if old {
-        tx.execute_batch(
-            "ALTER TABLE project RENAME TO project_card;
-             CREATE TABLE project (id TEXT PRIMARY KEY, name TEXT NOT NULL, outcome TEXT NOT NULL DEFAULT '',
-                                   sort INTEGER NOT NULL);
-             INSERT INTO project (id, name, outcome, sort) SELECT id, name, outcome, row_number() OVER (ORDER BY moved_at) FROM project_card;
-             DROP TABLE project_card;
+    if version < 6 {
+        // Projects left Dodo. Undo can't restore a row of a dropped table, so their batches go too.
+        conn.execute_batch(
+            "BEGIN IMMEDIATE;
              DELETE FROM batch WHERE id IN (SELECT batch_id FROM change WHERE entity = 'project');
-             DELETE FROM change WHERE entity = 'project';",
+             DELETE FROM change WHERE entity = 'project';
+             DROP TABLE IF EXISTS project;
+             UPDATE meta SET value = '6' WHERE key = 'schema_version';
+             COMMIT;",
         )?;
     }
-    tx.execute("UPDATE meta SET value = '5' WHERE key = 'schema_version'", [])?;
-    tx.commit()?;
     Ok(())
 }
 

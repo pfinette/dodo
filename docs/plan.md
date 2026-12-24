@@ -131,7 +131,6 @@ series    (id, rule, mode, title, notes, active)   -- template; mode = fixed | a
 series_tag(series_id, tag_id)
 plan      (date PRIMARY KEY, session, created_at)  -- unused, kept so old change-log images restore
 plan_item (date, todo_id, rank)                    -- each day's ranks
-project   (id, name, outcome, sort)                -- the GYSHIDO list (3.18), order by sort
 batch     (id INTEGER PRIMARY KEY, at, actor, cmd, summary, undoes)
 change    (batch_id, seq, entity, entity_id, before, after)   -- JSON row images
 capture_seen (name PRIMARY KEY, imported_at)
@@ -191,9 +190,9 @@ Less, but better, after Dieter Rams (D52). The window shows the day and the todo
 
 | Choice | Value | Why |
 |---|---|---|
-| Type | Akkurat, regular and bold, in sentence case. The system font, regular and semibold, on a Mac without Akkurat. `Theme.swift` corrects Akkurat's height in the line and its headline spacing. The GYSHIDO page sets its lines in Brutal Type, the typeface of gyshido.com, and in Akkurat without it | One voice for a window read all day |
+| Type | Akkurat, regular and bold, in sentence case. The system font, regular and semibold, on a Mac without Akkurat. `Theme.swift` corrects Akkurat's height in the line and its headline spacing. | One voice for a window read all day |
 | Sizes | 15 for text, 13 for buttons and facts, 12 for small grey text. Headlines are 26 | One size for every row keeps the list calm |
-| Color | Warm greys, a red pointer and a yellow highlighter | Red is the pointer on the day scale, like a radio dial's needle. Yellow is the highlighter swipe behind the step you are on. Nothing else takes a color (D64), except the 一、 on the GYSHIDO page (D70) |
+| Color | Warm greys, a red pointer and a yellow highlighter | Red is the pointer on the day scale, like a radio dial's needle. Yellow is the highlighter swipe behind the step you are on. Nothing else takes a color (D64) |
 | Late | "4 days late" in ink, where other facts are grey. Grey in the week, where it sits under the title | Bold was too loud once the text moved to Akkurat (D54) |
 | Separation | Space, and one step of tone for the sidebar, Today's day scale and Today's unranked todos. A field has an 8 pt radius and no edge | No rules, boxes or lines between rows. Tone tells the ranked todos from what is left over without a word (D58) |
 | Controls | 28 pt buttons with a 6 pt radius, none highlighted | Red and yellow stay free for the pointer and the swipe |
@@ -215,7 +214,7 @@ They live in `Theme.swift`.
 | `thumb` | `#FFFFFF` | `#60605B` | A switch's selected position |
 | `sel` | `#E7E7E3` | `#393936` | The selection, an opened todo |
 | `key`, `edge` | `#FFFFFF`, `#DDDDD9` | `#3E3E3B`, `#4A4A46` | Buttons and panel edges |
-| `now` | `#E0301E` | `#FF5A45` | The pointer on the day scale. 4:1 on the light body and 3.5:1 on an ink bar. Colors no text but 一、 |
+| `now` | `#E0301E` | `#FF5A45` | The pointer on the day scale. 4:1 on the light body and 3.5:1 on an ink bar. Colors no text |
 | `marker` | `#FFDD33` at 45% | `#F5DA6A` at 76% | Highlighter ink behind the next step, translucent so overlaps darken |
 | `pool` | `#FFDD33` at 45% | `#F5DA6A` at 22% | Ink pooled at the stroke ends, laid over `marker` |
 
@@ -234,7 +233,6 @@ SPEC 3.14 describes it. The code is in `mac/Sources/Dodo/MainWindow.swift`, `Lis
 | Screen | What it shows |
 |---|---|
 | Quick entry | One large line. Words Dodo understood turn grey, and the line below says what it will do with them |
-| GYSHIDO | Grey verbs and bold names meeting on one edge, the first large in Brutal Type. `Projects.swift`, SPEC 3.18 |
 | Opened todo | The row unfolds in place. Notes render markdown with live links. Date, repeat and tags follow as plain facts, then the actions |
 | Week | Six columns on darker fields, with today light. `Week.swift`, SPEC 3.17 |
 | Search | The typed letters are bold in each result |
@@ -256,7 +254,6 @@ Shortcuts follow Things wherever Dodo has the same action, so muscle memory carr
 | Tag letter | Toggle that tag (3.621) | no |
 | 1 … 6, 0 | Rank in Today, or take the rank off | no |
 | ⌘Z | Undo Pascal's last batch | yes |
-| ⌘J | GYSHIDO | no |
 | ⌘0 | The week | no |
 | ⌘[ ⌘] | A week back or ahead | no |
 

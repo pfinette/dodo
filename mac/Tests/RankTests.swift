@@ -31,7 +31,7 @@ final class RankTests: XCTestCase {
         // The sidebar leaves out Logbook and Trash, so the palette has to reach them.
         let palette = PaletteModel()
         palette.reset(commandsFirst: true)
-        for name in ["Today", "Anytime", "Scheduled", "GYSHIDO", "Logbook", "Trash"] {
+        for name in ["Today", "Anytime", "Scheduled", "Logbook", "Trash"] {
             XCTAssertEqual(palette.items.filter { $0.title == "Go to \(name)" }.count, 1, name)
         }
 
@@ -105,36 +105,6 @@ final class RankTests: XCTestCase {
         XCTAssertFalse(drag("B", above: store.rows.count))
         XCTAssertTrue(drag("D", above: store.rows.count))
         try await expect("xC 5A! / B D")
-
-        // On the GYSHIDO page a project dropped on another takes its place.
-        for p in ["One", "Two", "Three"] { try await Bus.shared.write("project.add", ["name": p]) }
-        store.current = .projects
-        let order = { store.projects.map(\.name).joined(separator: " ") }
-        try await wait(order()) { order() == "One Two Three" }
-        let page = NSHostingView(rootView: ProjectsPage(store: store).frame(width: 640, height: 600))
-        window.contentView = page
-        window.layoutIfNeeded()
-        try await Task.sleep(nanoseconds: 200_000_000)
-        func drops(_ v: NSView) -> [NSView] { (v.registeredDraggedTypes.isEmpty ? [] : [v]) + v.subviews.flatMap(drops) }
-        let top = try XCTUnwrap(drops(page).max { $0.frame.height < $1.frame.height })
-        let info = Drag(store.projects[2].id as NSString, page, at: top.convert(NSPoint(x: 300, y: 30), to: nil))
-        XCTAssertNotEqual(top.draggingEntered(info), [])
-        XCTAssertTrue(top.prepareForDragOperation(info) && top.performDragOperation(info))
-        try await wait(order()) { order() == "Three One Two" }
-        XCTAssertFalse(store.moveProject(store.projects[0].id, to: 0))
-        XCTAssertFalse(store.moveProject("a dropped todo", to: 0))
-    }
-
-    func testTheVerbSplitsFromTheName() {
-        func parts(_ name: String) -> String {
-            let p = Project(id: "", name: name, outcome: "").parts
-            return p.verb + "|" + p.word
-        }
-        for want in ["Finish the|book", "Learn to|sail", "Go to the|gym", "Ship|website", "Clear out the|boat shed", "|Sail", "Write a|letter to Bob",
-                     "Fix|the", "|"] {
-            XCTAssertEqual(parts(want.split(separator: "|").joined(separator: " ")), want)
-        }
-        XCTAssertEqual(parts(" Finish the book. "), "Finish the|book")
     }
 }
 
@@ -143,10 +113,9 @@ final class RankTests: XCTestCase {
 private final class Drag: NSObject, @preconcurrency NSDraggingInfo {
     let draggingPasteboard = NSPasteboard(name: .init("dodo-rank-test"))
     let draggingSource: Any?
-    let draggingLocation: NSPoint
-    init(_ item: NSPasteboardWriting?, _ source: Any, at point: NSPoint = .zero) {
+    let draggingLocation = NSPoint.zero
+    init(_ item: NSPasteboardWriting?, _ source: Any) {
         draggingSource = source
-        draggingLocation = point
         super.init()
         draggingPasteboard.clearContents()
         if let item { draggingPasteboard.writeObjects([item]) }

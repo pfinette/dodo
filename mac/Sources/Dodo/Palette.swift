@@ -166,7 +166,6 @@ final class PaletteModel: ObservableObject {
         add("New Todo") { s.onNewTodo() }
         add("Show Week", "⌘0") { s.onWeek() }
         for (i, k) in ViewKind.builtins.enumerated() { add("Go to \(k.title)", "⌘\(ViewKind.key(i))") { s.current = k } }
-        add("Go to GYSHIDO", "⌘J") { s.current = .projects }
         for k in ViewKind.hidden { add("Go to \(k.title)") { s.current = k } }
         for t in s.pinnedTags { add("Go to \(t.name)") { s.current = .tag(t.name) } }
         if s.focus != nil { add("Focus off") { s.setFocus(nil) } }

@@ -18,8 +18,6 @@ Settled spec of the app in daily use. Decisions and their dates are in `docs/dec
 
 Dodo replaces Things. How Things was actually used shaped the concept list: no projects, checklists or deadlines, tags instead of areas, and ranks for today in place of This Evening.
 
-The GYSHIDO page (3.18) came later. It keeps the big projects in sight, and they hold no todos.
-
 ---
 
 ## 2. Concepts
@@ -30,7 +28,6 @@ The GYSHIDO page (3.18) came later. It keeps the big projects in sight, and they
 | Tag | name, color?, pinned-as-view |
 | Repeat rule | belongs to a series; generates one open todo at a time |
 | Rank (Ivy Lee) | date, todo id, 1 to 6 |
-| Project | id, name, what done looks like, place in the list |
 | Change log | every write, with actor (pascal / claude / cli / phone) and timestamp |
 
 ---
@@ -172,7 +169,7 @@ Out. Ideas and scraps live in nv (D74).
   - Views run down a slightly darker sidebar, the current one in bold. Pinned tags follow. The sidebar shows no counts (D55).
   - Each view opens with its name and count. Today opens with the date alone. Its day scale and open time sit on a field one step darker, and todos without a rank sit on a tray of the same tone below the ranked ones (D58).
   - The footer holds the New, Search and Week buttons on the right.
-  - The footer's left side shows one line, only when there is something to say: the core not answering, an error, focus, the last phone check while the phone link is down, what done looks like for the project under the pointer, or what 1 to 6 do to the selected todo. Clicking the focus line changes or ends focus.
+  - The footer's left side shows one line, only when there is something to say: the core not answering, an error, focus, the last phone check while the phone link is down, or what 1 to 6 do to the selected todo. Clicking the focus line changes or ends focus.
   - Dates read "Wed 25 Nov", with the year added for dates outside the current year.
 - 3.142 Closing the window leaves Dodo running, so the hotkey and the phone pull keep working. A Dock click reopens the window (Q27).
 - 3.143 A core that misses two replies in a row is restarted. A core that keeps exiting waits longer before each restart, up to 30 s.
@@ -226,25 +223,13 @@ The week has its own window, so a todo can move to a day with room for it. The W
 - 3.177 The ring finishes a todo, and a click on its title opens it in the main window.
 - 3.178 ⌘[ and ⌘] move a week back or ahead. Focus applies here too.
 
-### 3.18 GYSHIDO
-
-A page in the sidebar that keeps the big projects in sight (D70), named after the Get Your Shit Done rules at gyshido.com. Each is an order to yourself, such as "Finish the book". The sidebar, ⌘J, the View menu and the palette open it.
-
-- 3.181 A project has a name and one line on what done looks like. It holds no todos, dates or states, and no links to todos.
-- 3.182 The order is yours, and the first line is the main thing. It is set large, in capitals, behind a red 一、, which means first. The others stay small.
-- 3.183 The page opens by itself the first time the app comes forward each day, unless it is empty or something is open. Any key goes on to Today.
-- 3.184 Dragging a line onto another gives it that place, so the top makes it the big one. ⌘Z undoes it.
-- 3.185 The verb and its small words are grey and end where the names begin, so the names read down one edge. "Finish the book" splits after "the". A name of one word has no verb.
-- 3.186 What done looks like shows under the first line, and in the footer for the line under the pointer.
-- 3.187 Clicking a line opens both texts, with Put first and Delete. It saves when it closes. New, or ⌘N on the page, adds one at the end, and one without a name is never made.
-
 ---
 
 ## 4. Out of scope
 
 | Feature | Status |
 |---|---|
-| Projects that hold todos, and headings | Out. 0 in use. A project (3.18) has no link to todos |
+| Projects that hold todos, and headings | Out. 0 in use |
 | Areas | Out. Become tags |
 | Deadlines | Out. One date does both jobs |
 | Someday | Out. nv and Anytime absorb it |

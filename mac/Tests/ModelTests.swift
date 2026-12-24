@@ -41,8 +41,6 @@ final class ModelTests: XCTestCase {
 
         let today = try Bus.decoder.decode(ViewResult.self, from: raw("view", #"{"name":"today"}"#))
         XCTAssertEqual(today.plan?.first?.rank, 3)
-        _ = try raw("project.add", #"{"name":"Harbor book"}"#)
-        XCTAssertEqual(try Bus.decoder.decode([Project].self, from: raw("project.list")).first?.outcome, "")
         _ = try Bus.decoder.decode([Tag].self, from: raw("tag.list"))
         _ = try Bus.decoder.decode(SearchResult.self, from: raw("search", #"{"q":"dad"}"#))
         let parsed = try Bus.decoder.decode(ParseResult.self, from: raw("parse", #"{"text":"call Becky fri #call"}"#))

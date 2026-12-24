@@ -320,6 +320,38 @@ fn a_database_older_than_version_4_is_refused() {
 }
 
 #[test]
+fn opening_a_version_5_database_drops_projects_and_keeps_the_rest() {
+    let mut t = T::new();
+    t.ok("todo.add", json!({ "text": "Buy milk #home" }));
+    let path = t.conn.path().unwrap().to_string();
+    t.conn
+        .execute_batch(
+            "CREATE TABLE project (id TEXT PRIMARY KEY, name TEXT NOT NULL, outcome TEXT NOT NULL DEFAULT '', sort INTEGER NOT NULL);
+             INSERT INTO project VALUES ('abc123', 'Harbor book', '', 1);
+             INSERT INTO batch (id, at, actor, cmd) VALUES (99, 0, 'pascal', 'project.add');
+             INSERT INTO change (batch_id, seq, entity, entity_id, after) VALUES (99, 1, 'project', 'abc123', '{}');
+             UPDATE meta SET value = '5' WHERE key = 'schema_version';",
+        )
+        .unwrap();
+    for _ in 0..2 {
+        t.conn = dodo::db::open(std::path::Path::new(&path)).unwrap();
+        let left: i64 = t
+            .conn
+            .query_row(
+                "SELECT (SELECT count(*) FROM sqlite_master WHERE name = 'project') + (SELECT count(*) FROM change WHERE entity = 'project')
+                      + (SELECT count(*) FROM batch WHERE id = 99)",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(left, 0);
+    }
+
+    // Undo reaches past the dropped batch to the todo.
+    assert!(t.ok("undo", json!({}))["summary"].as_str().unwrap().contains("Buy milk"));
+}
+
+#[test]
 fn a_new_database_is_closed_to_other_accounts() {
     use std::os::unix::fs::PermissionsExt;
     let mut t = T::new();

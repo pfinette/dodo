@@ -7,7 +7,7 @@ use crate::parse;
 use crate::repeat::{self, Mode};
 use crate::store::{self, key, row, NewTodo};
 use crate::views::{self, Filter};
-use crate::{agenda, capture, export, fetch, plan, project};
+use crate::{agenda, capture, export, fetch, plan};
 use rusqlite::Connection;
 use serde_json::{json, Map, Value};
 
@@ -27,7 +27,6 @@ pub fn dispatch(conn: &mut Connection, ctx: &Ctx, cmd: &str, args: &Value) -> Re
         "search" => return views::search(conn, today, a.str("q")?),
         "agenda" => return agenda::show(conn, a.date("date", today)?.flatten().unwrap_or(today), a.int("days"), today),
         "tag.list" => return store::tags(conn),
-        "project.list" => return Ok(json!(project::list(conn)?)),
         "log" => return log::list(conn, a.int("limit").unwrap_or(50), a.opt_str("actor")),
         "parse" => return Ok(parsed_json(&parse::parse(a.str("text")?, today))),
         "export" => return export::run(conn, today, a.opt_str("format").unwrap_or("json")),
@@ -309,7 +308,6 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
             tx.delete("tag", &key(&id))?;
             (format!("tag delete {name}"), json!({}))
         }
-        c if c.starts_with("project.") => project::write(tx, c, a.0)?,
         "undo" => {
             let batch = match a.int("batch") {
                 Some(b) => b,

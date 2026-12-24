@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Pieces the todo card and the project card share.
+// Pieces of the todo card.
 
 struct CardHeight: PreferenceKey {
     static let defaultValue: CGFloat = 0

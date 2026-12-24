@@ -4,10 +4,10 @@ import SwiftUI
 // What the main window shows, and every action on it. Reads and writes go through Bus.
 
 enum ViewKind: Hashable {
-    case today, anytime, scheduled, logbook, trash, projects
+    case today, anytime, scheduled, logbook, trash
     case tag(String)
 
-    /// The views at the top of the sidebar, each with a ⌘-number. GYSHIDO has ⌘J.
+    /// The views at the top of the sidebar, each with a ⌘-number.
     static let builtins: [ViewKind] = [.today, .anytime, .scheduled]
 
     /// Views the palette and the View menu reach.
@@ -25,13 +25,12 @@ enum ViewKind: Hashable {
         case .anytime: return "anytime"
         case .logbook: return "logbook"
         case .trash: return "trash"
-        case .projects: return "projects"
         }
     }
 
     var title: String {
         if case .tag(let t) = self { return t }
-        return self == .projects ? "GYSHIDO" : name.capitalized
+        return name.capitalized
     }
 }
 
@@ -157,11 +156,9 @@ final class Store: ObservableObject {
     @Published private(set) var tags: [Tag] = []
     @Published private(set) var focus: String?
     @Published var selection: [String] = []
-    /// The todo or project whose card is open. The detail view is hosted by `DetailHost`.
+    /// The todo whose card is open. The detail view is hosted by `DetailHost`.
     @Published var detailID: String?
     @Published var showKeys = false
-    /// `detailID` of a project that doesn't exist yet. It is created on its first commit.
-    static let draftID = "new"
 
     /// Whether the ntfy stream is connected. Nil without one, and until the first try ends.
     @Published private(set) var phoneLive: Bool?
@@ -171,9 +168,6 @@ final class Store: ObservableObject {
 
     private var todos: [Todo] = []
     private var plan: [PlanItem] = []
-    @Published private(set) var projects: [Project] = []
-    /// The project under the pointer, for the line under the page.
-    @Published var pointed: Project?
     private var agenda: Agenda?
     private var lingering: [String: (todo: Todo, index: Int)] = [:]
 
@@ -191,7 +185,7 @@ final class Store: ObservableObject {
             MainActor.assumeIsolated { self?.reload() }
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.reload(); self?.refreshAgenda(); self?.greet() }
+            MainActor.assumeIsolated { self?.reload(); self?.refreshAgenda() }
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             // Timers stand still while the Mac sleeps, so the day may have changed without the midnight reload.
@@ -247,26 +241,15 @@ final class Store: ObservableObject {
 
     private func fetch() async {
         let kind = current
-        var args: [String: Any] = [:]
+        var args: [String: Any] = ["name": kind.name]
         if let f = focus { args["tags"] = [f] }
         do {
             let t = try await bus.call("tag.list", [:], as: [Tag].self)
-            var newTodos: [Todo] = [], newPlan: [PlanItem] = []
-            var newProjects = projects
-            if kind == .projects {
-                newProjects = try await bus.call("project.list", as: [Project].self)
-            } else {
-                var a = args
-                a["name"] = kind.name
-                let v = try await bus.call("view", a, as: ViewResult.self)
-                newTodos = v.todos
-                newPlan = v.plan ?? []
-            }
+            let v = try await bus.call("view", args, as: ViewResult.self)
             guard kind == current else { return }
             tags = t
-            todos = newTodos
-            plan = newPlan
-            projects = newProjects
+            todos = v.todos
+            plan = v.plan ?? []
             rebuild()
         } catch {
             flash(error.localizedDescription)
@@ -280,16 +263,6 @@ final class Store: ObservableObject {
             guard new != agenda else { return }
             agenda = new
             rebuild()
-        }
-    }
-
-    /// The first time the app comes forward each day, it shows the projects before anything else (SPEC 3.183).
-    private func greet() {
-        let seen = UserDefaults.standard
-        guard detailID == nil, seen.string(forKey: "projectsShown") != Dates.today else { return }
-        seen.set(Dates.today, forKey: "projectsShown")
-        Task {
-            if let list = try? await bus.call("project.list", as: [Project].self), !list.isEmpty { current = .projects }
         }
     }
 
@@ -399,7 +372,6 @@ final class Store: ObservableObject {
             for t in list where t.date != nil && t.state != "waiting" { add(t) }
             for t in list where t.state == "waiting" { add(t) }
             for t in list where t.date == nil { add(t) }
-        case .projects: break
         case .scheduled:
             out.append(head)
             var last: String?
@@ -436,12 +408,12 @@ final class Store: ObservableObject {
             for t in list { add(t) }
         }
 
-        if ![.today, .projects].contains(current) && list.isEmpty {
+        if current != .today && list.isEmpty {
             out.append(.message("Nothing here", nil))
         }
 
-        // A card whose todo or project is gone closes, so it can't pop open when it returns.
-        if let d = detailID, d != Self.draftID, !out.contains(where: { $0.selectableID == d }), !projects.contains(where: { $0.id == d }) { detailID = nil }
+        // A card whose todo is gone closes, so it can't pop open when it returns.
+        if let d = detailID, !out.contains(where: { $0.selectableID == d }) { detailID = nil }
         rows = out
     }
 
@@ -509,21 +481,6 @@ final class Store: ObservableObject {
         guard !ids.isEmpty else { return false }
         send("todo.tag", ["ids": ids, "toggle": [tag.name]])
         return true
-    }
-
-    /// Puts a project at `index`. False when it isn't one or is already there.
-    func moveProject(_ id: String?, to index: Int) -> Bool {
-        guard let at = projects.firstIndex(where: { $0.id == id }), at != index else { return false }
-        send("project.move", ["id": projects[at].id, "to": index])
-        return true
-    }
-
-    /// ⌘N. In GYSHIDO it opens a blank card, elsewhere quick entry.
-    func newItem() {
-        guard current == .projects else { onNewTodo(); return }
-        detailID = Self.draftID
-        selection = []
-        reload()
     }
 
     /// ⌘Z undoes the last batch, which may be hours old, so the flash names it.
