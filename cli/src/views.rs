@@ -92,9 +92,11 @@ pub fn todos(conn: &Connection, today: Date, name: &str, f: &Filter, limit: Opti
 /// Today's ranked todos, narrowed by the focus filter like every other list (3.65).
 fn plan_items(conn: &Connection, today: Date, f: &Filter) -> Res<Vec<plan::PlanItem>> {
     let items = plan::items(conn, today)?;
+    let query = f.q.as_ref().map(|q| q.to_lowercase()).filter(|q| !q.is_empty());
     Ok(items
         .into_iter()
         .filter(|i| f.tags.is_empty() || i.todo.tags.iter().any(|t| f.tags.contains(t)))
+        .filter(|i| query.as_ref().is_none_or(|q| i.todo.title.to_lowercase().contains(q) || i.todo.notes.to_lowercase().contains(q)))
         .filter(|i| f.source.as_ref().is_none_or(|s| &i.todo.source == s))
         .collect())
 }
@@ -106,6 +108,39 @@ pub fn view(conn: &Connection, today: Date, name: &str, f: &Filter, limit: Optio
         out["plan"] = json!(plan_items(conn, today, f)?);
     }
     Ok(out)
+}
+
+/// One snapshot for the visible week. Only the current week includes overdue work.
+pub fn week(conn: &Connection, today: Date, start: Date, f: &Filter) -> Res<Value> {
+    let tx = conn.unchecked_transaction()?;
+    let end = start.add_days(7);
+    let current = start <= today && today < end;
+    let dated = if end <= today {
+        vec![]
+    } else {
+        let (mut clauses, mut args, order) = query("scheduled", today)?;
+        clauses.push("t.date < ?".into());
+        args.push(Sql::Text(end.to_string()));
+        if !current {
+            clauses.push("t.date >= ?".into());
+            args.push(Sql::Text(start.to_string()));
+        }
+        f.apply(&mut clauses, &mut args);
+        store::todos(&tx, today, &clauses.join(" AND "), order, &args)?
+    };
+
+    // Convert each local midnight separately across daylight saving changes.
+
+    let (mut clauses, mut args, order) = query("logbook", today)?;
+    clauses.push("t.completed_at >= unixepoch(?, 'utc') * 1000 AND t.completed_at < unixepoch(?, 'utc') * 1000".into());
+    args.extend([Sql::Text(start.to_string()), Sql::Text(end.to_string())]);
+    f.apply(&mut clauses, &mut args);
+    let done = store::todos(&tx, today, &clauses.join(" AND "), order, &args)?;
+    let mut shelf = todos(&tx, today, "anytime", f, None)?;
+    shelf.extend(todos(&tx, today, "inbox", f, None)?);
+    let plan = if current { plan_items(&tx, today, f)? } else { vec![] };
+    tx.commit()?;
+    Ok(json!({ "dated": dated, "done": done, "shelf": shelf, "plan": plan }))
 }
 
 fn count(conn: &Connection, today: Date, name: &str, f: &Filter) -> Res<i64> {

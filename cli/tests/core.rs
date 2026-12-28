@@ -578,3 +578,102 @@ fn search_ignores_case_beyond_ascii() {
     assert_eq!(t.ok("search", json!({ "q": "ÜBERR" }))["todos"].as_array().unwrap().len(), 1);
     assert_eq!(t.ok("search", json!({ "q": "%" }))["todos"].as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn unchanged_write_cannot_undo_the_next_add() {
+    let mut t = T::new();
+    let id = t.add("First");
+    let unchanged = t.ok("todo.edit", json!({"id": id, "title": "First"}));
+    assert_eq!(unchanged.get("batch"), Some(&Value::Null));
+    t.add("Second");
+    assert!(t.err("undo", json!({"batch": unchanged["batch"]})).contains("invalid"));
+    assert_eq!(t.titles("inbox"), ["First", "Second"]);
+}
+
+#[test]
+fn reopening_and_finishing_keeps_the_next_repeat() {
+    let mut t = T::new();
+    let id = t.add("Water every day");
+    let first = t.ok("todo.complete", json!({"ids": [id]}));
+    t.ok("todo.reopen", json!({"ids": [id]}));
+    let second = t.ok("todo.complete", json!({"ids": [id]}));
+    assert_eq!(first["next"][0]["date"], "2026-11-25");
+    assert_eq!(second["next"][0]["date"], "2026-11-25");
+    assert_eq!(t.titles("scheduled"), ["Water"]);
+}
+
+#[test]
+fn starting_a_repeat_from_the_logbook_schedules_one_instance() {
+    let mut t = T::new();
+    let id = t.add("Water");
+    t.ok("todo.complete", json!({"ids": [id]}));
+    t.ok("todo.repeat", json!({"id": id, "repeat": "every week"}));
+    let v = t.ok("view", json!({"name": "scheduled"}));
+    assert_eq!(v["todos"][0]["date"], "2026-12-01");
+    assert_eq!(t.titles("logbook"), ["Water"]);
+    t.ok("undo", json!({}));
+    assert!(t.titles("scheduled").is_empty());
+}
+
+#[test]
+fn today_filters_ranks_by_title_and_notes() {
+    let mut t = T::new();
+    let id = t.ok("todo.add", json!({"text":"Water", "notes":"Bäume"}))["id"].clone();
+    t.ok("todo.rank", json!({"id":id, "rank":1}));
+    for (q, n) in [("water", 1), ("BÄUME", 1), ("other", 0)] {
+        let result = t.ok("view", json!({"name":"today","q":q}));
+        assert_eq!(result["plan"].as_array().unwrap().len(), n);
+    }
+}
+
+#[test]
+fn week_limits_dates_and_keeps_overdue_tasks_focus_and_shelf() {
+    let mut t = T::new();
+    t.add("Old 2026-11-10 #work");
+    t.add("Current 2026-11-29 #work");
+    t.add("Later 2026-11-30 #work");
+    t.add("Home 2026-11-25 #home");
+    t.add("Shelf #work");
+    t.add("Inbox");
+    let id = t.add("Finished #work");
+    t.ok("todo.complete", json!({"ids":[id]}));
+    t.conn.execute("UPDATE todo SET completed_at = unixepoch('2026-11-29 23:59', 'utc') * 1000 WHERE id = ?", [&id]).unwrap();
+    let current = t.ok("week", json!({"start":"2026-11-23", "tags":["work"]}));
+    assert_eq!(current["dated"].as_array().unwrap().len(), 2);
+    assert_eq!(current["dated"][0]["title"], "Old");
+    assert_eq!(current["done"][0]["id"], id);
+    assert_eq!(current["shelf"].as_array().unwrap().len(), 1);
+    let next = t.ok("week", json!({"start":"2026-11-30"}));
+    assert_eq!(next["dated"].as_array().unwrap().len(), 1);
+    assert_eq!(next["dated"][0]["title"], "Later");
+    assert_eq!(next["done"], json!([]));
+    assert_eq!(next["shelf"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn daily_cleanup_keeps_only_counts_for_current_and_old_purges() {
+    let mut t = T::new();
+    let id = t.add("Expired");
+    t.ok("todo.complete", json!({"ids":[id]}));
+    t.conn.execute_batch("UPDATE todo SET completed_at = 0;
+        UPDATE batch SET at = 0;
+        INSERT INTO batch (at,actor,cmd,summary) VALUES (9999999999999,'dodo','purge','old counts');
+        INSERT INTO change (batch_id,seq,entity,entity_id,before) VALUES (last_insert_rowid(),1,'todo','123456','old contents');
+        DELETE FROM meta WHERE key = 'last_snapshot';").unwrap();
+    t.add("Trigger");
+    let count: i64 = t.conn.query_row("SELECT count(*) FROM change JOIN batch ON batch.id=change.batch_id WHERE cmd='purge'", [], |r| r.get(0)).unwrap();
+    assert_eq!(count, 0);
+    let batch: i64 = t.conn.query_row("SELECT max(id) FROM batch WHERE cmd='purge'", [], |r| r.get(0)).unwrap();
+    assert!(t.err("undo", json!({"batch":batch, "force":true})).contains("cannot be undone"));
+}
+
+#[test]
+fn reopening_an_early_repeat_keeps_its_original_slot() {
+    let mut t = T::new();
+    let id = t.add("Water 2026-12-04 every fri");
+    t.ok("todo.date", json!({"ids":[id],"date":"2026-12-03"}));
+    t.ok("todo.complete", json!({"ids":[id]}));
+    t.ok("todo.reopen", json!({"ids":[id]}));
+    let out = t.ok("todo.complete", json!({"ids":[id]}));
+    assert_eq!(out["next"][0]["date"], "2026-12-11");
+}

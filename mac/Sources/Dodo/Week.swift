@@ -40,18 +40,13 @@ final class WeekModel: ObservableObject {
 
     private func fetch(_ dates: [String]) async throws {
         let today = Dates.today
-        let filter = Store.shared.focus.map { ["tags": [$0]] } ?? [:]
-        func view(_ name: String, _ args: [String: Any] = [:]) async throws -> ViewResult {
-            try await bus.call("view", args.merging(filter) { a, _ in a }.merging(["name": name]) { a, _ in a }, as: ViewResult.self)
-        }
-        let dated = try await view("scheduled").todos
-        let undated = try await view("anytime").todos + view("inbox").todos
-        // shortcut: earlier weeks show what the last 500 finished todos hold, page the logbook if that runs short.
-        let done = try await view("logbook", ["limit": 500]).todos
-        let ranked = try await view("today").plan ?? []
-        guard days.map(\.date) == dates else { return }
-        days = dates.map { Self.day($0, today: today, plan: $0 == today ? ranked : [], dated: dated, done: done) }
-        shelf = undated
+        let focus = Store.shared.focus
+        var args: [String: Any] = ["start": dates[0]]
+        if let focus { args["tags"] = [focus] }
+        let week = try await bus.call("week", args, as: WeekResult.self)
+        guard days.map(\.date) == dates, focus == Store.shared.focus else { return }
+        days = dates.map { Self.day($0, today: today, plan: $0 == today ? week.plan : [], dated: week.dated, done: week.done) }
+        shelf = week.shelf
     }
 
     /// One day's column. Late todos sit in today, and a past day holds only what was finished on it.

@@ -8,6 +8,8 @@ use rusqlite::Connection;
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Command, Stdio};
+use std::sync::Mutex;
+use std::time::{Duration, SystemTime};
 
 /// Open time counts between 9:00 and 17:00, in minutes since midnight.
 const WORK: (i64, i64) = (9 * 60, 17 * 60);
@@ -98,20 +100,56 @@ fn link(e: &Value) -> Option<&str> {
 
 // Google
 
-fn download(conn: &Connection, day: Date, days: i64) -> Res<Value> {
+// Today and Week share one in-memory token. Only the refresh holds the lock.
+
+#[derive(Default)]
+struct TokenCache(Mutex<Option<(String, SystemTime)>>);
+
+impl TokenCache {
+    fn get(&self, rejected: Option<&str>, refresh: impl FnOnce() -> Res<(String, u64)>) -> Res<String> {
+        let mut cached = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let now = SystemTime::now();
+        if let Some((token, until)) = cached.as_ref() {
+            if now < *until && rejected != Some(token.as_str()) {
+                return Ok(token.clone());
+            }
+        }
+        *cached = None;
+        let (token, seconds) = refresh()?;
+        let lifetime = Duration::from_secs(seconds.min(3600).saturating_sub(60));
+        *cached = Some((token.clone(), now + lifetime));
+        Ok(token)
+    }
+}
+
+static ACCESS: TokenCache = TokenCache(Mutex::new(None));
+
+fn refresh_token() -> Res<(String, u64)> {
     let Some(refresh) = run("/usr/bin/security", &["find-generic-password", "-s", "dodo-calendar", "-a", "google", "-w"], "").ok().filter(|t| !t.is_empty()) else {
         return err("calendar: not signed in. Run `dodo agenda --login`");
     };
     let (id, secret) = client()?;
     let grant = curl(TOKEN_URL, &format!("data = \"grant_type=refresh_token&client_id={id}&client_secret={secret}&refresh_token={refresh}\""))?;
-    let token = grant["access_token"].as_str().unwrap_or("");
+    let token = grant["access_token"].as_str().filter(|s| !s.is_empty() && !s.contains(['"', '\\']) && !s.chars().any(char::is_control))
+        .ok_or_else(|| Error("calendar: missing access token".into()))?;
+    Ok((token.to_string(), grant["expires_in"].as_u64().unwrap_or(0)))
+}
+
+fn download(conn: &Connection, day: Date, days: i64) -> Res<Value> {
     let utc = |d: Date| conn.query_row("SELECT strftime('%Y-%m-%dT%H:%M:%SZ', ?1, 'utc')", [d.to_string()], |r| r.get::<_, String>(0));
     let url = format!(
         "https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&timeMin={}&timeMax={}&fields={FIELDS}",
         utc(day)?,
         utc(day.add_days(days))?
     );
-    curl(&url, &format!("header = \"Authorization: Bearer {token}\""))
+    let request = |token: &str| request_json(&url, &format!("header = \"Authorization: Bearer {token}\""));
+    let token = ACCESS.get(None, refresh_token)?;
+    let mut result = request(&token)?;
+    if result["error"]["code"] == 401 {
+        let fresh = ACCESS.get(Some(&token), refresh_token)?;
+        result = request(&fresh)?;
+    }
+    checked(result)
 }
 
 /// Opens Google's consent page in the browser and keeps the refresh token in the Keychain.
@@ -184,8 +222,15 @@ fn random() -> Res<String> {
 
 /// Sends one request and returns Google's JSON. `config` is a curl config line, which goes over stdin.
 fn curl(url: &str, config: &str) -> Res<Value> {
+    checked(request_json(url, config)?)
+}
+
+fn request_json(url: &str, config: &str) -> Res<Value> {
     let out = run("/usr/bin/curl", &["-qsSg", "--max-time", "10", "--proto", "=https", "-K", "-", "--", url], config)?;
-    let v: Value = serde_json::from_str(&out).map_err(|_| Error("calendar: Google sent no JSON".into()))?;
+    serde_json::from_str(&out).map_err(|_| Error("calendar: Google sent no JSON".into()))
+}
+
+fn checked(v: Value) -> Res<Value> {
     match &v["error"] {
         Value::Null => Ok(v),
         // The token endpoint's error is a word, the API's an object.
@@ -208,6 +253,28 @@ fn run(bin: &str, args: &[&str], stdin: &str) -> Res<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn calendar_shares_refresh_and_replaces_only_rejected_or_expiring_tokens() {
+        let cache = TokenCache::default();
+        let calls = std::sync::atomic::AtomicUsize::new(0);
+        std::thread::scope(|scope| {
+            for _ in 0..4 {
+                scope.spawn(|| {
+                    let token = cache.get(None, || {
+                        calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        Ok(("first".into(), 3600))
+                    }).unwrap();
+                    assert_eq!(token, "first");
+                });
+            }
+        });
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert_eq!(cache.get(Some("first"), || Ok(("second".into(), 3600))).unwrap(), "second");
+        assert_eq!(cache.get(Some("first"), || panic!("already refreshed")).unwrap(), "second");
+        cache.get(Some("second"), || Ok(("short".into(), 30))).unwrap();
+        assert_eq!(cache.get(None, || Ok(("new".into(), 3600))).unwrap(), "new");
+    }
 
     #[test]
     fn open_time_skips_overlaps_and_the_past() {

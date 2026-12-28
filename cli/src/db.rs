@@ -325,7 +325,9 @@ fn purge(conn: &mut Connection, today: Date) -> Res<()> {
         tx.delete("series", &crate::store::key(id))?;
     }
 
-    // Old row images would keep purged text alive. These deletes aren't logged themselves.
+    // Keep only counts for maintenance, including purges recorded by older versions.
+
+    tx.execute("DELETE FROM change WHERE batch_id IN (SELECT id FROM batch WHERE cmd = 'purge')", [])?;
     let log_cutoff = now - LOG_DAYS * 86_400_000;
     tx.execute("DELETE FROM change WHERE batch_id IN (SELECT id FROM batch WHERE at < ?1)", [log_cutoff])?;
     tx.execute("DELETE FROM batch WHERE at < ?1", [log_cutoff])?;

@@ -30,6 +30,7 @@ pub struct Tx<'c> {
     pub today: Date,
     pub now: i64,
     seq: i64,
+    summary_only: bool,
 }
 
 impl std::ops::Deref for Tx<'_> {
@@ -48,13 +49,13 @@ impl<'c> Tx<'c> {
             params![now, actor, cmd],
         )?;
         let batch = tx.last_insert_rowid();
-        Ok(Tx { tx, batch, actor: actor.into(), today, now, seq: 0 })
+        Ok(Tx { tx, batch, actor: actor.into(), today, now, seq: 0, summary_only: cmd == "purge" })
     }
 
     /// Commits, or rolls back for a dry run. A batch that changed nothing leaves no trace.
-    pub fn finish(self, summary: &str, dry_run: bool) -> Res<i64> {
+    pub fn finish(self, summary: &str, dry_run: bool) -> Res<Option<i64>> {
         if dry_run {
-            return Ok(self.batch);
+            return Ok(None);
         }
         if self.seq == 0 {
             self.tx.execute("DELETE FROM batch WHERE id = ?1", [self.batch])?;
@@ -65,7 +66,7 @@ impl<'c> Tx<'c> {
             )?;
         }
         self.tx.commit()?;
-        Ok(self.batch)
+        Ok((self.seq != 0).then_some(self.batch))
     }
 
     pub fn mark_undo(&self, of: i64) -> Res<()> {
@@ -131,6 +132,9 @@ impl<'c> Tx<'c> {
 
     fn record(&mut self, table: &str, key: &[(&str, Value)], before: Option<Row>, after: Option<Row>) -> Res<()> {
         self.seq += 1;
+        if self.summary_only {
+            return Ok(());
+        }
         let enc = |r: Option<Row>| r.map(|r| Value::Object(r).to_string());
         self.tx.execute(
             "INSERT INTO change (batch_id, seq, entity, entity_id, before, after) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -217,7 +221,7 @@ pub fn is_undone(conn: &Connection, batch: i64) -> Res<bool> {
 /// The actor's newest batch before `before` that isn't an undo and is still in effect.
 pub fn last_undoable(conn: &Connection, actor: &str, before: i64) -> Res<Option<i64>> {
     let ids: Vec<i64> = conn
-        .prepare("SELECT id FROM batch WHERE actor = ?1 AND id < ?2 AND undoes IS NULL ORDER BY id DESC")?
+        .prepare("SELECT id FROM batch WHERE actor = ?1 AND id < ?2 AND undoes IS NULL AND cmd != 'purge' ORDER BY id DESC")?
         .query_map(params![actor, before], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
     for id in ids {
@@ -229,10 +233,13 @@ pub fn last_undoable(conn: &Connection, actor: &str, before: i64) -> Res<Option<
 }
 
 pub fn undo(tx: &mut Tx, batch: i64, force: bool) -> Res<String> {
-    let summary: Option<String> = tx
-        .query_row("SELECT summary FROM batch WHERE id = ?1", [batch], |r| r.get(0))
+    let entry: Option<(String, String)> = tx
+        .query_row("SELECT cmd, summary FROM batch WHERE id = ?1", [batch], |r| Ok((r.get(0)?, r.get(1)?)))
         .optional()?;
-    let Some(summary) = summary else { return err(format!("no batch {batch}")) };
+    let Some((cmd, summary)) = entry else { return err(format!("no batch {batch}")) };
+    if batch >= tx.batch || cmd == "purge" {
+        return err("this batch cannot be undone");
+    }
     if is_undone(tx, batch)? && !force {
         return err(format!("batch {batch} is already undone"));
     }

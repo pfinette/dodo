@@ -261,6 +261,26 @@ pub fn wait(tx: &mut Tx, id: &str, date: Option<Date>) -> Res<()> {
     update_todo(tx, id, row(vec![("state", json!("waiting")), ("waiting_at", json!(now)), ("date", json!(date.to_string()))]))
 }
 
+/// A moved instance can have an earlier date than its original slot.
+/// Recover the schedule from before its completion or deletion.
+pub fn resume_series(tx: &mut Tx, t: &Todo, series: &Series) -> Res<()> {
+    let previous: Option<String> = tx.query_row(
+        "SELECT s.before FROM change s
+         JOIN change t ON t.batch_id = s.batch_id
+         JOIN batch b ON b.id = s.batch_id
+         WHERE t.entity = 'todo' AND t.entity_id = ?1
+           AND s.entity = 'series' AND s.entity_id = ?2
+           AND b.cmd IN ('todo.complete', 'todo.delete')
+         ORDER BY s.batch_id DESC LIMIT 1",
+        [&t.id, &series.id],
+        |r| r.get(0),
+    ).optional()?;
+    let previous = previous.as_deref().map(serde_json::from_str::<Value>).transpose()?;
+    let due = previous.as_ref().filter(|s| s["rule"] == series.rule)
+        .and_then(|s| s["last_due"].as_str()).or(t.date.as_deref());
+    tx.update("series", &key(&series.id), row(vec![("last_due", json!(due))]))
+}
+
 /// Creates the next open instance of a series after `due`, if the series is still active.
 pub fn spawn_next(tx: &mut Tx, series_id: &str, due: Option<Date>) -> Res<Option<String>> {
     let s: Option<(String, String, String, String, i64, Option<String>)> = tx

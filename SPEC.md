@@ -80,7 +80,7 @@ Dodo replaces Things. How Things was actually used shaped the concept list: no p
 - 3.52 After-completion mode: the next todo lands one interval after the completion date. Example: weekly todo dated Monday, completed Wednesday, next one lands the following Wednesday.
 - 3.53 Only the next instance appears in views. Templates never show up as todos.
 - 3.54 Missed fixed repeats don't pile up. One open instance exists at a time, so a missed daily todo shows once, not twice.
-- 3.55 Edits ask whether they apply to this instance or the whole series.
+- 3.55 Edits ask whether they apply to this instance or the whole series. Reopening and completing an instance again preserves the next occurrence. Adding a repeat to a finished todo schedules the next one.
 
 ### 3.6 Tags
 
@@ -88,7 +88,7 @@ Dodo replaces Things. How Things was actually used shaped the concept list: no p
 - 3.62 Tag names show on the list row in small grey type right after the title, and give way when the row is narrow (D52). A tag's own view leaves its name out. Tags get edited in the todo's detail view, by keyboard shortcut, and in quick entry.
 - 3.621 Each tag can have a one-key shortcut, a letter other than J and K (3.126). With a todo selected, pressing that key applies or removes the tag. ⌘/ lists the letters.
 - 3.63 Pinned tags appear as sidebar views.
-- 3.64 Any view can filter by one or more tags.
+- 3.64 Any view can filter by one or more tags. Today applies text filters to ranked todos too.
 - 3.65 Focus mode sets a tag filter across every view ("only Work" until switched off).
 - 3.66 Starting set, from current areas: `work`, `personal`, `contact`. `contact` covers emails and calls (D32). Pseudo-projects become tags (`#rewire`, `#960`).
 
@@ -136,7 +136,7 @@ Out. Ideas and scraps live in nv (D74).
 - 3.102 The Logbook groups by day, filters by tag, searches, and can reopen a todo.
 - 3.103 Delete moves to a trash kept 30 days. There is no "canceled" state.
 - 3.104 The Logbook keeps done todos for 90 days.
-- 3.105 The first write each day purges done todos older than 90 days, trash older than 30 days, and any series left with no todos. A purge is logged like any other write. The same upkeep drops change-log batches older than 90 days, which can then no longer be undone (D34).
+- 3.105 The first write each day purges done todos older than 90 days, trash older than 30 days, and any series left with no todos. The log keeps only purge counts. Daily upkeep also removes row copies from older purge batches. The same upkeep drops change-log batches older than 90 days, which can then no longer be undone (D34).
 
 ### 3.11 AI and CLI access
 
@@ -144,7 +144,7 @@ Out. Ideas and scraps live in nv (D74).
 - 3.112 Every command supports `--json` and uses stable ids.
 - 3.113 CLI and GUI run at the same time safely. The GUI updates live when the CLI writes.
 - 3.114 Every change records its actor. Views can filter "added by AI". The CLI writes as `claude` when `CLAUDECODE=1` is set, as `cli` otherwise, and `--actor` overrides.
-- 3.115 AI changes can be undone from the change log. Writes support `--dry-run`.
+- 3.115 AI changes can be undone from the change log. Writes support `--dry-run`. An unchanged write returns a null batch. Undo rejects an explicit null batch.
 - 3.116 A thin MCP server can wrap the CLI later.
 - 3.117 Target uses: morning brief, weekly review, todo from an email, "what did I finish last week".
 
@@ -208,13 +208,13 @@ Dodo reads the day's meetings from Google Calendar, so the ranked todos can fit 
 - 3.165 Events in Google's graphite color are routine (lunch, drives, training). They draw as thin grey bars and take up time, but Today never names one as the next meeting.
 - 3.166 All-day, declined, free and working-location events are left out. Only the account's primary calendar is read.
 - 3.167 `dodo agenda` prints a day's meetings and open time. `dodo agenda --login` signs in to Google.
-- 3.168 The app reads the calendar every 5 minutes, on focus and on wake. Without a sign-in or a network it shows no scale.
+- 3.168 Today and Week share an in-memory access token until shortly before expiry. The app reads the calendar every 5 minutes, on focus and on wake. Without a sign-in or a network it shows no scale.
 
 ### 3.17 Week
 
 The week has its own window, so a todo can move to a day with room for it. The Week button, ⌘0, the Edit menu and the palette open it (D53).
 
-- 3.171 Monday to Friday are five columns, and the weekend shares a sixth. On a weekend, today takes two thirds of that column. Every day is a darker field except today, which is light.
+- 3.171 The core returns one snapshot for the visible week, including overdue todos in the current week and the undated shelf. Monday to Friday are five columns, and the weekend shares a sixth. On a weekend, today takes two thirds of that column. Every day is a darker field except today, which is light.
 - 3.172 A day shows its scale and open time (3.16), its meetings by name, then its todos. A day with more than five meetings names four and counts the rest. Routine meetings show only on the scale.
 - 3.173 Today lists the ranked todos, then late ones, then the day's others. The first ranked one is set in bold over the highlighter swipe of 3.86, one swipe per line, at the size of the other todos. What is finished folds into one line, "2 done", and a click on that line shows the list.
 - 3.174 A past day shows only its meetings and what was finished on it, folded the same way.

@@ -57,6 +57,11 @@ struct PlanItem: Codable, Hashable {
     let todo: Todo
 }
 
+struct WeekResult: Decodable {
+    let dated, done, shelf: [Todo]
+    let plan: [PlanItem]
+}
+
 struct ViewResult: Codable {
     let todos: [Todo]
     let plan: [PlanItem]?

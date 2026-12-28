@@ -26,7 +26,7 @@ The CLI errors on a flag the command doesn't read (`dodo wait ID --date fri`) in
 - `$DODO_DB` overrides the database path.
 - A date argument takes either `YYYY-MM-DD` or a phrase the parser knows (`tomorrow`, `fri`, `next week`, `in 3w`, `dec 3`). `null` clears it.
 - Commands that act on todos take `"ids":[...]`. A single `"id"` also works.
-- Every write returns `"batch"`, the change-log batch number, so a client can undo it.
+- Todo and tag writes return `batch`, the change-log number for Undo. A dry run or an unchanged write returns `null`. Pass only a recorded number to Undo.
 
 ## Shapes
 
@@ -107,11 +107,14 @@ The CLI errors on a flag the command doesn't read (`dodo wait ID --date fri`) in
 
 `todo.edit` with `scope` `all` on a repeat instance also edits the series template. `date` is never applied to the template.
 
+Starting a repeat on a completed todo schedules the next instance. Reopening a repeat replaces its successor and restores the schedule for the reopened instance.
+
 ### Views
 
 | cmd | args | ok |
 |---|---|---|
 | `view` | `name`, `tags?` (focus filter, any of), `source?`, `q?`, `limit?` | `{"name":…, "todos":[Todo], "plan":[PlanItem]?}` |
+| `week` | `start`, `tags?`, `source?`, `q?` | `{"dated":[Todo],"done":[Todo],"shelf":[Todo],"plan":[PlanItem]}`. Seven days from the start date. The current week includes overdue todos and today’s ranks. The shelf holds undated todos. |
 | `counts` | `tags?` | `{"inbox":2, "today":7, "overdue":3, "scheduled":31, "anytime":14, "waiting":4, "tags":{"work":5}}` |
 | `search` | `q` | `{"todos":[Todo]}`. Open and done todos, open first, at most 100. Deleted todos are left out. Matching ignores case for all of Unicode |
 
@@ -119,7 +122,7 @@ View names:
 
 | name | todos |
 |---|---|
-| `today` | open or waiting, dated today or earlier and not ranked, oldest date first, then the `inbox` todos. `plan` holds the ranked ones |
+| `today` | open or waiting, dated today or earlier and not ranked, oldest date first, then the `inbox` todos. `plan` holds the ranked ones and respects the same text filter |
 | `inbox` | open, no date, no tags |
 | `scheduled` | open or waiting with any date, by date |
 | `anytime` | open, no date, at least one tag |
@@ -159,7 +162,7 @@ PlanItem is `{"rank":1, "todo":Todo}`. Finished todos come first, with `rank` 0,
 | `log` | `limit?` (default 50), `actor?` | `[{"id":12, "at":…, "actor":"claude", "cmd":"todo.add", "summary":"add Call Becky", "undoes":null}]` |
 | `undo` | `batch?` (default the actor's own last batch that isn't undone), `force?` | the new batch |
 
-Undo refuses when a row in the batch has changed since. `force` overrides. A tag the batch created stays when a later batch still uses it.
+Omit `batch` to undo the last change. An explicit null or invalid batch fails. Daily purges record counts only and cannot be undone. Undo refuses when a row in the batch has changed since. `force` overrides. A tag the batch created stays when a later batch still uses it.
 
 ### Other
 

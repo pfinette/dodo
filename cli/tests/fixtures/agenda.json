@@ -1,0 +1,9 @@
+{"items": [
+  {"summary": "Boat show", "start": {"date": "2026-11-25"}, "end": {"date": "2026-11-26"}},
+  {"summary": "Dana 1:1", "start": {"dateTime": "2026-11-25T10:00:00-07:00"}, "end": {"dateTime": "2026-11-25T10:30:00-07:00"}, "location": "https://example.com/call"},
+  {"summary": "Declined", "start": {"dateTime": "2026-11-25T11:00:00-07:00"}, "end": {"dateTime": "2026-11-25T12:00:00-07:00"}, "attendees": [{"self": true, "responseStatus": "declined"}]},
+  {"summary": "Free", "start": {"dateTime": "2026-11-25T11:00:00-07:00"}, "end": {"dateTime": "2026-11-25T12:00:00-07:00"}, "transparency": "transparent"},
+  {"summary": "Lunch", "start": {"dateTime": "2026-11-25T12:00:00-07:00"}, "end": {"dateTime": "2026-11-25T13:00:00-07:00"}, "colorId": "8"},
+  {"summary": "Berlin\ncall", "start": {"dateTime": "2026-11-25T21:30:00+01:00"}, "end": {"dateTime": "2026-11-25T22:00:00+01:00"}},
+  {"summary": "Night train", "start": {"dateTime": "2026-11-25T22:00:00-07:00"}, "end": {"dateTime": "2026-11-26T06:00:00-07:00"}}
+]}

@@ -6,11 +6,7 @@ import XCTest
 
 @MainActor
 final class ModelTests: XCTestCase {
-    private var db = ""
-
-    override func setUp() {
-        db = NSTemporaryDirectory() + "dodo-model-\(UUID().uuidString)/dodo.db"
-    }
+    private let db = NSTemporaryDirectory() + "dodo-model-\(UUID().uuidString)/dodo.db"
 
     private func core(_ args: [String]) throws -> Data {
         let bin = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -41,6 +37,8 @@ final class ModelTests: XCTestCase {
 
         let today = try Bus.decoder.decode(ViewResult.self, from: raw("view", #"{"name":"today"}"#))
         XCTAssertEqual(today.plan?.first?.rank, 3)
+        let week = try Bus.decoder.decode(WeekResult.self, from: raw("week", #"{"start":"2026-11-23"}"#))
+        XCTAssertEqual(week.plan.first?.rank, 3)
         _ = try Bus.decoder.decode([Tag].self, from: raw("tag.list"))
         _ = try Bus.decoder.decode(SearchResult.self, from: raw("search", #"{"q":"dad"}"#))
         let parsed = try Bus.decoder.decode(ParseResult.self, from: raw("parse", #"{"text":"call Becky fri #call"}"#))

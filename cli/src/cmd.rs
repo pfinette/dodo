@@ -23,6 +23,10 @@ pub fn dispatch(conn: &mut Connection, ctx: &Ctx, cmd: &str, args: &Value) -> Re
     match cmd {
         "todo.show" => return Ok(json!(store::todo(conn, today, a.str("id")?)?)),
         "view" => return views::view(conn, today, a.str("name")?, &a.filter()?, a.int("limit")),
+        "week" => {
+            let start = a.date("start", today)?.flatten().ok_or_else(|| Error("week needs a start date".into()))?;
+            return views::week(conn, today, start, &a.filter()?);
+        }
         "counts" => return views::counts(conn, today, &a.filter()?),
         "search" => return views::search(conn, today, a.str("q")?),
         "agenda" => return agenda::show(conn, a.date("date", today)?.flatten().unwrap_or(today), a.int("days"), today),
@@ -45,7 +49,7 @@ pub fn dispatch(conn: &mut Connection, ctx: &Ctx, cmd: &str, args: &Value) -> Re
     let (summary, mut out) = write(&mut tx, cmd, &a, prepared)?;
     let batch = tx.finish(&summary, dry_run)?;
     if let Value::Object(m) = &mut out {
-        m.insert("batch".into(), if dry_run { Value::Null } else { json!(batch) });
+        m.insert("batch".into(), json!(batch));
     }
     Ok(out)
 }
@@ -133,6 +137,12 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
                         let now = tx.now;
                         store::update_todo(tx, &other, row(vec![("state", json!("deleted")), ("deleted_at", json!(now))]))?;
                     }
+                }
+
+                // Reopen replaces the next instance. Resume from the one being reopened.
+
+                if let Some(s) = t.series.as_ref().filter(|s| s.active && !t.is_active()) {
+                    store::resume_series(tx, &t, s)?;
                 }
 
                 // Its number may be taken by now, so it comes back without one.
@@ -247,7 +257,10 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
                             }
                         }
                         None => {
-                            store::create_series(tx, id, &r.rule, r.mode)?;
+                            let series = store::create_series(tx, id, &r.rule, r.mode)?;
+                            if !t.is_active() {
+                                store::spawn_next(tx, &series, t.date.as_deref().and_then(Date::parse_iso))?;
+                            }
                         }
                     }
                 }
@@ -311,6 +324,7 @@ fn write(tx: &mut Tx, cmd: &str, a: &Args, prepared: Option<NewAdd>) -> Res<(Str
         "undo" => {
             let batch = match a.int("batch") {
                 Some(b) => b,
+                None if a.0.get("batch").is_some() => return err("invalid undo batch"),
                 None => match log::last_undoable(tx, &tx.actor.clone(), tx.batch)? {
                     Some(b) => b,
                     None => return err(format!("nothing of {}'s to undo", tx.actor)),

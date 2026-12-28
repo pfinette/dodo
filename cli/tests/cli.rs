@@ -54,7 +54,7 @@ fn agenda_reads_a_day() {
         .args(["agenda", "--date", "tomorrow", "--json"])
         .env("DODO_DB", db)
         .env("DODO_TODAY", "2026-11-24")
-        .env("DODO_AGENDA", concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/agenda.json"))
+        .env("DODO_AGENDA", concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/agenda.json"))
         .env("TZ", "America/Denver")
         .output()
         .unwrap();
@@ -74,7 +74,7 @@ fn agenda_reads_several_days() {
             .args(["raw", "agenda", args])
             .env("DODO_DB", dir.join("dodo.db"))
             .env("DODO_TODAY", "2026-11-24")
-            .env("DODO_AGENDA", concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/agenda.json"))
+            .env("DODO_AGENDA", concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/agenda.json"))
             .env("TZ", "America/Denver")
             .output()
             .unwrap()
