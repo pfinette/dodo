@@ -66,8 +66,6 @@ final class TextView: PlainTextView {
 
 // MARK: Markdown styling
 
-/// Restyles the whole text after every edit.
-/// shortcut: full restyle per keystroke, fine for notes of a few KB, switch to dirty-line restyling past that.
 final class MarkdownStyler: NSObject, NSTextStorageDelegate {
     let baseFont: NSFont
     weak var textView: NSTextView?
@@ -80,8 +78,8 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
     static func opens(_ url: URL) -> Bool { ["http", "https", "mailto", "tel"].contains(url.scheme?.lowercased()) }
 
     /// URLs, emails and phone numbers in `text`, with the URL each opens (SPEC 3.33).
-    static func links(in text: String) -> [(range: NSRange, url: URL)] {
-        let full = NSRange(location: 0, length: (text as NSString).length)
+    static func links(in text: String, range: NSRange? = nil) -> [(range: NSRange, url: URL)] {
+        let full = range ?? NSRange(location: 0, length: (text as NSString).length)
         return (detector?.matches(in: text, range: full) ?? []).compactMap { m in
             let url = m.resultType == .phoneNumber
                 ? m.phoneNumber.flatMap { URL(string: "tel:" + $0.filter { $0.isNumber || $0 == "+" }) }
@@ -117,56 +115,57 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
         guard mask.contains(.editedCharacters) else { return }
         let tv = textView
         guard MainActor.assumeIsolated({ tv?.hasMarkedText() }) != true else { return }
-        style(storage)
+        style(storage, around: range)
     }
 
-    func style(_ s: NSTextStorage) {
+    func style(_ s: NSTextStorage, around edit: NSRange? = nil) {
         let text = s.string
-        let full = NSRange(location: 0, length: (text as NSString).length)
-        s.setAttributes(base, range: full)
+        let ns = text as NSString
+        let area = edit.map { ns.stylingRange(around: $0) } ?? NSRange(location: 0, length: ns.length)
+        s.setAttributes(base, range: area)
 
         let dim: (NSRange) -> Void = { s.addAttribute(.foregroundColor, value: Theme.soft, range: $0) }
-        var claimed: [NSRange] = []
-        let free: (NSRange) -> Bool = { r in !claimed.contains { NSIntersectionRange($0, r).length > 0 } }
+        let claimed = NSMutableIndexSet()
+        let free: (NSRange) -> Bool = { !claimed.intersects(in: $0) }
 
         // Block marks.
-        for m in Self.heading.matches(in: text, range: full) {
-            let line = (text as NSString).lineRange(for: m.range)
+        for m in Self.heading.matches(in: text, range: area) {
+            let line = ns.lineRange(for: m.range)
             let size = baseFont.pointSize + (m.range(at: 1).length == 1 ? 4 : 2)
             s.addAttribute(.font, value: Theme.sans(size, .semibold), range: line)
             dim(m.range)
         }
-        for m in Self.list.matches(in: text, range: full) {
-            let line = (text as NSString).lineRange(for: m.range)
+        for m in Self.list.matches(in: text, range: area) {
+            let line = ns.lineRange(for: m.range)
             let indent = ("- " as NSString).size(withAttributes: [.font: baseFont]).width
             let p = (base[.paragraphStyle] as! NSMutableParagraphStyle).mutableCopy() as! NSMutableParagraphStyle
             p.headIndent = indent
             s.addAttribute(.paragraphStyle, value: p, range: line)
             dim(m.range(at: 1))
         }
-        for m in Self.quote.matches(in: text, range: full) {
-            let line = (text as NSString).lineRange(for: m.range)
+        for m in Self.quote.matches(in: text, range: area) {
+            let line = ns.lineRange(for: m.range)
             s.addAttribute(.foregroundColor, value: Theme.soft, range: line)
         }
 
         // Inline marks. Code claims its range first so nothing styles inside it.
-        for m in Self.code.matches(in: text, range: full) where free(m.range) {
+        for m in Self.code.matches(in: text, range: area) where free(m.range) {
             s.addAttributes([.font: NSFont.monospacedSystemFont(ofSize: baseFont.pointSize - 1, weight: .regular), .backgroundColor: Theme.quiet], range: m.range)
             dim(NSRange(location: m.range.location, length: 1))
             dim(NSRange(location: NSMaxRange(m.range) - 1, length: 1))
-            claimed.append(m.range)
+            claimed.add(in: m.range)
         }
-        for m in Self.link.matches(in: text, range: full) where free(m.range) {
+        for m in Self.link.matches(in: text, range: area) where free(m.range) {
             let label = m.range(at: 1)
             dim(m.range)
             s.addAttribute(.foregroundColor, value: Theme.ink, range: label)
-            if let url = URL(string: (text as NSString).substring(with: m.range(at: 2))), Self.opens(url) {
+            if let url = URL(string: ns.substring(with: m.range(at: 2))), Self.opens(url) {
                 s.addAttributes([.underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: Theme.soft, .linkURL: url], range: label)
             }
-            claimed.append(m.range)
+            claimed.add(in: m.range)
         }
         for (regex, trait) in [(Self.bold, NSFontTraitMask.boldFontMask), (Self.italic, .italicFontMask)] {
-            for m in regex.matches(in: text, range: full) where free(m.range) {
+            for m in regex.matches(in: text, range: area) where free(m.range) {
                 let inner = m.range(at: 1)
                 s.enumerateAttribute(.font, in: inner) { value, r, _ in
                     guard let f = value as? NSFont else { return }
@@ -178,12 +177,12 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
         }
 
         // Data detector: URLs, emails and phone numbers, dotted.
-        for (range, url) in Self.links(in: text) where free(range) {
+        for (range, url) in Self.links(in: text, range: area) where free(range) {
             s.addAttributes([.underlineStyle: Self.dotted, .underlineColor: Theme.soft, .linkURL: url], range: range)
         }
 
         // Resetting attributes drops the fallback fonts AppKit chose, so emoji vanish until it picks them again.
-        s.fixAttributes(in: full)
+        s.fixAttributes(in: area)
     }
 }
 
