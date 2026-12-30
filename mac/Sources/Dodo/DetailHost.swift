@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TextKit
 
 // DETAIL
 //
@@ -148,6 +149,7 @@ struct DetailHost: View {
 
             TextField("Title", text: $title)
                 .textFieldStyle(.plain)
+                .tint(Color(.caret))
                 .font(.sans(15, .semibold))
                 .foregroundStyle(Color(Theme.ink))
                 .focused($titleFocus)

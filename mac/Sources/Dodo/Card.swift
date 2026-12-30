@@ -1,4 +1,5 @@
 import SwiftUI
+import TextKit
 
 // Pieces of the todo card.
 
@@ -90,6 +91,7 @@ struct TagChips: View {
             if adding {
                 TextField("Tag", text: $text)
                     .textFieldStyle(.plain)
+                    .tint(Color(.caret))
                     .focused($focus)
                     .frame(width: 80)
                     .onSubmit { commit(text) }

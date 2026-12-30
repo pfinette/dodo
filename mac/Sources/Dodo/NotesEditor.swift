@@ -18,7 +18,6 @@ final class TextView: PlainTextView {
         let tv = TextView(usingTextLayoutManager: false)
         tv.setUp(font: font, scrolls: false)
         tv.isAutomaticSpellingCorrectionEnabled = true
-        tv.insertionPointColor = Theme.ink
         tv.textColor = Theme.ink
         tv.opensLinks = opensLinks
         if markdown {

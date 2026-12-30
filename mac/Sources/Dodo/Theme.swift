@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TextKit
 
 // Tokens from docs/plan.md §3.1: one typeface, warm greys, a red pointer and a yellow highlighter.
 
@@ -95,7 +96,7 @@ struct PlainField: View {
     @Binding var text: String
 
     var body: some View {
-        TextField(hint, text: $text, prompt: Text("")).textFieldStyle(.plain).tint(Color(Theme.ink)).overlay(alignment: .leading) {
+        TextField(hint, text: $text, prompt: Text("")).textFieldStyle(.plain).tint(Color(.caret)).overlay(alignment: .leading) {
             if text.isEmpty {
                 Text(hint).foregroundStyle(Color(Theme.soft)).lineLimit(1).allowsHitTesting(false).accessibilityHidden(true)
             }
