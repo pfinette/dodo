@@ -290,9 +290,8 @@ final class QuickEntry: NSObject, NSWindowDelegate, NSTextViewDelegate {
     private func layout() {
         let w = Self.width, padX = Self.padX, padY = Self.padY
         let tw = w - 2 * padX
-        for tv in [titleView, notesView] { tv.textContainer?.containerSize = NSSize(width: tw, height: .greatestFiniteMagnitude) }
-        let titleH = max(28, titleView.fittingHeight())
-        let notesH = max(20, notesView.fittingHeight())
+        let titleH = max(28, titleView.fittingHeight(width: tw))
+        let notesH = max(20, notesView.fittingHeight(width: tw))
         let totalH = padY + titleH + 10 + notesH + 22 + 18 + padY
 
         var frame = panel.frame

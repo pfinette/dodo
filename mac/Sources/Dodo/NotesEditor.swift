@@ -1,20 +1,14 @@
 import AppKit
 import SwiftUI
+import TextKit
 
 // Notes editor. An NSTextView, so spell check, autocorrect, dictation, Services and color emoji work.
 // Light markdown is styled in place while typing, and data-detector matches get a dotted underline.
 
-extension NSAttributedString.Key {
-    /// A URL that opens when the text is clicked. Set by the styler, never stored.
-    static let linkURL = NSAttributedString.Key("linkURL")
-}
-
 // MARK: Text view
 
-class TextView: NSTextView {
+final class TextView: PlainTextView {
     var placeholder = ""
-    /// Called before AppKit sees a key. Return true to swallow it.
-    var keyHandler: ((NSEvent) -> Bool)?
     /// A click on a styled link opens it.
     var opensLinks = false
     /// Held here because NSTextStorage keeps its delegate weakly.
@@ -22,21 +16,9 @@ class TextView: NSTextView {
 
     static func make(font: NSFont, markdown: Bool, opensLinks: Bool = false) -> TextView {
         let tv = TextView(usingTextLayoutManager: false)
-        tv.isRichText = false
-        tv.allowsUndo = true
-        tv.drawsBackground = false
-        tv.textContainerInset = .zero
-        tv.textContainer?.lineFragmentPadding = 0
-        tv.textContainer?.widthTracksTextView = true
-        tv.isVerticallyResizable = false
-        tv.isHorizontallyResizable = false
-        tv.isAutomaticQuoteSubstitutionEnabled = false
-        tv.isAutomaticDashSubstitutionEnabled = false
-        tv.isAutomaticLinkDetectionEnabled = false
-        tv.isContinuousSpellCheckingEnabled = true
+        tv.setUp(font: font, scrolls: false)
         tv.isAutomaticSpellingCorrectionEnabled = true
         tv.insertionPointColor = Theme.ink
-        tv.font = font
         tv.textColor = Theme.ink
         tv.opensLinks = opensLinks
         if markdown {
@@ -47,11 +29,6 @@ class TextView: NSTextView {
             tv.typingAttributes = styler.base
         }
         return tv
-    }
-
-    override func keyDown(with event: NSEvent) {
-        if !hasMarkedText(), keyHandler?(event) == true { return }
-        super.keyDown(with: event)
     }
 
     override func didChangeText() {
@@ -74,17 +51,6 @@ class TextView: NSTextView {
         super.mouseDown(with: event)
     }
 
-    /// The link under the pointer, if the pointer sits on the glyph itself and not past a line end.
-    func url(at event: NSEvent) -> URL? {
-        guard let lm = layoutManager, let tc = textContainer, let ts = textStorage, ts.length > 0 else { return nil }
-        let p = convert(event.locationInWindow, from: nil)
-        let pt = NSPoint(x: p.x - textContainerOrigin.x, y: p.y - textContainerOrigin.y)
-        let glyph = lm.glyphIndex(for: pt, in: tc)
-        guard lm.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: tc).contains(pt) else { return nil }
-        let index = lm.characterIndexForGlyph(at: glyph)
-        return ts.attribute(.linkURL, at: index, effectiveRange: nil) as? URL
-    }
-
     override func resetCursorRects() {
         super.resetCursorRects()
         guard opensLinks, let lm = layoutManager, let tc = textContainer, let ts = textStorage else { return }
@@ -96,13 +62,6 @@ class TextView: NSTextView {
                 self.addCursorRect(rect.offsetBy(dx: origin.x, dy: origin.y), cursor: .pointingHand)
             }
         }
-    }
-
-    /// Height of the laid-out text at the current container width.
-    func fittingHeight() -> CGFloat {
-        guard let lm = layoutManager, let tc = textContainer else { return 0 }
-        lm.ensureLayout(for: tc)
-        return ceil(lm.usedRect(for: tc).height) + textContainerInset.height * 2
     }
 }
 
@@ -262,8 +221,7 @@ struct NotesEditor: NSViewRepresentable {
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView tv: TextView, context: Context) -> CGSize? {
         let width = proposal.width ?? 400
-        tv.textContainer?.containerSize = NSSize(width: width, height: .greatestFiniteMagnitude)
-        return CGSize(width: width, height: max(tv.fittingHeight(), 22))
+        return CGSize(width: width, height: max(tv.fittingHeight(width: width), 22))
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {
