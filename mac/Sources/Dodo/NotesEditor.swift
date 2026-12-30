@@ -7,7 +7,7 @@ import TextKit
 
 // MARK: Text view
 
-final class TextView: PlainTextView {
+final class TextView: MarkdownTextView {
     var placeholder = ""
     /// A click on a styled link opens it.
     var opensLinks = false
@@ -25,6 +25,10 @@ final class TextView: PlainTextView {
             styler.textView = tv
             tv.styler = styler
             tv.textStorage?.delegate = styler
+            tv.layoutManager?.delegate = styler
+            tv.presentsLinks = true
+            tv.enableCleanMarkdown()
+            tv.marksChanged = { [weak tv] in tv?.invalidateIntrinsicContentSize() }
             tv.typingAttributes = styler.base
         }
         return tv
@@ -66,7 +70,11 @@ final class TextView: PlainTextView {
 
 // MARK: Markdown styling
 
-final class MarkdownStyler: NSObject, NSTextStorageDelegate {
+final class MarkdownStyler: NSObject, NSTextStorageDelegate, NSLayoutManagerDelegate {
+    func layoutManager(_ lm: NSLayoutManager, shouldGenerateGlyphs glyphs: UnsafePointer<CGGlyph>, properties: UnsafePointer<NSLayoutManager.GlyphProperty>, characterIndexes: UnsafePointer<Int>, font: NSFont, forGlyphRange range: NSRange) -> Int {
+        InlineLink.render(lm, glyphs: glyphs, properties: properties, indexes: characterIndexes, font: font, range: range)
+    }
+
     let baseFont: NSFont
     weak var textView: NSTextView?
 
@@ -90,11 +98,6 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
     private static let heading = re("^(#{1,2}) ", .anchorsMatchLines)
     private static let list = re("^[ \\t]*(- )", .anchorsMatchLines)
     private static let quote = re("^(> )", .anchorsMatchLines)
-    private static let code = re("`([^`\\n]+)`")
-    private static let bold = re("\\*\\*([^*\\n]+?)\\*\\*")
-    private static let italic = re("(?<![*\\w])\\*([^*\\s][^*\\n]*?)\\*(?![*\\w])")
-    private static let link = re("\\[([^\\[\\]\\n]+)\\]\\(([^)\\s]+)\\)")
-
     private static func re(_ pattern: String, _ options: NSRegularExpression.Options = []) -> NSRegularExpression {
         try! NSRegularExpression(pattern: pattern, options: options)
     }
@@ -148,33 +151,10 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
             s.addAttribute(.foregroundColor, value: Theme.soft, range: line)
         }
 
-        // Inline marks. Code claims its range first so nothing styles inside it.
-        for m in Self.code.matches(in: text, range: area) where free(m.range) {
-            s.addAttributes([.font: NSFont.monospacedSystemFont(ofSize: baseFont.pointSize - 1, weight: .regular), .backgroundColor: Theme.quiet], range: m.range)
-            dim(NSRange(location: m.range.location, length: 1))
-            dim(NSRange(location: NSMaxRange(m.range) - 1, length: 1))
-            claimed.add(in: m.range)
-        }
-        for m in Self.link.matches(in: text, range: area) where free(m.range) {
-            let label = m.range(at: 1)
-            dim(m.range)
-            s.addAttribute(.foregroundColor, value: Theme.ink, range: label)
-            if let url = URL(string: ns.substring(with: m.range(at: 2))), Self.opens(url) {
-                s.addAttributes([.underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: Theme.soft, .linkURL: url], range: label)
-            }
-            claimed.add(in: m.range)
-        }
-        for (regex, trait) in [(Self.bold, NSFontTraitMask.boldFontMask), (Self.italic, .italicFontMask)] {
-            for m in regex.matches(in: text, range: area) where free(m.range) {
-                let inner = m.range(at: 1)
-                s.enumerateAttribute(.font, in: inner) { value, r, _ in
-                    guard let f = value as? NSFont else { return }
-                    s.addAttribute(.font, value: NSFontManager.shared.convert(f, toHaveTrait: trait), range: r)
-                }
-                dim(NSRange(location: m.range.location, length: inner.location - m.range.location))
-                dim(NSRange(location: NSMaxRange(inner), length: NSMaxRange(m.range) - NSMaxRange(inner)))
-            }
-        }
+        TextKit.MarkdownStyler.styleInline(s, area: area, claimed: claimed, ink: Theme.ink,
+                                           soft: Theme.soft, quiet: Theme.quiet,
+                                           codeFont: .monospacedSystemFont(ofSize: baseFont.pointSize - 1, weight: .regular),
+                                           acceptsLink: Self.opens)
 
         // Data detector: URLs, emails and phone numbers, dotted.
         for (range, url) in Self.links(in: text, range: area) where free(range) {

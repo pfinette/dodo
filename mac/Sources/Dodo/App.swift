@@ -1,4 +1,5 @@
 import SwiftUI
+import TextKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Opens the main window, or brings it forward. MainWindow sets it once it appears.
@@ -49,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 @main
 struct DodoApp: App {
+    @AppStorage("cleanMarkdown") private var clean = true
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     /// A write to a core that just exited would otherwise kill the app. Bus catches the error instead.
@@ -70,6 +72,8 @@ struct DodoApp: App {
                     Button("Keyboard Shortcuts") { Store.shared.showKeys.toggle() }.keyboardShortcut("/")
                 }
                 CommandGroup(after: .sidebar) {
+                    Toggle("Clean Markdown", isOn: Binding(get: { clean }, set: { CleanMarkdown.enabled = $0 }))
+                    Divider()
                     ForEach(Array(ViewKind.builtins.enumerated()), id: \.offset) { i, kind in
                         Button(kind.title) { Store.shared.current = kind }
                             .keyboardShortcut(KeyEquivalent(Character(ViewKind.key(i))), modifiers: .command)
