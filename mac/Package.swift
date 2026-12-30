@@ -5,7 +5,7 @@ import PackageDescription
 let package = Package(
     name: "Dodo",
     platforms: [.macOS(.v15)],
-    dependencies: [.package(url: "https://github.com/pfinette/textkit", revision: "200d5dafad8b50a09871061a4092a19a279fd9bc")],
+    dependencies: [.package(url: "https://github.com/pfinette/textkit", revision: "a937b94b2c613c774bcf1f16079888bea6dfeda2")],
     targets: [
         .executableTarget(
             name: "Dodo",
